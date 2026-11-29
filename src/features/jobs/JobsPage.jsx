@@ -6,7 +6,7 @@ import { DataProvenanceBadge } from "../../components/DataProvenanceBadge.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { formatDate } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
-import { createJobListFilters } from "./jobListFilters.js";
+import { applyJobFilterUpdates, createJobListFilters, jobFiltersAreNarrowed } from "./jobListFilters.js";
 import { getAssignedCleanerIds } from "./jobCompatibility.js";
 import { assignedCleanerSummary } from "./assignmentPresentation.js";
 import { CompactServiceLifecycle } from "./CompactServiceLifecycle.jsx";
@@ -85,6 +85,8 @@ export function JobsPage({
             job.assignedCleanerId === filters.cleanerId ||
             getAssignedCleanerIds(job).includes(filters.cleanerId),
         )
+        // The read already covers the chosen day; this keeps a rescheduled row from lingering.
+        .filter((job) => !filters.date || job.scheduledDate === filters.date)
         .filter(
           (job) => !filters.propertyId || job.propertyId === filters.propertyId,
         )
@@ -108,6 +110,7 @@ export function JobsPage({
       photoFilterCounts,
       filters.cleanerId,
       filters.clientId,
+      filters.date,
       filters.propertyId,
       jobs,
       language,
@@ -147,6 +150,7 @@ export function JobsPage({
     ([key, value]) => value !== defaultFilters[key],
   );
   const statusOptions = [
+    ["open", translate("jobs.filterOpen")],
     ["all", translate("jobs.filterAll")],
     ["needs-assignment", translate("jobs.filterNeedsAssignment")],
     ["offered", translate("jobs.filterOffered")],
@@ -163,21 +167,29 @@ export function JobsPage({
   ];
   const quickStatusValues = ["needs-assignment", "in-progress", "completed"];
   const advancedFilterCount = [
-    filters.datePreset !== "any",
+    !["any", "today"].includes(filters.datePreset),
     Boolean(filters.cleanerId),
     Boolean(filters.propertyId),
     Boolean(filters.clientId),
-    !["all", ...quickStatusValues].includes(filters.status),
+    !["open", "all", ...quickStatusValues].includes(filters.status),
   ].filter(Boolean).length;
 
   function toggleQuickStatus(status) {
-    onFiltersChange({ status: filters.status === status ? "all" : status });
+    const unselected = jobFiltersAreNarrowed(filters) ? "all" : "open";
+    onFiltersChange({ status: filters.status === status ? unselected : status });
+  }
+
+  function change(updates) {
+    onFiltersChange(applyJobFilterUpdates(filters, updates));
+  }
+
+  // A chosen day and a period exclude each other.
+  function changeWhen({ datePreset = "any", date = "" }) {
+    change({ datePreset, date });
   }
 
   function toggleToday() {
-    onFiltersChange({
-      datePreset: filters.datePreset === "today" ? "any" : "today",
-    });
+    changeWhen({ datePreset: filters.datePreset === "today" ? "any" : "today" });
   }
 
   return (
@@ -233,6 +245,32 @@ export function JobsPage({
             >
               <Icon name="calendar" size={16} />{translate("jobs.quickToday")}
             </button>
+            <span className={`job-filter-chip job-filter-day${filters.date ? " job-filter-chip--active" : ""}`}>
+              <Icon name="calendar" size={16} />
+              {/* Safari shows today's date in an empty date field, so the chip carries the text. */}
+              <span aria-hidden="true">
+                {filters.date ? formatDate(filters.date, translate, language) : translate("jobs.chooseDay")}
+              </span>
+              <input
+                type="date"
+                aria-label={translate("jobs.chooseDay")}
+                value={filters.date}
+                onChange={(event) => changeWhen({ date: event.target.value })}
+                onClick={(event) => {
+                  try { event.currentTarget.showPicker?.(); } catch { /* The field still opens natively. */ }
+                }}
+              />
+            </span>
+            {filters.date && (
+              <button
+                className="job-filter-chip job-filter-day__clear"
+                type="button"
+                aria-label={translate("jobs.clearDay")}
+                onClick={() => changeWhen({})}
+              >
+                <Icon name="x" size={16} />
+              </button>
+            )}
             <button
               className={`job-filter-chip${
                 filters.status === "needs-assignment"
@@ -269,7 +307,7 @@ export function JobsPage({
               className={`job-filter-chip${filters.withPhotos ? " job-filter-chip--active" : ""}`}
               type="button"
               aria-pressed={Boolean(filters.withPhotos)}
-              onClick={() => onFiltersChange({ withPhotos: !filters.withPhotos })}
+              onClick={() => change({ withPhotos: !filters.withPhotos })}
             >
               <Icon name="camera" size={16} />{translate("jobs.filterWithPhotos")}
             </button>
@@ -329,7 +367,7 @@ export function JobsPage({
               <select
                 value={filters.datePreset}
                 onChange={(event) =>
-                  onFiltersChange({ datePreset: event.target.value })
+                  changeWhen({ datePreset: event.target.value })
                 }
               >
                 {dateOptions.map(([value, label]) => (

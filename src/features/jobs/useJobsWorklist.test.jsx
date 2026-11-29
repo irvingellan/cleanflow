@@ -39,12 +39,12 @@ describe("Services pane worklist queries", () => {
     expect(mocks.getAllCleaners).toHaveBeenCalledTimes(1);
     mocks.getJobs.mockResolvedValueOnce(page("next"));
     await act(async () => result.current.loadMore());
-    expect(mocks.getJobs).toHaveBeenLastCalledWith(expect.objectContaining({ status: "all", datePreset: "any" }),
+    expect(mocks.getJobs).toHaveBeenLastCalledWith(expect.objectContaining({ status: "open", datePreset: "any" }),
       expect.objectContaining({ activeCursor: "initial-cursor" }));
     expect(result.current.jobs.map(({ id }) => id)).toEqual(["initial", "next"]);
   });
 
-  it.each([{ status: "completed" }, { datePreset: "today" }])("reloads the first page for a pane filter %j without keeping unmatched jobs", async (updates) => {
+  it.each([{ status: "completed" }, { datePreset: "today" }, { date: "2027-01-31" }])("reloads the first page for a pane filter %j without keeping unmatched jobs", async (updates) => {
     const { result } = await openPane();
     mocks.getJobs.mockResolvedValueOnce(page("matching"));
     act(() => result.current.setFilters((current) => ({ ...current, ...updates })));

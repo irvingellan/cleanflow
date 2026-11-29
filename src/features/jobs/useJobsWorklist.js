@@ -52,7 +52,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
       return cancel;
     }
 
-    const queryKey = JSON.stringify([filters.status, filters.datePreset, includeArchived]);
+    const queryKey = JSON.stringify([filters.status, filters.datePreset, filters.date, includeArchived]);
     // Opening a loaded list beside a Job reuses its page and cursors. Changing
     // a server-side filter must instead start a fresh query, even in the pane.
     if (view === "job-detail" && loadedQuery.current === queryKey) {
@@ -98,7 +98,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
     loadJobs();
 
     return cancel;
-  }, [view, detailPaneActive, filters.status, filters.datePreset, includeArchived]);
+  }, [view, detailPaneActive, filters.status, filters.datePreset, filters.date, includeArchived]);
 
   async function loadMore() {
     if (isWorklistLoading || hasError || !hasMore || loadingMoreRequest.current) return;

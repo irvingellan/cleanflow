@@ -473,6 +473,11 @@ Managers need one cross-client operational history with date range, Client,
 Cleaner, Property, status, and financial-state filters. The dashboard should
 remain bounded and action-oriented; the Jobs worklist holds deeper history.
 
+The Jobs worklist opens on open work and lists all of it, overdue included;
+deleted records never count toward what is shown. Choosing one day, a period
+or "With photos" includes completed services; "Completed" and "All" remain
+one tap away.
+
 Financial filters must distinguish at least:
 
 - unpaid to Cleaner;

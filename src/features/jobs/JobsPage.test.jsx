@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { applyJobFilterUpdates } from "./jobListFilters.js";
 import {
   createJobListFilters,
   dashboardJobListFilters,
@@ -104,7 +105,9 @@ describe("JobsPage photos", () => {
 
 describe("dashboardJobListFilters", () => {
   it("maps Dashboard metric presets to the existing Jobs filters", () => {
-    expect(dashboardJobListFilters("today")).toMatchObject({ datePreset: "today" });
+    expect(createJobListFilters()).toMatchObject({ status: "open", date: "" });
+    // "Today" on the Dashboard counts finished work too.
+    expect(dashboardJobListFilters("today")).toMatchObject({ status: "all", datePreset: "today" });
     expect(dashboardJobListFilters("needs-assignment")).toMatchObject({
       status: "needs-assignment",
     });
@@ -115,6 +118,30 @@ describe("dashboardJobListFilters", () => {
       status: "completed",
       datePreset: "today",
     });
+  });
+});
+
+describe("applyJobFilterUpdates", () => {
+  const open = createJobListFilters();
+
+  it.each([
+    [{ date: "2027-01-31" }],
+    [{ datePreset: "today" }],
+    [{ datePreset: "past-30-days" }],
+    [{ withPhotos: true }],
+  ])("includes finished work when the list is narrowed by %j, and returns to open work after", (updates) => {
+    const narrowed = applyJobFilterUpdates(open, updates);
+    expect(narrowed).toMatchObject({ ...updates, status: "all" });
+    const cleared = applyJobFilterUpdates(narrowed, { date: "", datePreset: "any", withPhotos: false });
+    expect(cleared.status).toBe("open");
+  });
+
+  it("keeps a status the manager chose and does not touch it for search or cleaner", () => {
+    const chosen = createJobListFilters({ status: "needs-assignment" });
+    expect(applyJobFilterUpdates(chosen, { date: "2027-01-31" }).status).toBe("needs-assignment");
+    expect(applyJobFilterUpdates(open, { search: "house", cleanerId: "cleaner-1" }).status).toBe("open");
+    const all = createJobListFilters({ status: "all" });
+    expect(applyJobFilterUpdates(all, { search: "house" }).status).toBe("all");
   });
 });
 
@@ -406,6 +433,44 @@ describe("JobsPage filters", () => {
 
     await user.click(completed);
     expect(completed).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("finds one day: shows everything on it and returns to open work when cleared", async () => {
+    const user = userEvent.setup();
+    render(<JobsPageHarness />);
+
+    const day = screen.getByLabelText("Choose a day");
+    expect(day).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: /^filters$/i }));
+    expect(screen.getByLabelText("Status")).toHaveValue("open");
+
+    fireEvent.change(day, { target: { value: "2027-01-31" } });
+
+    expect(day).toHaveValue("2027-01-31");
+    expect(screen.getByLabelText("Status")).toHaveValue("all");
+    expect(screen.getByLabelText("Date")).toHaveValue("any");
+    // The chip names the chosen day; an empty Safari date field would show today.
+    expect(day.closest(".job-filter-day")).toHaveTextContent(/2027/);
+    expect(screen.queryAllByRole("button", { name: /^view /i })).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Clear day" }));
+
+    expect(day).toHaveValue("");
+    expect(screen.getByLabelText("Status")).toHaveValue("open");
+    expect(screen.queryByRole("button", { name: "Clear day" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a status the manager chose when a day is picked, and a period replaces the day", async () => {
+    const user = userEvent.setup();
+    render(<JobsPageHarness initialFilters={createJobListFilters({ status: "needs-assignment" })} />);
+
+    const day = screen.getByLabelText("Choose a day");
+    fireEvent.change(day, { target: { value: "2027-01-31" } });
+    await user.click(screen.getByRole("button", { name: /^filters$/i }));
+    expect(screen.getByLabelText("Status")).toHaveValue("needs-assignment");
+
+    await user.selectOptions(screen.getByLabelText("Date"), "next-7-days");
+    expect(day).toHaveValue("");
   });
 
   it("applies advanced filters and search, then clears them", async () => {
