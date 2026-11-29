@@ -40,6 +40,9 @@ import {
 } from "./cleanerSelectionContext.js";
 
 const jobWorklistLimit = 100;
+// Deleted services keep their open status, so one page can be mostly records
+// the list then hides. Open work is read to the end, up to this many pages.
+const openWorklistMaxPages = 10;
 const upcomingSummaryLimit = 3;
 // A cleaner rarely has more than a few weeks booked; the manager sees them all.
 const cleanerUpcomingLimit = 30;
@@ -198,6 +201,12 @@ function upcomingJobsFromSnapshots(snapshots) {
   );
 }
 
+function statusesForFilter(status) {
+  if (status === "all") return [...activeOperationalStatuses, "COMPLETED"];
+  if (status === "completed") return ["COMPLETED"];
+  return activeStatusesForFilter(status);
+}
+
 function activeStatusesForFilter(status) {
   if (status === "needs-assignment") return ["UNASSIGNED", "OFFERED"];
   if (status === "offered") return ["OFFERED"];
@@ -280,8 +289,36 @@ function pageFromSnapshot(snapshot, includeArchived = false) {
   };
 }
 
+/** Reads open work to the end; a page of deleted records must not hide later services. */
+async function readOpenJobPages(constraints, cursor, includeArchived) {
+  const jobs = [];
+  let page = null;
+  for (let pageCount = 0; pageCount < openWorklistMaxPages; pageCount += 1) {
+    page = pageFromSnapshot(
+      await withReadDeadline(getServerDocs(pagedJobQuery(constraints, page?.cursor || cursor))),
+      includeArchived,
+    );
+    jobs.push(...page.jobs);
+    if (!page.hasMore) break;
+  }
+  return { jobs, cursor: page.cursor, hasMore: page.hasMore };
+}
+
+function exhaustedPage(jobs, page) {
+  return {
+    jobs,
+    nextPageCursors: {
+      activeCursor: page.hasMore ? page.cursor : null,
+      completedCursor: null,
+      activeExhausted: !page.hasMore,
+      completedExhausted: true,
+    },
+    hasMore: page.hasMore,
+  };
+}
+
 export async function getJobs(
-  { status = "all", datePreset = "any" } = {},
+  { status = "open", datePreset = "any", date = "" } = {},
   {
     activeCursor = null,
     completedCursor = null,
@@ -290,15 +327,24 @@ export async function getJobs(
     includeArchived = false,
   } = {},
 ) {
+  if (date) {
+    // One day is small: read every service scheduled on it and narrow by status here.
+    const statuses = statusesForFilter(status);
+    const page = activeExhausted
+      ? { jobs: [], cursor: null, hasMore: false }
+      : await readOpenJobPages([serverWhere("scheduledDate", "==", date)], activeCursor, includeArchived);
+    return exhaustedPage(page.jobs.filter((job) => statuses.includes(job.operationalStatus)), page);
+  }
+
   const shouldLoadCompleted = status === "all" || status === "completed";
   const shouldLoadActive = status !== "completed";
   const activeStatuses = activeStatusesForFilter(status);
   const activeQuery = shouldLoadActive && !activeExhausted
-    ? withReadDeadline(getServerDocs(pagedJobQuery([
+    ? readOpenJobPages([
         serverWhere("operationalStatus", "in", activeStatuses),
         ...scheduledDateConstraints(datePreset),
         serverOrderBy("scheduledDate", "asc"),
-      ], activeCursor)))
+      ], activeCursor, includeArchived)
     : Promise.resolve(null);
   // Completed work is filtered and ordered by when it actually completed; active work uses
   // its scheduled date so upcoming and overdue operations remain visible in schedule order.
@@ -309,8 +355,7 @@ export async function getJobs(
         serverOrderBy("completedAt", "desc"),
       ], completedCursor)))
     : Promise.resolve(null);
-  const [activeSnapshot, completedSnapshot] = await Promise.all([activeQuery, completedQuery]);
-  const activePage = activeSnapshot ? pageFromSnapshot(activeSnapshot, includeArchived) : null;
+  const [activePage, completedSnapshot] = await Promise.all([activeQuery, completedQuery]);
   const completedPage = completedSnapshot ? pageFromSnapshot(completedSnapshot, includeArchived) : null;
 
   // Cleaner/property/search controls refine these bounded, status/date-indexed candidates.
