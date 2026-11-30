@@ -240,9 +240,9 @@ describe("JobDetail lifecycle actions", () => {
     expect(screen.getByRole("heading", { name: "Review reminder for Demo Cleaner" })).toBeVisible();
     expect(complete).not.toHaveBeenCalled();
   });
-  it("DRAFT schedule intention explains protection and opens the existing Run", () => {
+  it("started DRAFT schedule intention explains protection and opens the existing Run", () => {
     const open = vi.fn();
-    renderJobDetail("ASSIGNED", { schemaVersion: 2 }, { onOpenChecklistRun: open }, { run: { id: "initial", status: "DRAFT" } });
+    renderJobDetail("ASSIGNED", { schemaVersion: 2 }, { onOpenChecklistRun: open }, { run: { id: "initial", status: "DRAFT", draft: { revision: 1 } } });
     expect(screen.getByRole("button", { name: "Next step: Open existing checklist" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
     expect(within(screen.getByRole("region", { name: "What do you want to do?" })).getByRole("status")).toHaveTextContent(/Do not delete and recreate the service/);
@@ -392,8 +392,15 @@ describe("JobDetail lifecycle actions", () => {
     expect(screen.getByLabelText("Scheduled date")).toHaveValue("2026-10-01");
   });
 
-  it("explains why a frozen checklist prevents schedule edits", () => {
-    renderJobDetail("ASSIGNED", {}, {}, { run: { id: "initial", status: "DRAFT" } });
+  it("lets a manager change the date while the checklist is blank", () => {
+    renderJobDetail("ASSIGNED", { scheduledDate: "2026-10-01" }, {}, { run: { id: "initial", status: "DRAFT" } });
+    fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
+    expect(screen.getByRole("button", { name: "Save schedule" })).toBeVisible();
+    expect(screen.queryByText(/Do not delete and recreate the service/i)).not.toBeInTheDocument();
+  });
+
+  it("explains why a started checklist prevents schedule edits", () => {
+    renderJobDetail("ASSIGNED", {}, {}, { run: { id: "initial", status: "DRAFT", draft: { revision: 1 } } });
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
     expect(screen.queryByRole("button", { name: "Save schedule" })).not.toBeInTheDocument();
     expect(screen.getByText(/Do not delete and recreate the service/i)).toBeVisible();

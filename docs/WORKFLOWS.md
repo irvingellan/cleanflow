@@ -357,9 +357,11 @@ Manager changes Job schedule
 
 The system must not silently delete an Offer, Assignment, or history because a
 date changes. Only non-archived `UNASSIGNED`, `OFFERED`, and `ASSIGNED` Jobs
-can be rescheduled. In-progress/completed/archived Jobs are locked. If the
-initial Checklist Run exists, rescheduling is locked so its frozen schedule
-snapshot and capability context cannot become inconsistent. Browser clients
+can be rescheduled. In-progress/completed/archived Jobs are locked. If
+checklist work has started (a saved answer, a photo or a submitted Run),
+rescheduling is locked. A blank `DRAFT` Run, such as one created to prepare a
+reminder, does not lock the date: its copied date and time change in the same
+transaction, and any link already issued becomes stale and must be sent again. Browser clients
 cannot update schedule fields directly; a manager-authorized callable writes
 the Job and its `scheduleHistory` record in one transaction.
 

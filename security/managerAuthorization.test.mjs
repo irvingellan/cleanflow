@@ -60,6 +60,7 @@ const {
 // index.js only declares Functions; the Functions Admin app starts with the runtime module.
 await import("../functions/src/runtime/firebase.js");
 const { authorizedManagerDevices } = await import("../functions/src/managerAuthorization.js");
+const { checklistCapabilityState } = await import("../functions/src/checklistCapabilityService.js");
 const { syncCleanerAgendaForJob } = await import("../functions/src/cleanerAgenda.js");
 const { cleanerInbox, managerInboxCollection } = await import("../functions/src/notificationInboxEvents.js");
 const { sendCurrentManagerTestNotification: dispatchCurrentDeviceTest } = await import("../functions/src/currentDeviceNotificationTest.js");
@@ -745,7 +746,7 @@ test("reschedule rejects archived, in-progress and completed Jobs without mutati
   }
 });
 
-test("invalid schedule inputs, non-managers, and Jobs with a Checklist Run are rejected safely", async () => {
+test("invalid schedule inputs, non-managers, and Jobs with started checklist work are rejected safely", async () => {
   const jobReference = await seedRescheduleJob();
   for (const uid of ["cleaner", "other-manager", "inactive", null]) {
     await assert.rejects(rescheduleJob.run(request(uid, {
@@ -759,14 +760,52 @@ test("invalid schedule inputs, non-managers, and Jobs with a Checklist Run are r
       jobId: "job", scheduledDate, scheduledStart,
     })), { code: "invalid-argument" });
   }
-  await jobReference.collection("checklistRuns").doc("initial").set({ status: "DRAFT", jobSnapshot: { scheduledDate: "2026-10-01" } });
-  await jobReference.collection("checklistRuns").doc("initial").collection("checklistCapabilities").doc("active").set({ state: "ACTIVE" });
+  const runReference = jobReference.collection("checklistRuns").doc("initial");
   const before = (await jobReference.get()).data();
-  await assert.rejects(rescheduleJob.run(request("manager", {
-    jobId: "job", scheduledDate: "2026-10-02", scheduledStart: "10:00",
-  })), { code: "failed-precondition" });
-  assert.deepEqual((await jobReference.get()).data(), before);
-  assert.equal((await jobReference.collection("scheduleHistory").get()).size, 0);
+  for (const [status, startedPath] of [
+    ["READY_FOR_REVIEW", null],
+    ["DRAFT", "drafts/current"],
+    ["DRAFT", "evidenceState/current"],
+  ]) {
+    const run = { status, jobSnapshot: { scheduledDate: "2026-10-01", scheduledStart: "10:00" } };
+    await runReference.set(run);
+    const started = startedPath && admin.doc(`${runReference.path}/${startedPath}`);
+    if (started) await started.set({ revision: 1 });
+    await assert.rejects(rescheduleJob.run(request("manager", {
+      jobId: "job", scheduledDate: "2026-10-02", scheduledStart: "10:00",
+    })), (error) => error.code === "failed-precondition" && error.details.reason === "checklist-run-exists");
+    assert.deepEqual((await jobReference.get()).data(), before);
+    assert.deepEqual((await runReference.get()).data(), run);
+    assert.equal((await jobReference.collection("scheduleHistory").get()).size, 0);
+    if (started) await started.delete();
+  }
+});
+
+test("a blank checklist follows the new date and its issued link becomes stale", async () => {
+  const jobReference = await seedRescheduleJob({ status: "ASSIGNED" });
+  const runReference = jobReference.collection("checklistRuns").doc("initial");
+  const run = {
+    status: "DRAFT", createdByUid: "manager",
+    jobSnapshot: { scheduledDate: "2026-10-01", scheduledStart: "10:00", serviceType: "STANDARD" },
+  };
+  await runReference.set(run);
+  const capability = {
+    status: "ACTIVE", cleanerId: "cleaner-a", contextRevision: 0, expiresAt: Timestamp.fromMillis(Date.now() + 60_000),
+  };
+  assert.equal(checklistCapabilityState(capability, (await jobReference.get()).data(), run), "ACTIVE");
+
+  await rescheduleJob.run(request("manager", { jobId: "job", scheduledDate: "2026-10-02", scheduledStart: "12:00" }));
+  const movedRun = (await runReference.get()).data();
+  assert.deepEqual(movedRun, {
+    ...run, jobSnapshot: { scheduledDate: "2026-10-02", scheduledStart: "12:00", serviceType: "STANDARD" },
+  });
+  const job = (await jobReference.get()).data();
+  assert.equal(job.scheduledDate, "2026-10-02");
+  assert.equal(checklistCapabilityState(capability, job, movedRun), "STALE");
+  assert.equal((await jobReference.collection("scheduleHistory").get()).size, 1);
+
+  await rescheduleJob.run(request("manager", { jobId: "job", scheduledDate: "2026-10-03", scheduledStart: "" }));
+  assert.equal((await runReference.get()).data().jobSnapshot.scheduledStart, null);
 });
 
 test("repeated request is idempotent and a history conflict leaves the Job unchanged", async () => {
