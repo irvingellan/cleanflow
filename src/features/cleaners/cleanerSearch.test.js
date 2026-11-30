@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterCleanersByName, normalizeCleanerSearchText } from "./cleanerSearch.ts";
+import { filterCleanersByName, normalizeCleanerSearchText } from "./cleanerSearch.js";
 
 describe("cleaner name search", () => {
   const cleaners = [

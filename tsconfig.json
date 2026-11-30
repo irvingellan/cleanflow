@@ -7,13 +7,14 @@
     "jsx": "react-jsx",
     "types": ["vite/client"],
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "erasableSyntaxOnly": true,
     "noEmit": true,
     "allowJs": true,
     "checkJs": false,
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "allowImportingTsExtensions": true,
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src"]

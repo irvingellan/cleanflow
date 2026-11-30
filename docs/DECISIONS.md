@@ -1314,9 +1314,15 @@ cheapest reviewer available to all of them.
 - New non-UI modules under `src/` are written in TypeScript. Existing files are
   converted one at a time, each in a small pull request with its tests
   unchanged.
-- A TypeScript module is imported with its real extension (`./x.ts`,
-  `allowImportingTsExtensions`). Vite and Vitest also resolve `./x.js` to
-  `x.ts`, but the real extension does not depend on resolver behavior.
+- Import paths keep the `.js` extension, also when the file is `.ts`. Vite,
+  Vitest and `tsc` (`moduleResolution: "bundler"`) resolve `./x.js` to `x.ts`.
+  Converting a module then touches that one file and none of its callers,
+  which matters with many branches open at once. The extension in the path no
+  longer says which language the file is in.
+- `noUncheckedIndexedAccess` is on, so a lookup in an array or a record is
+  typed as possibly `undefined`. `erasableSyntaxOnly` is on, so the files stay
+  compatible with runtimes that only strip types.
+- Vitest also collects `*.test.ts` and `*.test.tsx`.
 - First module: `src/features/cleaners/cleanerSearch.ts`.
 
 **Out of scope for now.**
@@ -1332,6 +1338,9 @@ cheapest reviewer available to all of them.
 - **Modules that Node runs directly.** CI uses Node 22.12, which does not load
   `.ts` files. A module imported from `scripts/`, `security/`, `e2e/`, `tools/`
   or a config file stays JavaScript.
+
+**Next.** Shared domain types (Job, offer, cleaner, pricing) are worth more
+than converting string helpers; they do not exist yet.
 
 **Trade-offs.**
 

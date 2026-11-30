@@ -122,8 +122,9 @@ Conventions for new code:
 ## TypeScript (gradual adoption, DEC-059)
 
 - Write a new non-UI module under `src/` in TypeScript (`.ts`). Existing JavaScript stays valid; do not convert files outside the task.
-- Keep these in JavaScript for now: React components (`.jsx`), everything under `functions/`, and any module imported by code that Node runs directly (`scripts/`, `security/`, `e2e/`, `tools/`, config files).
-- Import a TypeScript module with its real extension: `./cleanerSearch.ts`.
+- Keep these in JavaScript for now: React components (`.jsx`), everything under `functions/`, and any module imported by code that Node runs directly (`scripts/`, `security/`, `e2e/`, `tools/`, config files). `vite.config.js` imports `src/environment.js` and `src/features/notifications/cleanerPushBinding.js`, so those two stay JavaScript.
+- Keep the `.js` extension in import paths, also when the file is `.ts`: `./cleanerSearch.js` resolves to `cleanerSearch.ts`. Converting a module then changes that one file and none of its callers.
+- Use erasable syntax only: no `enum`, `namespace` or constructor parameter properties.
 - `npm run typecheck` must pass. Do not silence it with `any`, `@ts-ignore` or `@ts-expect-error` without a one-line reason.
 
 ## Testing expectations
