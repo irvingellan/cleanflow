@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
+import { checklistWorkStarted } from "./checklistWork.js";
 import { hasMission2JobState, requireMission2Writes } from "./mission2WriteControl.js";
 import {
   automaticOfferBatch, checklistContextRevision, FIRST_ACCEPT_WINS, isAutomaticOfferJob, isCanonicalRoster,
@@ -73,8 +74,10 @@ export async function rescheduleJobForManager(database, {
     if (!reschedulableStatuses.has(job.operationalStatus) || job.startedAt != null) {
       throw precondition("Schedule can only be changed before work starts.", "status");
     }
-    if (runSnapshot.exists) {
-      throw precondition("The schedule is locked because a Checklist Run has frozen this service context.", "checklist-run-exists");
+    // A blank checklist (for example, created for a reminder) follows the new
+    // date below. Saved work keeps its original service context.
+    if (runSnapshot.exists && await checklistWorkStarted(transaction, runReference, runSnapshot.data())) {
+      throw precondition("The schedule is locked because checklist work has started.", "checklist-run-exists");
     }
 
     const scheduleRevision = jobScheduleRevision(job);
@@ -159,6 +162,15 @@ export async function rescheduleJobForManager(database, {
       ...(keepOpenBatch ? { automaticOfferBatch: { ...batch, currentContextRevision: contextRevision + 1 } } : {}),
       ...(Object.hasOwn(job, "manualReplacementOffer") ? { manualReplacementOffer: carryReplacement } : {}),
     });
+
+    if (runSnapshot.exists) {
+      // Only the copied date moves. An issued link is already stale, because it
+      // is bound to the previous checklist context revision.
+      transaction.update(runReference, {
+        "jobSnapshot.scheduledDate": normalized.scheduledDate,
+        "jobSnapshot.scheduledStart": normalized.scheduledStart || null,
+      });
+    }
 
     return {
       jobId: normalized.jobId,

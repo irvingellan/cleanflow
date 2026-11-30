@@ -394,9 +394,10 @@ The schedule-history subcollection is server-written and has no client write
 permission.
 
 Only non-archived `UNASSIGNED`, `OFFERED`, and `ASSIGNED` Jobs may be changed.
-If the initial Checklist Run exists, schedule editing is blocked: its frozen Job
-snapshot and any issued capability must not be rewritten or left describing an
-old date/time. This conservative lock applies even to an untouched `DRAFT` Run.
+If work on the initial Checklist Run has started, schedule editing is blocked
+and its frozen Job snapshot is not rewritten. An untouched `DRAFT` Run does not
+block it: the copied date and time are updated in the same transaction. The
+context revision also advances, so an already issued capability is stale.
 
 Issue #58 adds a server-owned Job `scheduleConfirmation` with the current
 revision and one decision per active cleaner. Each decision is bound to the
