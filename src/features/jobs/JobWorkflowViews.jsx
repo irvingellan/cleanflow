@@ -17,7 +17,7 @@ import { automaticOfferOptInLabel, canExtendAutomaticOfferJob, canOptIntoAutomat
 import { setRequiredCleanerCount } from "./assignmentService.js";
 import { isAssignmentAwareJob } from "./jobCompatibility.js";
 import { maxCleanersPerJob, requiredCleanerCount } from "./offerSlots.js";
-import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
+import { filterCleanersByName } from "../cleaners/cleanerSearch.ts";
 import { CleanerAvailabilityConfirmation, CleanerSelectionOption, CleanerSelectionStatus, sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 
 export function OfferCleaners({

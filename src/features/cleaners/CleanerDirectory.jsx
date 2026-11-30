@@ -5,7 +5,7 @@ import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { preferredLanguageLabel } from "./cleanerPresentation.js";
-import { filterCleanersByName } from "./cleanerSearch.js";
+import { filterCleanersByName } from "./cleanerSearch.ts";
 import { agendaText } from "../cleaner-agenda/cleanerAgendaMessages.js";
 import { alertsText } from "../cleaner-alerts/cleanerAlertsMessages.js";
 

@@ -1287,3 +1287,62 @@ targets or a build step in the deploy path).
 
 **Evidence.** The two tests above, the byte-identical stylesheet check recorded
 in each pull request, and `docs/performance/REFACTOR_BASELINE.md`.
+
+---
+
+## DEC-059 — Adopt TypeScript gradually, starting with non-UI modules
+
+**Status:** Accepted. Tooling and the first module are in the repository; nothing
+changes for users.
+
+**Context.** The application is about 770 JavaScript files with no static
+checking. The shape of a Job, an offer or a cleaner exists only in tests and in
+`docs/DATA_MODEL.md`, so a renamed or misspelled field is found at runtime.
+Several agents and one human change the code in parallel, and a compiler is the
+cheapest reviewer available to all of them.
+
+**Decision.**
+
+- TypeScript is a development dependency only. `tsconfig.json` covers `src/`
+  with `strict`, `allowJs` and `noEmit`: Vite keeps producing the bundle, and
+  `tsc` only checks.
+- `npm run typecheck` runs in the "Unit tests and build" CI job, before the
+  unit tests.
+- Only `.ts` files are checked. `checkJs` stays off: on the day of this
+  decision it reported 9,337 errors in the existing JavaScript, which would
+  make the gate meaningless.
+- New non-UI modules under `src/` are written in TypeScript. Existing files are
+  converted one at a time, each in a small pull request with its tests
+  unchanged.
+- A TypeScript module is imported with its real extension (`./x.ts`,
+  `allowImportingTsExtensions`). Vite and Vitest also resolve `./x.js` to
+  `x.ts`, but the real extension does not depend on resolver behavior.
+- First module: `src/features/cleaners/cleanerSearch.ts`.
+
+**Out of scope for now.**
+
+- **React components.** The Hosting-only release scope
+  (`scripts/releaseHostingScope.mjs`) recognizes presentation changes by the
+  `.jsx` extension. Renaming a component to `.tsx` would move every later
+  change to it into full scope. Components stay `.jsx` until that policy is
+  extended on purpose, in its own reviewed change.
+- **Cloud Functions.** They are deployed as plain JavaScript. TypeScript there
+  needs a compile step in the deploy path, which DEC-058 already declined for
+  bundling.
+- **Modules that Node runs directly.** CI uses Node 22.12, which does not load
+  `.ts` files. A module imported from `scripts/`, `security/`, `e2e/`, `tools/`
+  or a config file stays JavaScript.
+
+**Trade-offs.**
+
+- Two languages coexist for a long time. A JavaScript caller of a TypeScript
+  module gets no checking at the call site.
+- Types describe what the code assumes, not what Firestore returns. Data read
+  from the network still needs runtime validation where it matters.
+
+**Rejected.** A full rewrite or bulk rename (unreviewable, and it would conflict
+with every open branch); JSDoc types with `checkJs` as the gate (9,337 errors
+on day one); a different language for the web application (no user benefit).
+
+**Evidence.** `npm run typecheck` passes and fails on a deliberate type error;
+the unit tests and the emulator build pass unchanged.

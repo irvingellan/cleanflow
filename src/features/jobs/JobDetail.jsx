@@ -29,7 +29,7 @@ import {
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { currentCleanerName } from "../cleaners/cleanerIdentity.js";
 import { getCleanerContactsById } from "../cleaners/cleanerService.js";
-import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
+import { filterCleanersByName } from "../cleaners/cleanerSearch.ts";
 import { sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 import { normalizeCleanerPreferredLanguage } from "../cleaners/cleanerProfile.js";
 import { getAssignmentAcknowledgmentState } from "./assignmentPresentation.js";
