@@ -11,6 +11,8 @@ vi.mock("firebase/firestore/lite", () => {
   const matches = (record, [field, operator, value]) => {
     if (operator === "in") return value.includes(record[field]);
     if (operator === "==") return record[field] === value;
+    // Firestore compares within one type: null and missing never match a date range.
+    if (operator === ">") return record[field] instanceof Date && record[field] > value;
     throw new Error(`Unexpected operator in this test: ${operator}`);
   };
   lite.getDocs = vi.fn(async ({ constraints }) => {
@@ -136,5 +138,32 @@ describe("Jobs list reads", () => {
     expect(ids((await getJobs({ status: "needs-assignment", date: "2027-01-31" })).jobs)).toEqual(["job-0002"]);
     expect(ids((await getJobs({ status: "completed", date: "2027-01-31" })).jobs)).toEqual(["job-0003"]);
     expect(ids((await getJobs({ status: "all", date: "2027-01-31" }, { includeArchived: true })).jobs)).toHaveLength(4);
+  });
+
+  it("lists only deleted services, read to the end, and narrows them by day or period", async () => {
+    const day = (offset) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    lite.records = [
+      ...Array.from({ length: 130 }, (_, index) =>
+        record(index, { scheduledDate: "2020-01-05", archivedAt: new Date(1000 + index) })),
+      record(600, { scheduledDate: day(2), archivedAt: new Date(5000), operationalStatus: "COMPLETED" }),
+      record(601, { scheduledDate: day(2) }),
+      record(602, { scheduledDate: day(2), archivedAt: null }),
+    ];
+
+    const all = await getJobs({ status: "deleted" });
+    expect(all.jobs).toHaveLength(131);
+    expect(all.jobs.every((job) => job.archivedAt)).toBe(true);
+    expect(all.hasMore).toBe(false);
+    expect(lite.queries[0].some((constraint) => constraint.where?.[0] === "archivedAt")).toBe(true);
+
+    const soon = await getJobs({ status: "deleted", datePreset: "next-7-days" });
+    expect(ids(soon.jobs)).toEqual(["job-0600"]);
+
+    const oneDay = await getJobs({ status: "deleted", date: day(2) });
+    expect(ids(oneDay.jobs)).toEqual(["job-0600"]);
   });
 });

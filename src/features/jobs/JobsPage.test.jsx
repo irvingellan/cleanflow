@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
@@ -507,4 +507,30 @@ it("shows why an excluded service was deleted, in the same row", () => {
   /></TranslationProvider>);
   expect(screen.getByText("Deleted by you — The client cancelled").closest("button"))
     .toContainElement(screen.getByText("Example house"));
+});
+
+it("offers deleted services to every manager, most recently deleted first", () => {
+  const onFiltersChange = vi.fn();
+  const deletedAt = (millis) => ({ toMillis: () => millis, toDate: () => new Date(millis) });
+  render(<TranslationProvider><JobsPage
+    jobs={[
+      { id: "older", propertyName: "First house", operationalStatus: "ASSIGNED", scheduledDate: "2026-12-01",
+        archivedAt: deletedAt(1000), archiveReason: "CLIENT_CANCELLED" },
+      { id: "newer", propertyName: "Second house", operationalStatus: "UNASSIGNED", scheduledDate: "2026-12-20",
+        archivedAt: deletedAt(2000), archiveReason: "MISTAKE_OR_DUPLICATE" },
+    ]}
+    isLoading={false} hasError={false} onSelect={vi.fn()} onCreate={vi.fn()}
+    filters={createJobListFilters({ status: "deleted" })} cleaners={[]} properties={[]}
+    onFiltersChange={onFiltersChange} onClearFilters={vi.fn()} currentUid="manager-a"
+  /></TranslationProvider>);
+
+  const rows = screen.getAllByRole("button", { name: /^View / });
+  expect(rows[0]).toHaveTextContent("Second house");
+  expect(rows[1]).toHaveTextContent("First house");
+  expect(rows[1]).toHaveTextContent("The client cancelled");
+  // The developer-only switch stays hidden; the list itself is a normal status.
+  expect(screen.queryByRole("button", { name: "Show excluded" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+  expect(screen.getByLabelText("Status")).toHaveValue("deleted");
+  expect(within(screen.getByLabelText("Status")).getByRole("option", { name: "Deleted" })).toBeInTheDocument();
 });

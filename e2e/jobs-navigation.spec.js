@@ -312,3 +312,50 @@ test("manager fast path creates a Job from Jobs and surfaces its Offer action on
     operationalStatus: "UNASSIGNED",
   });
 });
+
+test("a manager without developer access revisits deleted services and their reason", async ({ page }) => {
+  const jobs = getE2eFirestore().collection("organizations").doc("cleanflow-demo").collection("jobs");
+  const template = (await jobs.where("propertyId", "==", "e2e-needs-assignment-property").limit(1).get()).docs[0];
+  const deleted = jobs.doc("e2e-deleted-job");
+  await deleted.set({
+    ...template.data(),
+    propertyName: "E2E Deleted Property",
+    archivedAt: new Date(),
+    archivedBy: "another-manager",
+    archiveReason: "CLIENT_CANCELLED",
+    archiveNote: null,
+  });
+
+  try {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Operations dashboard" })).toBeVisible();
+      await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Jobs" }).click();
+      await expect(page.getByRole("heading", { name: "Cleaning jobs" })).toBeVisible();
+      // The open list never shows a deleted service, and this manager has no developer switch.
+      await expect(page.getByRole("button", { name: "View E2E Deleted Property" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Show excluded" })).toHaveCount(0);
+
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      await page.getByLabel("Status").selectOption("deleted");
+      const row = page.getByRole("button", { name: "View E2E Deleted Property" });
+      await expect(row).toContainText("The client cancelled");
+      await expect(page.locator(".cf-job-row")).toHaveCount(1);
+      if (process.env.CLEANFLOW_E2E_SHOTS) {
+        await page.screenshot({ path: `${process.env.CLEANFLOW_E2E_SHOTS}/deleted-list-${viewport.width}.png` });
+      }
+
+      await row.click();
+      await expect(page.getByRole("heading", { name: "E2E Deleted Property" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Restore" })).toHaveCount(0);
+      if (process.env.CLEANFLOW_E2E_SHOTS) {
+        await page.screenshot({ path: `${process.env.CLEANFLOW_E2E_SHOTS}/deleted-detail-${viewport.width}.png`, fullPage: true });
+      }
+      await page.getByRole("button", { name: /Back/ }).first().click();
+      await expect(page.getByRole("button", { name: "View E2E Deleted Property" })).toBeVisible();
+    }
+  } finally {
+    await deleted.delete();
+  }
+});
