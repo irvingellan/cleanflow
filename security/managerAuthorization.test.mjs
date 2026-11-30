@@ -237,6 +237,10 @@ test("a manager browser archives and updates operational documents but cannot de
     archivedAt: serverTimestamp(), archivedBy: "manager", archiveReason: "OTHER", archiveNote: "Synthetic note",
     checklistContextRevision: 1,
   }));
+  // Any manager can list the deleted services with their reason; no developer access is involved.
+  const deletedJobs = await assertSucceeds(db.collection(`${root}/jobs`)
+    .where("archivedAt", ">", new Date(0)).orderBy("archivedAt", "desc").limit(101).get());
+  assert.deepEqual(deletedJobs.docs.map((snapshot) => [snapshot.id, snapshot.get("archiveReason")]), [["job", "OTHER"]]);
   await assertSucceeds(job.update({ archivedAt: deleteField(), checklistContextRevision: 2 }));
   await assertSucceeds(db.doc(`${root}/payouts/payout`).update({ status: "VOID" }));
   await assertSucceeds(db.doc(`${root}/jobs/job/issues/issue`).update({ status: "RESOLVED" }));

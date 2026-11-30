@@ -241,6 +241,17 @@ function scheduledDateConstraints(datePreset) {
   return [];
 }
 
+/** The same periods as scheduledDateConstraints, for records already read. */
+function scheduledInPreset(scheduledDate, datePreset) {
+  const today = currentLocalDate();
+  const day = (offset) => currentLocalDate(addLocalDays(new Date(), offset));
+  if (datePreset === "today") return scheduledDate === today;
+  if (datePreset === "next-7-days") return scheduledDate >= today && scheduledDate <= day(7);
+  if (datePreset === "past-7-days") return scheduledDate >= day(-7) && scheduledDate < today;
+  if (datePreset === "past-30-days") return scheduledDate >= day(-30) && scheduledDate < today;
+  return true;
+}
+
 function completedAtConstraints(datePreset) {
   const dayStart = currentLocalDayStart();
 
@@ -328,6 +339,19 @@ export async function getJobs(
     includeArchived = false,
   } = {},
 ) {
+  if (status === "deleted") {
+    // Deleted services are few: read them to the end, most recently deleted first.
+    const page = activeExhausted
+      ? { jobs: [], cursor: null, hasMore: false }
+      : await readOpenJobPages(date
+        ? [serverWhere("scheduledDate", "==", date)]
+        : [serverWhere("archivedAt", ">", new Date(0)), serverOrderBy("archivedAt", "desc")], activeCursor, true);
+    return exhaustedPage(
+      page.jobs.filter((job) => job.archivedAt && scheduledInPreset(job.scheduledDate, datePreset)),
+      page,
+    );
+  }
+
   if (date) {
     // One day is small: read every service scheduled on it and narrow by status here.
     const statuses = statusesForFilter(status);

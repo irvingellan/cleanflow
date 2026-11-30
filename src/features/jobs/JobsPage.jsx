@@ -39,6 +39,11 @@ export function sortJobWorklist(firstJob, secondJob) {
   );
 }
 
+/** Deleted services: the most recently deleted first. */
+function sortDeletedJobs(firstJob, secondJob) {
+  return (secondJob.archivedAt?.toMillis?.() || 0) - (firstJob.archivedAt?.toMillis?.() || 0);
+}
+
 export function JobsPage({
   jobs,
   isLoading,
@@ -108,8 +113,9 @@ export function JobsPage({
             .includes(normalizedSearch);
         })
         .filter((job) => !photoFilterCounts || photoFilterCounts[job.id] > 0)
-        .sort(sortJobWorklist),
+        .sort(filters.status === "deleted" ? sortDeletedJobs : sortJobWorklist),
     [
+      filters.status,
       photoFilterCounts,
       filters.cleanerId,
       filters.clientId,
@@ -160,6 +166,7 @@ export function JobsPage({
     ["assigned", translate("jobs.filterAssigned")],
     ["in-progress", translate("jobs.filterInProgress")],
     ["completed", translate("jobs.filterCompleted")],
+    ["deleted", translate("jobs.filterDeleted")],
   ];
   const dateOptions = [
     ["any", translate("jobs.dateAny")],
