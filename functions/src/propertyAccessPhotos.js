@@ -83,9 +83,40 @@ async function downloadPhoto(file) {
   }
 }
 
+/**
+ * Changes the caption or the place of one saved photo. Everything else in the
+ * entry comes from the stored list, and the image is never read or written.
+ */
+async function editPropertyAccessPhoto(database, request, organizationId) {
+  const { propertyId, photoId, caption, position } = request.data;
+  const property = propertyReference(database, organizationId, propertyId);
+  if (!validInboxSegment(photoId)) throw new HttpsError("invalid-argument", "Invalid photo.");
+  if (caption === undefined && position === undefined) throw new HttpsError("invalid-argument", "Nothing to change.");
+  if (caption !== undefined && (typeof caption !== "string" || caption.length > 120)) {
+    throw new HttpsError("invalid-argument", "The caption must be at most 120 characters.");
+  }
+  if (position !== undefined && (!Number.isInteger(position) || position < 0 || position >= maximumPhotos)) {
+    throw new HttpsError("invalid-argument", "Invalid position.");
+  }
+  return database.runTransaction(async (transaction) => {
+    const photos = [...propertyPhotos(await transaction.get(property), organizationId)];
+    const index = photos.findIndex((photo) => photo?.id === photoId);
+    if (index < 0) throw new HttpsError("not-found", "The access photo is unavailable.");
+    const [photo] = photos.splice(index, 1);
+    photos.splice(position ?? index, 0, caption === undefined ? photo : { ...photo, caption: caption.trim() });
+    transaction.update(property, { cleanerAccessPhotos: photos });
+    return { photos };
+  });
+}
+
 export async function uploadPropertyAccessPhoto(database, storage, request, organizationId) {
   await requireOrganizationManager(database, request, organizationId);
   const { propertyId } = request.data || {};
+  // The same call saves a change to a photo that is already stored: a request
+  // without image data that names the photo. It needs no free space.
+  if (request.data?.dataBase64 === undefined && request.data?.photoId !== undefined) {
+    return editPropertyAccessPhoto(database, request, organizationId);
+  }
   const property = propertyReference(database, organizationId, propertyId);
   requireSpace(propertyPhotos(await property.get(), organizationId));
   const { bytes, width, height, caption } = await encodeUpload(request.data);

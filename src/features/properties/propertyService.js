@@ -153,6 +153,16 @@ export async function uploadPropertyAccessPhoto(photo) {
   return data;
 }
 
+/** Saves a new caption or place for a stored photo; resolves with the whole list in its new order. */
+export async function editPropertyAccessPhoto({ propertyId, photoId, caption, position }) {
+  // The callable sends an undefined value as null, so only what changes goes in the request.
+  const { data } = await httpsCallable(functions, "uploadPropertyAccessPhoto")({
+    propertyId, photoId, ...(caption === undefined ? {} : { caption }), ...(position === undefined ? {} : { position }),
+  });
+  if (!Array.isArray(data?.photos)) throw new Error("Access photo change was not saved.");
+  return data.photos;
+}
+
 export async function removePropertyAccessPhoto(propertyId, photoId) {
   await httpsCallable(functions, "removePropertyAccessPhoto")({ propertyId, photoId });
 }
