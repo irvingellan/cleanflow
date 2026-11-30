@@ -118,6 +118,48 @@ describe("Property access photos", () => {
     expect(await cleanerPhoto(f, { photoId: photo.id, propertyId: "caller-cannot-select-property" })).toEqual(expected);
   });
 
+  it("changes a caption or the order of stored photos without touching Storage, even with eight photos", async () => {
+    const stored = Array.from({ length: 8 }, (_unused, index) => ({
+      id: String(index).repeat(32), caption: `Photo ${index}`, sizeBytes: 10 + index, width: 4, height: 3, createdByUid: "manager",
+    }));
+    const f = fixture(stored);
+    const edit = (data, auth) => upload(f, { contentType: undefined, dataBase64: undefined, ...data }, auth);
+    const ids = () => f.docs.get(propertyPath).cleanerAccessPhotos.map((photo) => photo.id[0]).join("");
+
+    const captioned = await edit({ photoId: stored[2].id, caption: "  Lockbox on the left  ", sizeBytes: 1, id: "other", createdByUid: "x" });
+    expect(captioned.photos[2]).toEqual({ ...stored[2], caption: "Lockbox on the left" });
+    expect(ids()).toBe("01234567");
+    await edit({ photoId: stored[2].id, caption: "" });
+    expect(f.docs.get(propertyPath).cleanerAccessPhotos[2]).toEqual({ ...stored[2], caption: "" });
+
+    expect((await edit({ photoId: stored[5].id, position: 0 })).photos.map((photo) => photo.id[0]).join("")).toBe("50123467");
+    await edit({ photoId: stored[0].id, position: 7 });
+    expect(ids()).toBe("51234670");
+    await edit({ photoId: stored[1].id, position: 3, caption: "Gate" });
+    expect(ids()).toBe("52314670");
+    const all = f.docs.get(propertyPath).cleanerAccessPhotos;
+    expect(all).toHaveLength(8);
+    expect(all.find((photo) => photo.id === stored[1].id)).toEqual({ ...stored[1], caption: "Gate" });
+    expect(all.find((photo) => photo.id === stored[7].id)).toEqual(stored[7]);
+    expect(f.file).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid, unknown or unauthorized photo changes without writing", async () => {
+    const f = fixture();
+    const edit = (data, auth) => upload(f, { contentType: undefined, dataBase64: undefined, photoId, ...data }, auth);
+    const before = structuredClone(f.docs.get(propertyPath));
+    for (const data of [
+      {}, { caption: "c".repeat(121) }, { caption: 5 }, { position: -1 }, { position: 8 }, { position: 1.5 },
+      { position: "1" }, { photoId: "../x", caption: "a" }, { propertyId: "../x", caption: "a" },
+    ]) await expect(edit(data)).rejects.toMatchObject({ code: "invalid-argument" });
+    await expect(edit({ photoId: "b".repeat(32), caption: "a" })).rejects.toMatchObject({ code: "not-found" });
+    await expect(edit({ caption: "a" }, { uid: "inactive", token: managerAuth.token })).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(edit({ caption: "a" }, cleanerAuth)).rejects.toMatchObject({ code: "permission-denied" });
+    expect(f.docs.get(propertyPath)).toEqual(before);
+    expect(f.calls).toEqual([]);
+    expect(f.file).not.toHaveBeenCalled();
+  });
+
   it("accepts a small PNG without enlarging it and allows a missing caption", async () => {
     const f = fixture([]);
     const png = await sharp({ create: { width: 20, height: 30, channels: 3, background: "green" } }).png().toBuffer();

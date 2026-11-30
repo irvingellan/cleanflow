@@ -57,6 +57,26 @@ test("manager adds an access photo and only the assigned cleaner sees it in the 
   expect(stored).toHaveLength(1);
   expect(Object.keys(stored[0]).sort()).toEqual(["caption", "createdAt", "createdByUid", "height", "id", "sizeBytes", "width"]);
 
+  // A second photo, added without a caption, gets one afterwards and moves to the top.
+  const second = "Front door: keypad on the left";
+  await access.locator('input[type="file"]').setInputFiles(await syntheticPhoto());
+  await access.getByLabel("Caption · Photo 2 of 2").fill(second);
+  await access.getByRole("button", { name: "Save caption" }).click();
+  await expect(access.getByRole("img", { name: second })).toBeVisible();
+  await access.getByRole("button", { name: "Move up · Photo 2 of 2" }).click();
+  await expect(access.getByLabel("Caption · Photo 1 of 2")).toHaveValue(second);
+  await expect(access.getByRole("button", { name: "Save caption" })).toHaveCount(0);
+  await access.scrollIntoViewIfNeeded();
+  await shot(access, "05-manager-edit-order-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await access.getByText("Photo 1 of 2").scrollIntoViewIfNeeded();
+  await shot(page, "06-manager-edit-order-phone");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const reordered = (await orgRef.collection("properties").doc(fixture.cedarId).get()).data().cleanerAccessPhotos;
+  expect(reordered.map((photo) => photo.caption)).toEqual([second, caption]);
+  expect(reordered[1]).toEqual(stored[0]);
+
   // Assign Ana, then let her sign in on an iPhone profile.
   await managerCall(fixture, "assignCleanerDirectly", { jobId: fixture.cedarJobId, cleanerId: fixture.cleanerAId });
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Cleaners" }).click();
@@ -82,6 +102,8 @@ test("manager adds an access photo and only the assigned cleaner sees it in the 
     // Photos load lazily once the section is in view.
     await hubAccess.scrollIntoViewIfNeeded();
     await expect(hubAccess.getByRole("img", { name: caption })).toBeVisible();
+    // The cleaner sees the manager's order.
+    await expect(hubAccess.getByRole("img").first()).toHaveAttribute("alt", second);
     await shot(cleaner, "03-cleaner-hub-access-photo-iphone");
     await hubAccess.getByRole("img", { name: caption }).click();
     await cleaner.waitForTimeout(500);

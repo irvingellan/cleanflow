@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AccessPhotoPreview } from "../../components/AccessPhotoPreview.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import {
+  editPropertyAccessPhoto,
   getPropertyAccessPhoto,
   listPropertyAccessPhotos,
   removePropertyAccessPhoto,
@@ -59,6 +60,8 @@ export function PropertyAccessPhotos({ propertyId }) {
   const { translate } = useTranslation();
   const [photos, setPhotos] = useState(null);
   const [caption, setCaption] = useState("");
+  // Captions being typed for stored photos, by photo id.
+  const [captionEdits, setCaptionEdits] = useState({});
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -119,16 +122,70 @@ export function PropertyAccessPhotos({ propertyId }) {
     }
   }
 
+  // Saves a caption or a new place; the server answers with the whole list.
+  async function editPhoto(photoId, change) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setPhotos(await editPropertyAccessPhoto({ propertyId, photoId, ...change }));
+      if (change.caption !== undefined) setCaptionEdits(({ [photoId]: _saved, ...rest }) => rest);
+    } catch (failure) {
+      if (failure?.code === "functions/not-found") {
+        setError("propertyAccess.photos.changed");
+        setAttempt((value) => value + 1);
+      } else {
+        setError("propertyAccess.photos.saveError");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const full = photos?.length >= maximumPhotos;
   return <div className="property-access-photos">
     <p className="cf-block__subtitle">{translate("propertyAccess.photos.limit")}</p>
     {photos?.length > 0 && <ul className="access-photo-grid property-access-photos__list">
-      {photos.map((photo) => <li key={photo.id}>
-        <AccessPhotoPreview photo={photo} loadPhoto={loadPhoto} translate={translate} />
-        <button className="button button--text" type="button" disabled={busy}
-          onClick={() => removePhoto(photo.id)}>{translate("propertyAccess.photos.remove")}</button>
-      </li>)}
+      {photos.map((photo, index) => {
+        const position = translate("propertyAccess.photos.position", { current: index + 1, total: photos.length });
+        const saved = photo.caption || "";
+        const typed = captionEdits[photo.id] ?? saved;
+        return <li key={photo.id}>
+          <AccessPhotoPreview photo={photo} loadPhoto={loadPhoto} translate={translate} />
+          <p className="property-access-photos__position">{position}</p>
+          <form className="property-access-photos__caption" onSubmit={(event) => {
+            event.preventDefault();
+            if (typed.trim() !== saved) editPhoto(photo.id, { caption: typed });
+          }}>
+            <label className="property-access__field">
+              <span>{translate("propertyAccess.photos.captionEdit")}</span>
+              <input type="text" maxLength={120} value={typed} aria-label={`${translate("propertyAccess.photos.captionEdit")} · ${position}`}
+                onChange={(event) => setCaptionEdits((edits) => ({ ...edits, [photo.id]: event.target.value }))} />
+            </label>
+            {typed.trim() !== saved && <button className="button button--primary" type="submit" disabled={busy}>
+              {translate("propertyAccess.photos.saveCaption")}
+            </button>}
+          </form>
+          <div className="property-access-photos__actions">
+            {photos.length > 1 && <>
+              <button className="button button--text" type="button" disabled={index === 0} aria-disabled={busy}
+                aria-label={`${translate("propertyAccess.photos.moveUp")} · ${position}`}
+                onClick={() => editPhoto(photo.id, { position: index - 1 })}>
+                <span aria-hidden="true">↑</span> {translate("propertyAccess.photos.moveUp")}
+              </button>
+              <button className="button button--text" type="button" disabled={index === photos.length - 1} aria-disabled={busy}
+                aria-label={`${translate("propertyAccess.photos.moveDown")} · ${position}`}
+                onClick={() => editPhoto(photo.id, { position: index + 1 })}>
+                <span aria-hidden="true">↓</span> {translate("propertyAccess.photos.moveDown")}
+              </button>
+            </>}
+            <button className="button button--text" type="button" disabled={busy}
+              onClick={() => removePhoto(photo.id)}>{translate("propertyAccess.photos.remove")}</button>
+          </div>
+        </li>;
+      })}
     </ul>}
+    {photos?.length > 1 && <p className="cf-block__subtitle">{translate("propertyAccess.photos.order")}</p>}
     {photos && !full && <>
       <label className="property-access__field">
         <span>{translate("propertyAccess.photos.caption")}</span>

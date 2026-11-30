@@ -76,7 +76,10 @@ checklist snapshots by default.
 eight entries. Each entry has `id`, `caption`, `sizeBytes`, `width`, `height`,
 `createdAt` (Firestore Timestamp), and `createdByUid`. Functions create the
 random ID, encode a metadata-free JPEG, and save it under the Property's
-private `accessPhotos` Storage prefix before committing the entry. Managers
+private `accessPhotos` Storage prefix before committing the entry. The array
+order is the order the cleaner sees. A manager changes a caption or the order
+through the same upload callable, called without image data; only `caption` and
+the entry's place change. Managers
 list metadata through their existing Property access. A cleaner's authenticated
 Job access projection contains only the IDs and captions when access is available.
 Both roles retrieve bytes through authenticated callables. Agenda, notifications,

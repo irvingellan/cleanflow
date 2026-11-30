@@ -303,6 +303,22 @@ test("access photos round-trip through authenticated callables without entering 
   assert.deepEqual((await getMyJobAccess.run(cleaner)).photos, [{ id: photoId, caption }]);
   assert.deepEqual(await getMyJobAccessPhoto.run(cleaner), managerRead);
 
+  // A caption and the order change through the same manager callable, without a new image.
+  const { photo: second } = await uploadPropertyAccessPhoto.run(request("manager", {
+    propertyId, contentType: "image/png", dataBase64: syntheticChecklistPng().toString("base64"),
+  }));
+  const secondCaption = "Synthetic second caption";
+  const edited = await uploadPropertyAccessPhoto.run(request("manager", {
+    propertyId, photoId: second.id, caption: secondCaption, position: 0,
+  }));
+  assert.deepEqual(edited.photos.map((entry) => entry.id), [second.id, photoId]);
+  // Only the caption and the place change; every other stored value stays as it was.
+  const plain = (entries) => entries.map((entry) => ({ ...entry, createdAt: entry.createdAt.toMillis() }));
+  assert.deepEqual(plain((await property.get()).data().cleanerAccessPhotos), plain([{ ...second, caption: secondCaption }, stored]));
+  assert.deepEqual((await getMyJobAccess.run(cleaner)).photos, [{ id: second.id, caption: secondCaption }, { id: photoId, caption }]);
+  await assert.rejects(uploadPropertyAccessPhoto.run(request("cleaner", { propertyId, photoId, caption: "x" })), { code: "permission-denied" });
+  assert.deepEqual(await removePropertyAccessPhoto.run(request("manager", { propertyId, photoId: second.id })), { removed: true });
+
   await syncCleanerAgendaForJob(functionDatabase, { organizationId: org, jobId });
   const agenda = await admin.collection(`${root}/cleanerAgenda`).get();
   assert.ok(agenda.size > 0);

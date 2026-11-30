@@ -9,3 +9,18 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+/* The caption is edited in the field below the picture, so it is not repeated under it. */
+.property-access-photos__list figcaption { display: none; }
+.property-access-photos__position { margin: 0; font-weight: 600; }
+.property-access-photos__caption { display: grid; gap: .5rem; width: 100%; }
+.property-access-photos__caption .button { justify-self: start; min-height: 44px; }
+.property-access-photos__actions { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.property-access-photos__actions .button { min-height: 44px; }
+/* One photo per row, so "up" and "down" match what is on screen. */
+.property-access-photos__section .property-access-photos__list { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 560px) {
+  .property-access-photos__section .property-access-photos__list li { grid-template-columns: 9rem minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+  .property-access-photos__list li > .access-photo { grid-row: span 3; width: 100%; }
+}
+/* On a phone a full-width picture per photo makes the list too long to reorder. */
+.property-access-photos__list li > .access-photo { max-width: 12rem; }
