@@ -59,8 +59,13 @@ for (const width of [1440, 390]) test(`real Job Detail intents at ${width}px`, a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByText("Histórico e administração", { exact: true }).click();
   await page.getByRole("button", { name: "Excluir", exact: true }).click();
-  await expect(page.getByRole("group", { name: "Excluir da visualização?" })).toBeVisible();
-  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  const deletion = page.getByRole("group", { name: "Excluir este serviço?", exact: true });
+  await expect(deletion).toBeVisible();
+  await expect(deletion.getByRole("button", { name: "Excluir", exact: true })).toBeDisabled();
+  await deletion.getByRole("radio", { name: "Cliente cancelou" }).check();
+  await expect(deletion.getByRole("button", { name: "Excluir", exact: true })).toBeEnabled();
+  await deletion.getByRole("button", { name: "Voltar", exact: true }).click();
+  await expect(deletion).toHaveCount(0);
   await scenario.selectOption("completed");
   // A completed service is read-only: one saved-service step and no operational intents.
   await expect(intentions.getByRole("button", { name: /^Escolher intenção:/ })).toHaveCount(0);
