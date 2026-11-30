@@ -8,6 +8,7 @@ import {
   publicClientReportTokenFromSearch,
   publicOfferTokenFromPathname,
 } from "./app/entryRoute.js";
+import { RuntimeErrorBoundary } from "./components/RuntimeErrorBoundary.jsx";
 import { ThemeProvider } from "./theme/theme.js";
 
 export { isCleanerHubPath };
@@ -51,6 +52,10 @@ export function preloadCurrentEntry() {
   return downloadEntry(currentEntry().name);
 }
 
+export function currentEntryName() {
+  return currentEntry().name;
+}
+
 function StartupCommit() {
   useLayoutEffect(() => { window.__cleanflowStartup?.mounted() }, []);
   return null;
@@ -64,12 +69,15 @@ function renderEntry({ name, token }) {
 }
 
 function App() {
+  const entry = currentEntry();
   // The HTML startup fallback stays visible until the entry has rendered and committed.
   return (
-    <Suspense fallback={null}>
-      {renderEntry(currentEntry())}
-      <StartupCommit />
-    </Suspense>
+    <RuntimeErrorBoundary entry={entry.name}>
+      <Suspense fallback={null}>
+        {renderEntry(entry)}
+        <StartupCommit />
+      </Suspense>
+    </RuntimeErrorBoundary>
   );
 }
 
