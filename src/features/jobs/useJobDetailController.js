@@ -571,6 +571,8 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     }
     if (!isCurrent()) return null;
     updateSelectedJob(updatedJob);
+    // A new date makes an already issued checklist link stale.
+    if (result.changed && detailData.checklistRun) refreshChecklistCapability(updatedJob);
     return { job: updatedJob, changed: result.changed, needsScheduleReload };
   }
 
