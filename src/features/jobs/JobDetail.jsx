@@ -121,6 +121,7 @@ export function JobDetail({
   onRestore,
   canRestore,
   currentUid,
+  onOpenJob,
   // Optional entry point, e.g. a manager notice about a cleaner's interest:
   // "interest" focuses the decision panel (or Offers when none is pending).
   initialFocus = null,
@@ -963,6 +964,7 @@ export function JobDetail({
 
       <JobAssignmentRoster
         job={job}
+        onOpenJob={onOpenJob}
         translate={translate}
         language={language}
         isAssignmentAware={isAssignmentAware}

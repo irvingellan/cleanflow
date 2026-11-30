@@ -541,6 +541,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  // Another service of the same house: "Back" keeps leading to the original place.
+  function openRelatedJob(job) {
+    setJobDetailInitialFocus(null);
+    openJobDetail(job);
+    setView("job-detail");
+  }
+
   function openPropertyJob(job) {
     setJobDetailInitialFocus(null);
     setActiveSection("properties");
@@ -810,6 +817,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           setView={setView}
           returnToJobs={returnToJobs}
           openJob={openJob}
+          openRelatedJob={openRelatedJob}
           jobs={jobs}
           isLoadingJobs={isLoadingJobs}
           hasJobError={hasJobError}

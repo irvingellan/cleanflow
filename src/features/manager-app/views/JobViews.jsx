@@ -15,6 +15,7 @@ export function JobViews({
   setView,
   returnToJobs,
   openJob,
+  openRelatedJob,
   jobs,
   isLoadingJobs,
   hasJobError,
@@ -246,6 +247,7 @@ export function JobViews({
           onResolveIssue={resolveJobIssue}
           onSaveDataProvenance={saveJobDataProvenance}
           currentUid={currentUid}
+          onOpenJob={openRelatedJob}
           canRestore={canManageExcludedRecords}
           onArchive={async (archiveReason) => { await archiveJobRecord(archiveReason); removeJobFromWorklist(selectedJob.id); returnToJobs(); }}
           onRestore={restoreJobRecord}
@@ -281,6 +283,7 @@ export function JobViews({
           existingOfferCleanerIds={jobOffers.map((offer) => offer.cleanerId || offer.id)}
           property={properties.find((candidate) => candidate.id === selectedJob.propertyId) || null}
           onBack={returnToJobDetail}
+          onOpenJob={openRelatedJob}
           onSent={(count, updatedJob) => {
             recordOffersCreated(count, updatedJob);
             returnToJobDetail();

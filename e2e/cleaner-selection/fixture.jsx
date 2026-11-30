@@ -22,6 +22,7 @@ const cleaners = [
   { id: "returning", name: "Taylor Demo", active: true },
 ];
 const noop = () => {};
+const showOpened = (opened) => { document.title = `opened:${opened.id}`; };
 const params = new URLSearchParams(location.search);
 const view = params.get("view") === "assign" ? "assign" : "offer";
 document.documentElement.dataset.theme = params.get("theme") === "dark" ? "dark" : "light";
@@ -33,9 +34,9 @@ if (import.meta.env.DEV && location.hostname === "127.0.0.1") {
       <main className="app-shell">
         {view === "assign" ? (
           <JobDetail job={job} knownCleaners={cleaners} availableCleaners={cleaners} offers={[]} assignments={[]} issues={[]}
-            onBack={noop} onOfferToCleaners={noop} onAssignCleanerDirectly={() => { throw new Error("Unexpected assignment"); }} />
+            onBack={noop} onOpenJob={showOpened} onOfferToCleaners={noop} onAssignCleanerDirectly={() => { throw new Error("Unexpected assignment"); }} />
         ) : (
-          <OfferCleaners job={job} cleaners={cleaners} onBack={noop} />
+          <OfferCleaners job={job} cleaners={cleaners} onBack={noop} onOpenJob={showOpened} />
         )}
       </main>
     </TranslationProvider>

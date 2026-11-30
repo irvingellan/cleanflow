@@ -18,6 +18,7 @@ import { setRequiredCleanerCount } from "./assignmentService.js";
 import { isAssignmentAwareJob } from "./jobCompatibility.js";
 import { maxCleanersPerJob, requiredCleanerCount } from "./offerSlots.js";
 import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
+import { SameHouseNotice } from "./SameHouseNotice.jsx";
 import { CleanerAvailabilityConfirmation, CleanerSelectionOption, CleanerSelectionStatus, sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 
 export function OfferCleaners({
@@ -29,6 +30,7 @@ export function OfferCleaners({
   existingOfferCleanerIds = [],
   property = null,
   onBack,
+  onOpenJob,
   onSent,
 }) {
   const { language, translate } = useTranslation();
@@ -163,6 +165,9 @@ export function OfferCleaners({
             />
           </div>
 
+          <SameHouseNotice jobId={job.id} propertyId={job.propertyId} scheduledDate={job.scheduledDate}
+            cleanerNamesById={Object.fromEntries(cleaners.map(({ id, name }) => [id, name]))}
+            onOpenJob={isSending ? null : onOpenJob} />
           <CleanerSelectionStatus {...context} language={language} />
           {blockedIds.size > 0 && (
             <button type="button" className="button button--text cleaner-selection-toggle" aria-expanded={showBlocked}

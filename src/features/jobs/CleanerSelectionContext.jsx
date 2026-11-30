@@ -71,9 +71,12 @@ function cleanerContextLabels(cleanerId, context, language) {
       [formatServiceTime(startTime, language), formatServiceTime(endTime, language)].join("–"));
     labels.push({ type: "unavailability", text: t(state === "blocked" ? "blocked" : "possible"), hours });
   }
-  if (entry.sameDayStarts.length) {
-    const times = entry.sameDayStarts.map((start) => start ?? t("timeNotSet"));
-    labels.push({ type: "schedule", text: `${t("scheduled")} · ${times.join(", ")}` });
+  if (entry.sameDayServices.length) {
+    const services = entry.sameDayServices.map(({ start, propertyName, atThisHouse }) => {
+      const place = atThisHouse ? t("thisHouse") : propertyName;
+      return [start ?? t("timeNotSet"), place].filter(Boolean).join(" · ");
+    });
+    labels.push({ type: "schedule", text: `${t("scheduled")} · ${services.join("; ")}` });
   }
   const count = entry.completedHereCount;
   if (count && entry.lastCompletedHereDate) {

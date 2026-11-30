@@ -5,7 +5,10 @@ import { OfferCleaners } from "./JobWorkflowViews.jsx";
 import { projectCleanerSelectionContext } from "./cleanerSelectionContext.js";
 
 const mocks = vi.hoisted(() => ({ context: vi.fn(), createOffers: vi.fn() }));
-vi.mock("./jobService.js", () => ({ getCleanerSelectionContext: mocks.context }));
+vi.mock("./jobService.js", () => ({
+  getCleanerSelectionContext: mocks.context,
+  getJobs: async () => ({ jobs: [], hasMore: false }),
+}));
 vi.mock("./jobOfferService.js", async (importOriginal) => ({
   ...(await importOriginal()),
   createJobOffers: mocks.createOffers,
@@ -23,8 +26,8 @@ function page(overrides = {}) {
 function result(date = "2026-11-01") {
   return {
     byCleanerId: {
-      experienced: { sameDayStarts: ["08:30", null], completedHereCount: 3, lastCompletedHereDate: date },
-      other: { sameDayStarts: [], completedHereCount: 1, lastCompletedHereDate: date },
+      experienced: { sameDayServices: [{ start: "08:30", propertyName: "Example house", atThisHouse: true }, { start: null, propertyName: "Other example", atThisHouse: false }], completedHereCount: 3, lastCompletedHereDate: date },
+      other: { sameDayServices: [], completedHereCount: 1, lastCompletedHereDate: date },
     },
     historyPartial: false,
     schedulePartial: false,
@@ -42,7 +45,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 describe("manager cleaner selection context", () => {
   it("orders cleaners by recent house history and keeps a same-day job selectable", async () => {
     render(page({ onSent: vi.fn() }));
-    const scheduled = await screen.findByText("Already scheduled that day · 08:30, Time not set");
+    const scheduled = await screen.findByText("Already scheduled that day · 08:30 · This same house; Time not set · Other example");
     expect(scheduled).toBeVisible();
     expect(screen.getByText("Cleaned here 3 times in recent history · Last: Nov 1, 2026")).toBeVisible();
     expect(checkboxOrder()).toEqual(["Riley Demo", "Taylor Demo", "Alex Demo"]);

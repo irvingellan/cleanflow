@@ -9,6 +9,7 @@ import { jobPriceFormValues, readJobPriceForm } from "./jobPricingForm.js";
 import { JobPriceFields } from "./JobPriceFields.jsx";
 import { serviceTypeMessage } from "./serviceTypeMessages.js";
 import { createJob } from "./jobService.js";
+import { SameHouseNotice } from "./SameHouseNotice.jsx";
 import { JobServiceTypeSelect } from "./JobServiceTypeSelect.jsx";
 
 export function CreateCleaningForm({
@@ -230,6 +231,10 @@ export function CreateCleaningForm({
             onChange={updateField}
           />
         </label>
+
+        {!isSaving && (
+          <SameHouseNotice propertyId={selectedProperty?.id} scheduledDate={formValues.scheduledDate} />
+        )}
 
         <JobPriceFields values={formValues} onChange={updateField} disabled={isSaving} />
         {selectedProperty && (

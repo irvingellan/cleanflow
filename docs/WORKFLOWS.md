@@ -485,6 +485,12 @@ confirmation says when an assigned cleaner will be notified. Clients,
 Properties and Cleaners keep the plain confirmation. The reason is required by
 the manager app, not by the security rules.
 
+When a manager creates, offers or directly assigns a Job, the app says when
+the same Property already has open work on that day. Two services can be
+legitimate, so the notice never blocks. Offer and assignment link to the other
+Job; the creation form does not, so unsaved entries are kept. A Cleaner's
+"Already scheduled that day" label also names the house.
+
 Financial filters must distinguish at least:
 
 - unpaid to Cleaner;

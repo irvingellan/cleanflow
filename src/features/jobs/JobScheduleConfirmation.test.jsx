@@ -6,7 +6,7 @@ import { getCleanerSelectionContext } from "./jobService.js";
 vi.mock("./jobService.js", () => ({ getCleanerSelectionContext: vi.fn() }));
 
 it("marks an unavailable replacement after a schedule decline, with the manager keeping the decision", async () => {
-  const context = { byCleanerId: { busy: { sameDayStarts: [], unavailability: { state: "blocked", periods: [] } } } };
+  const context = { byCleanerId: { busy: { sameDayServices: [], unavailability: { state: "blocked", periods: [] } } } };
   getCleanerSelectionContext.mockResolvedValue(context);
   const offer = vi.fn().mockResolvedValue({});
   render(<JobScheduleConfirmation job={{ id: "demo-job", operationalStatus: "ASSIGNED", scheduleRevision: 4, scheduledDate: "2026-11-20" }}

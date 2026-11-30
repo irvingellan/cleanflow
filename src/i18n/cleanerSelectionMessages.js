@@ -1,5 +1,11 @@
 const messages = {
   en: {
+    "cleanerSelection.thisHouse": "This same house",
+    "cleanerSelection.sameHouseOne": "1 other open service at this house on {date}",
+    "cleanerSelection.sameHouseMany": "{count} other open services at this house on {date}",
+    "cleanerSelection.sameHouseHint": "Check that this is not a duplicate. You can continue if both are needed.",
+    "cleanerSelection.sameHouseUnavailable": "Other services at this house could not be fully checked.",
+    "cleanerSelection.viewService": "View service",
     "cleanerSelection.showBlockedOne": "Show {count} unavailable cleaner",
     "cleanerSelection.showBlockedMany": "Show {count} unavailable cleaners",
     "cleanerSelection.hideBlockedOne": "Hide {count} unavailable cleaner",
@@ -21,6 +27,12 @@ const messages = {
     "cleanerSelection.partial": "Search limits reached. Some schedule or recent history details may be missing.",
   },
   pt: {
+    "cleanerSelection.thisHouse": "Esta mesma casa",
+    "cleanerSelection.sameHouseOne": "Esta casa já tem 1 outro serviço em aberto em {date}",
+    "cleanerSelection.sameHouseMany": "Esta casa já tem {count} outros serviços em aberto em {date}",
+    "cleanerSelection.sameHouseHint": "Confira se não é um serviço repetido. Você pode continuar se os dois forem necessários.",
+    "cleanerSelection.sameHouseUnavailable": "Não foi possível conferir todos os outros serviços desta casa.",
+    "cleanerSelection.viewService": "Ver serviço",
     "cleanerSelection.showBlockedOne": "Mostrar {count} cleaner indisponível",
     "cleanerSelection.showBlockedMany": "Mostrar {count} cleaners indisponíveis",
     "cleanerSelection.hideBlockedOne": "Ocultar {count} cleaner indisponível",
@@ -42,6 +54,12 @@ const messages = {
     "cleanerSelection.partial": "Limite da consulta atingido. A agenda ou o histórico recente podem estar incompletos.",
   },
   es: {
+    "cleanerSelection.thisHouse": "Esta misma casa",
+    "cleanerSelection.sameHouseOne": "Esta casa ya tiene 1 otro servicio abierto el {date}",
+    "cleanerSelection.sameHouseMany": "Esta casa ya tiene otros {count} servicios abiertos el {date}",
+    "cleanerSelection.sameHouseHint": "Comprueba que no esté repetido. Puedes continuar si ambos son necesarios.",
+    "cleanerSelection.sameHouseUnavailable": "No se pudieron comprobar todos los demás servicios de esta casa.",
+    "cleanerSelection.viewService": "Ver servicio",
     "cleanerSelection.showBlockedOne": "Mostrar {count} cleaner no disponible",
     "cleanerSelection.showBlockedMany": "Mostrar {count} cleaners no disponibles",
     "cleanerSelection.hideBlockedOne": "Ocultar {count} cleaner no disponible",

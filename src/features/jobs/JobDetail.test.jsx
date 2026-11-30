@@ -138,7 +138,7 @@ describe("JobDetail lifecycle actions", () => {
   });
   it("keeps a cleaner available for direct assignment after displaying her blocked hours", async () => {
     const read = vi.spyOn(jobService, "getCleanerSelectionContext").mockResolvedValue({
-      byCleanerId: { "ingrid-demo": { sameDayStarts: [], completedHereCount: 2, unavailability: { state: "blocked", periods: [] } } },
+      byCleanerId: { "ingrid-demo": { sameDayServices: [], completedHereCount: 2, unavailability: { state: "blocked", periods: [] } } },
     });
     try {
       const assign = vi.fn().mockResolvedValue({});
@@ -159,7 +159,7 @@ describe("JobDetail lifecycle actions", () => {
 
   it("ranks and warns on a partial-day replacement without blocking its confirmation", async () => {
     const read = vi.spyOn(jobService, "getCleanerSelectionContext").mockResolvedValue({
-      byCleanerId: { "ingrid-demo": { sameDayStarts: [], unavailability: { state: "unknown", periods: [{ startTime: "14:00", endTime: "16:00" }] } } },
+      byCleanerId: { "ingrid-demo": { sameDayServices: [], unavailability: { state: "unknown", periods: [{ startTime: "14:00", endTime: "16:00" }] } } },
     });
     try {
       const replace = vi.fn().mockResolvedValue({});
