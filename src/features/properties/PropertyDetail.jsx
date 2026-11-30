@@ -124,8 +124,7 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
   const upcomingJobs = history?.upcomingJobs ?? (
     history?.upcomingJob ? [history.upcomingJob] : []
   );
-  const displayedUpcomingJobs = upcomingJobs.slice(0, 3);
-  const hasMoreUpcoming = Boolean(history?.hasMoreUpcoming) || upcomingJobs.length > 3;
+  const hasMoreUpcoming = Boolean(history?.hasMoreUpcoming);
 
   useEffect(() => {
     let isCurrent = true;
@@ -169,13 +168,13 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
           </p>
         )}
 
-        {history && displayedUpcomingJobs.length === 0 && (
+        {history && upcomingJobs.length === 0 && (
           <p className="property-history-state">{translate("properties.noUpcomingService")}</p>
         )}
 
-        {displayedUpcomingJobs.length > 0 && (
+        {upcomingJobs.length > 0 && (
           <div className="property-history-list">
-            {displayedUpcomingJobs.map((job) => (
+            {upcomingJobs.map((job) => (
               <PropertyHistoryJob key={job.id} job={job} onOpen={onOpenJob} />
             ))}
           </div>
