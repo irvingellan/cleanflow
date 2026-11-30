@@ -93,8 +93,8 @@ describe("picker availability server read", () => {
     });
     const result = await getCleanerSelectionContext(target);
     expect(result.byCleanerId).toEqual({
-      worker: { completedHereCount: 0, lastCompletedHereDate: null, sameDayStarts: ["15:00"], unavailability: { state: "blocked", periods: [] } },
-      partial: { completedHereCount: 0, lastCompletedHereDate: null, sameDayStarts: [], unavailability: {
+      worker: { completedHereCount: 0, lastCompletedHereDate: null, sameDayServices: [{ start: "15:00", propertyName: null, atThisHouse: false }], unavailability: { state: "blocked", periods: [] } },
+      partial: { completedHereCount: 0, lastCompletedHereDate: null, sameDayServices: [], unavailability: {
         state: "blocked", periods: [{ startTime: "09:00", endTime: "12:30" }],
       } },
     });
@@ -109,7 +109,7 @@ describe("picker availability server read", () => {
     await vi.advanceTimersByTimeAsync(8_000);
     const result = await pending;
     expect(result.availabilityUnavailable).toBe(true);
-    expect(result.byCleanerId.worker.sameDayStarts).toEqual(["15:00"]);
+    expect(result.byCleanerId.worker.sameDayServices.map(({ start }) => start)).toEqual(["15:00"]);
     expect(result.schedulePartial).toBe(false);
   });
 

@@ -11,6 +11,7 @@ import { getAssignmentAcknowledgmentState } from "./assignmentPresentation.js";
 import { FIRST_ACCEPT_WINS } from "./automaticOffers.js";
 import { canAssignCleanerDirectly } from "./assignmentService.js";
 import { formatCreatedAt, formatOperationalStatus } from "../../lib/presentation.js";
+import { SameHouseNotice } from "./SameHouseNotice.jsx";
 
 /** The assignment roster of Job Detail's Cleaner section: assigned cleaners, direct assignment and replacement. */
 export function JobAssignmentRoster({
@@ -54,6 +55,7 @@ export function JobAssignmentRoster({
   replaceCleanerAssignment,
   hasAssignmentAcknowledgment,
   assignmentError,
+  onOpenJob,
 }) {
   return (
     <>
@@ -91,6 +93,8 @@ export function JobAssignmentRoster({
                     <input type="search" value={directCleanerSearch}
                       onChange={(event) => setDirectCleanerSearch(event.target.value)} />
                   </label>
+                  <SameHouseNotice jobId={job.id} propertyId={job.propertyId} scheduledDate={job.scheduledDate}
+                    cleanerNamesById={cleanerNamesById} onOpenJob={isAssigningDirectly ? null : onOpenJob} />
                   <CleanerSelectionStatus {...cleanerSelection} language={language} />
                   <fieldset className="direct-cleaner-picker">
                     <legend>{translate("jobs.cleanerPickerResults")}</legend>

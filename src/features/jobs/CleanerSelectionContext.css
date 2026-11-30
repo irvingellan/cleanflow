@@ -42,3 +42,37 @@
 .cleaner-selection-time { white-space: nowrap; }
 
 .cleaner-selection-toggle { width: fit-content; min-height: 44px; justify-self: start; }
+
+.same-house-notice {
+  display: grid;
+  gap: 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+  overflow-wrap: anywhere;
+}
+
+.same-house-notice p {
+  margin: 0;
+}
+
+.same-house-notice ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.same-house-notice li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.same-house-notice .button {
+  min-height: 44px;
+}

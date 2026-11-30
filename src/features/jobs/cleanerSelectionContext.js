@@ -27,7 +27,7 @@ export function projectCleanerSelectionContext(target, scheduleRows, historyRows
   const context = new Map();
   const factsFor = (cleanerId) => {
     if (!context.has(cleanerId)) {
-      context.set(cleanerId, { sameDayStarts: [], completedHereCount: 0, lastCompletedHereDate: null });
+      context.set(cleanerId, { sameDayServices: [], completedHereCount: 0, lastCompletedHereDate: null });
     }
     return context.get(cleanerId);
   };
@@ -36,9 +36,14 @@ export function projectCleanerSelectionContext(target, scheduleRows, historyRows
       || !committedCleanerStatuses.includes(job.operationalStatus)) continue;
     const start = typeof job.scheduledStart === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(job.scheduledStart)
       ? job.scheduledStart : null;
+    const atThisHouse = Boolean(target.propertyId) && job.propertyId === target.propertyId;
+    const propertyName = job.propertyName || null;
     for (const id of assignedIds(job)) {
-      const facts = factsFor(id);
-      if (!facts.sameDayStarts.includes(start)) facts.sameDayStarts.push(start);
+      const { sameDayServices } = factsFor(id);
+      if (!sameDayServices.some((service) => service.start === start
+        && service.atThisHouse === atThisHouse && service.propertyName === propertyName)) {
+        sameDayServices.push({ start, propertyName, atThisHouse });
+      }
     }
   }
   for (const job of historyRows.slice(0, cleanerSelectionHistoryLimit)) {
@@ -70,7 +75,7 @@ export function projectCleanerSelectionContext(target, scheduleRows, historyRows
     }
   }
   for (const facts of context.values()) {
-    facts.sameDayStarts.sort((a, b) => (a ?? "24:00").localeCompare(b ?? "24:00"));
+    facts.sameDayServices.sort((a, b) => (a.start ?? "24:00").localeCompare(b.start ?? "24:00"));
     facts.unavailability?.periods.sort((a, b) => a.startTime.localeCompare(b.startTime) || a.endTime.localeCompare(b.endTime));
   }
   return {

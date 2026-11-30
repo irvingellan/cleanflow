@@ -31,11 +31,22 @@ describe("cleaner selection context", () => {
     ]);
     expect(context).toEqual({
       byCleanerId: {
-        "cleaner-a": { sameDayStarts: ["08:30", "13:15"], completedHereCount: 2, lastCompletedHereDate: "2026-11-12" },
-        "cleaner-b": { sameDayStarts: ["13:15", null], completedHereCount: 1, lastCompletedHereDate: "2026-11-12" },
+        "cleaner-a": { sameDayServices: [{ start: "08:30", propertyName: null, atThisHouse: false }, { start: "13:15", propertyName: null, atThisHouse: false }], completedHereCount: 2, lastCompletedHereDate: "2026-11-12" },
+        "cleaner-b": { sameDayServices: [{ start: "13:15", propertyName: null, atThisHouse: false }, { start: null, propertyName: null, atThisHouse: false }], completedHereCount: 1, lastCompletedHereDate: "2026-11-12" },
       },
       historyPartial: false, schedulePartial: false, historyLimit: cleanerSelectionHistoryLimit,
     });
+  });
+
+  it("tells this house apart from another one on the same day", () => {
+    const { byCleanerId } = projectCleanerSelectionContext(target, [
+      { ...assigned, id: "here", assignedCleanerIds: ["cleaner-c"], propertyId: target.propertyId, propertyName: "Example house" },
+      { ...assigned, id: "there", assignedCleanerIds: ["cleaner-c"], propertyId: "elsewhere", propertyName: "Other example" },
+    ], []);
+    expect(byCleanerId["cleaner-c"].sameDayServices).toEqual([
+      { start: "13:15", propertyName: "Example house", atThisHouse: true },
+      { start: "13:15", propertyName: "Other example", atThisHouse: false },
+    ]);
   });
 
   it("marks only blocks overlapping the actual start and gives full days precedence in either order", () => {
@@ -57,14 +68,14 @@ describe("cleaner selection context", () => {
     ] });
     expect(options["full-first"].unavailability).toEqual({ state: "blocked", periods: [] });
     expect(options["full-last"].unavailability).toEqual(options["full-first"].unavailability);
-    expect(options.partial.sameDayStarts).toEqual([]);
+    expect(options.partial.sameDayServices).toEqual([]);
   });
 
   it.each([undefined, "", "25:00"])("marks partial periods as uncertain for an unset or invalid job start %s", start => {
     const period = { cleanerId: "cleaner-b", startDate: target.scheduledDate, endDate: target.scheduledDate, startTime: "14:00", endTime: "17:30" };
     const result = projectCleanerSelectionContext({ ...target, scheduledStart: start }, [assigned], [completed], [period]);
     expect(result.byCleanerId["cleaner-b"]).toEqual({
-      completedHereCount: 1, lastCompletedHereDate: "2026-11-12", sameDayStarts: ["13:15"],
+      completedHereCount: 1, lastCompletedHereDate: "2026-11-12", sameDayServices: [{ start: "13:15", propertyName: null, atThisHouse: false }],
       unavailability: { state: "unknown", periods: [{ startTime: "14:00", endTime: "17:30" }] },
     });
     expect(result.byCleanerId["cleaner-a"].unavailability).toBeUndefined();

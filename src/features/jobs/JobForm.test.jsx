@@ -6,6 +6,7 @@ import { createJob } from "./jobService.js";
 
 vi.mock("./jobService.js", () => ({
   createJob: vi.fn(),
+  getJobs: async () => ({ jobs: [], hasMore: false }),
 }));
 
 afterEach(() => {

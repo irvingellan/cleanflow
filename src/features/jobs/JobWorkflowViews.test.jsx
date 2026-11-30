@@ -248,7 +248,7 @@ describe("offer amount, cleaner count and send to more (Nov 19 feedback)", () =>
   it("does not add a blocked recipient to an extended automatic batch until the manager reveals and checks her", async () => {
     vi.stubEnv("VITE_AUTOMATIC_OFFERS_MODE", "enabled");
     const read = vi.spyOn(jobService, "getCleanerSelectionContext").mockResolvedValue({
-      byCleanerId: { bia: { sameDayStarts: [], unavailability: { state: "blocked", periods: [] } } },
+      byCleanerId: { bia: { sameDayServices: [], unavailability: { state: "blocked", periods: [] } } },
     });
     try {
       render2({
