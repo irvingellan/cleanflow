@@ -97,6 +97,7 @@ export function JobViews({
   openAssignedCleanerJob,
   resolveJobIssue,
   saveJobDataProvenance,
+  currentUid,
   archiveJobRecord,
   removeJobFromWorklist,
   restoreJobRecord,
@@ -139,6 +140,7 @@ export function JobViews({
           onLoadMore={loadMoreJobs}
           restoreScroll={jobsScrollRestore}
           onScrollRestored={() => setJobsScrollRestore(null)}
+          currentUid={currentUid}
           canManageExcluded={canManageExcludedRecords}
           showExcluded={showExcludedRecords}
           onToggleExcluded={() => setShowExcludedRecords((current) => !current)}
@@ -167,6 +169,7 @@ export function JobViews({
               hasMore={hasMoreJobs}
               isLoadingMore={isLoadingMoreJobs}
               onLoadMore={loadMoreJobs}
+              currentUid={currentUid}
               canManageExcluded={canManageExcludedRecords}
               showExcluded={showExcludedRecords}
               onToggleExcluded={() => setShowExcludedRecords((current) => !current)}
@@ -242,8 +245,9 @@ export function JobViews({
           onSimulateAssignedCleaner={openAssignedCleanerJob}
           onResolveIssue={resolveJobIssue}
           onSaveDataProvenance={saveJobDataProvenance}
+          currentUid={currentUid}
           canRestore={canManageExcludedRecords}
-          onArchive={async () => { await archiveJobRecord(); removeJobFromWorklist(selectedJob.id); returnToJobs(); }}
+          onArchive={async (archiveReason) => { await archiveJobRecord(archiveReason); removeJobFromWorklist(selectedJob.id); returnToJobs(); }}
           onRestore={restoreJobRecord}
         />
                   </div>

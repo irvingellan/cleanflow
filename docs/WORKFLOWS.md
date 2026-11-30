@@ -478,6 +478,13 @@ deleted records never count toward what is shown. Choosing one day, a period
 or "With photos" includes completed services; "Completed" and "All" remain
 one tap away.
 
+Deleting a Job archives it and requires a reason: the client cancelled, it was
+created by mistake or duplicated, or other (with a short text). The Job keeps
+`archiveReason` and `archiveNote` (up to 200 characters) after a restore. The
+confirmation says when an assigned cleaner will be notified. Clients,
+Properties and Cleaners keep the plain confirmation. The reason is required by
+the manager app, not by the security rules.
+
 Financial filters must distinguish at least:
 
 - unpaid to Cleaner;

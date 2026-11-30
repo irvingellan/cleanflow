@@ -217,9 +217,11 @@ describe("JobDetail lifecycle actions", () => {
     fireEvent.click(summary);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(archive).not.toHaveBeenCalled();
-    expect(screen.getByRole("group", { name: "Remove from view?" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Delete this service?" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "The client cancelled" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(archive).toHaveBeenCalledTimes(1);
+    expect(archive).toHaveBeenCalledExactlyOnceWith({ reason: "CLIENT_CANCELLED", note: "" });
   });
   it("UNASSIGNED manual assignment stays reachable as a secondary intent", () => {
     renderJobDetail("UNASSIGNED", { schemaVersion: 2, assignedCleanerIds: [] });

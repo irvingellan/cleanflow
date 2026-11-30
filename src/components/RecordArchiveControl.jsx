@@ -2,7 +2,18 @@ import { useState } from "react";
 import { isArchived } from "../lib/archiveState.js";
 import { useTranslation } from "../i18n/translations.js";
 
-export function RecordArchiveControl({ record, canRestore = false, onArchive, onRestore }) {
+/** The optional props let one kind of record add its own questions to the confirmation. */
+export function RecordArchiveControl({
+  record,
+  canRestore = false,
+  onArchive,
+  onRestore,
+  onBack,
+  backLabel,
+  confirmTitle,
+  canConfirm = true,
+  renderDetails,
+}) {
   const { translate } = useTranslation();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -30,12 +41,13 @@ export function RecordArchiveControl({ record, canRestore = false, onArchive, on
   }
 
   return (
-    <div className="record-archive-control" role="group" aria-label={translate("archive.confirmTitle")}>
-      <strong>{translate("archive.confirmTitle")}</strong>
+    <div className="record-archive-control" role="group" aria-label={confirmTitle || translate("archive.confirmTitle")}>
+      <strong>{confirmTitle || translate("archive.confirmTitle")}</strong>
       <p>{translate("archive.confirmMessage")}</p>
+      {renderDetails?.(isSaving)}
       <div className="button-row">
-        <button className="button" type="button" disabled={isSaving} onClick={() => setIsConfirming(false)}>{translate("common.cancel")}</button>
-        <button className="button button--danger" type="button" disabled={isSaving} onClick={async () => {
+        <button className="button" type="button" disabled={isSaving} onClick={() => { setIsConfirming(false); setHasError(false); onBack?.(); }}>{backLabel || translate("common.cancel")}</button>
+        <button className="button button--danger" type="button" disabled={isSaving || !canConfirm} onClick={async () => {
           setIsSaving(true); setHasError(false);
           try { await onArchive(); } catch { setHasError(true); } finally { setIsSaving(false); }
         }}>{isSaving ? translate("archive.deleting") : translate("archive.delete")}</button>

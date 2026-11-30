@@ -232,7 +232,10 @@ test("a manager browser archives and updates operational documents but cannot de
   }
   // Archiving a Job changes its checklist context, so each step advances the revision.
   const job = db.doc(`${root}/jobs/job`);
-  await assertSucceeds(job.update({ archivedAt: serverTimestamp(), checklistContextRevision: 1 }));
+  await assertSucceeds(job.update({
+    archivedAt: serverTimestamp(), archivedBy: "manager", archiveReason: "OTHER", archiveNote: "Synthetic note",
+    checklistContextRevision: 1,
+  }));
   await assertSucceeds(job.update({ archivedAt: deleteField(), checklistContextRevision: 2 }));
   await assertSucceeds(db.doc(`${root}/payouts/payout`).update({ status: "VOID" }));
   await assertSucceeds(db.doc(`${root}/jobs/job/issues/issue`).update({ status: "RESOLVED" }));
