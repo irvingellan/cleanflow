@@ -494,3 +494,17 @@ describe("JobsPage filters", () => {
     expect(screen.getByLabelText("Date")).toHaveValue("any");
   });
 });
+
+it("shows why an excluded service was deleted, in the same row", () => {
+  render(<TranslationProvider><JobsPage
+    jobs={[{
+      id: "deleted", propertyName: "Example house", operationalStatus: "UNASSIGNED", scheduledDate: "2026-12-20",
+      archivedAt: true, archivedBy: "manager-a", archiveReason: "CLIENT_CANCELLED",
+    }]}
+    isLoading={false} hasError={false} onSelect={vi.fn()} onCreate={vi.fn()}
+    filters={createJobListFilters()} cleaners={[]} properties={[]}
+    onFiltersChange={vi.fn()} onClearFilters={vi.fn()} currentUid="manager-a" canManageExcluded showExcluded
+  /></TranslationProvider>);
+  expect(screen.getByText("Deleted by you — The client cancelled").closest("button"))
+    .toContainElement(screen.getByText("Example house"));
+});

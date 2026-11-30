@@ -1,6 +1,6 @@
 import { JobDetailSection } from "./JobDetailSection.jsx";
 import { DataProvenanceReview } from "../../components/DataProvenanceReview.jsx";
-import { RecordArchiveControl } from "../../components/RecordArchiveControl.jsx";
+import { JobArchiveControl } from "./JobArchiveControl.jsx";
 import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { formatDate, formatOperationalStatus } from "../../lib/presentation.js";
 
@@ -18,6 +18,7 @@ export function JobHistorySection({
   completedAt,
   createdAt,
   onSaveDataProvenance,
+  currentUid,
   canRestore,
   onArchive,
   onRestore,
@@ -78,7 +79,7 @@ export function JobHistorySection({
 
     <DataProvenanceReview record={job} onSave={onSaveDataProvenance} />
 
-    <RecordArchiveControl record={job} canRestore={canRestore} onArchive={onArchive} onRestore={onRestore} />
+    <JobArchiveControl key={job.id} job={job} currentUid={currentUid} canRestore={canRestore} onArchive={onArchive} onRestore={onRestore} />
     </JobDetailSection>
   );
 }

@@ -8,9 +8,11 @@ import { formatDate } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { applyJobFilterUpdates, createJobListFilters, jobFiltersAreNarrowed } from "./jobListFilters.js";
 import { getAssignedCleanerIds } from "./jobCompatibility.js";
+import { jobArchiveSummary } from "./jobArchiveReason.js";
 import { assignedCleanerSummary } from "./assignmentPresentation.js";
 import { CompactServiceLifecycle } from "./CompactServiceLifecycle.jsx";
 import { serviceTypeLabel } from "./serviceTypeMessages.js";
+import "./jobArchiveControl.css";
 
 export { createJobListFilters, dashboardJobListFilters } from "./jobListFilters.js";
 
@@ -53,6 +55,7 @@ export function JobsPage({
   onLoadMore,
   restoreScroll,
   onScrollRestored,
+  currentUid,
   canManageExcluded,
   showExcluded,
   onToggleExcluded,
@@ -546,6 +549,9 @@ export function JobsPage({
                   <span className="job-card__provenance"><DataProvenanceBadge record={job} /></span>
                   {job.archivedAt && <span className="record-archive-badge">{translate("archive.excluded")}</span>}
                 </span>
+                {job.archivedAt && (
+                  <span className="job-card__archive-summary">{jobArchiveSummary(job, { translate, language, currentUid })}</span>
+                )}
               </button>
             ))}
           </div>

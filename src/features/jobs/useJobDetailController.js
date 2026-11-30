@@ -588,10 +588,10 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     });
   }
 
-  async function archive() {
+  async function archive(archiveReason) {
     if (!selectedJob) return;
-    await archiveJob(selectedJob.id, actorUid);
-    const archivedJob = { ...selectedJob, archivedAt: true };
+    const archived = await archiveJob(selectedJob.id, actorUid, archiveReason);
+    const archivedJob = { ...selectedJob, ...archived };
     updateSelectedJob(archivedJob);
     await refreshChecklistCapability(archivedJob);
   }

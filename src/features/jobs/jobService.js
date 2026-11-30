@@ -21,6 +21,7 @@ import { readAvailabilityForPicker } from "../availability/managerAvailabilitySe
 import { serverFirestore, withReadDeadline } from "../../services/firebase/serverReads.js";
 import { buildDataProvenanceUpdate } from "../../lib/dataProvenance.js";
 import { buildArchiveUpdate, buildRestoreUpdate, filterArchivedRecords } from "../../lib/archiveState.js";
+import { buildJobArchiveReason } from "./jobArchiveReason.js";
 import {
   buildCurrentJobCreateData,
   buildJobDetailsUpdate,
@@ -786,19 +787,20 @@ export async function updateJobDataProvenance(jobId, dataProvenance, actorUid) {
   return { id: jobId, dataProvenance };
 }
 
-export async function archiveJob(jobId, actorUid) {
+export async function archiveJob(jobId, actorUid, archiveReason) {
+  const reason = buildJobArchiveReason(archiveReason);
   const reference = jobDocument(jobId);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists()) throw new Error("Job not found.");
     const job = snapshot.data();
-    const updates = buildArchiveUpdate(actorUid, serverTimestamp());
+    const updates = { ...buildArchiveUpdate(actorUid, serverTimestamp()), ...reason };
     transaction.update(reference, {
       ...updates,
       ...buildChecklistContextRevisionUpdate(job, updates),
     });
   });
-  return { id: jobId, archivedAt: true };
+  return { id: jobId, archivedAt: true, archivedBy: actorUid, ...reason };
 }
 
 export async function restoreJob(jobId, actorUid) {

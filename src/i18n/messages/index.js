@@ -19,9 +19,10 @@ import shell from "./18-shell.js";
 import home from "./19-home.js";
 import offersSpots from "./20-offers-spots.js";
 import accessPhotos from "./21-access-photos.js";
+import jobArchive from "./22-job-archive.js";
 
 // Order matters: a later part may override a key from an earlier one.
-const parts = [core, checklistsGallery, checklistsEvidence, checklistPreview, checklistPreviewCleaner, common, checklistsNotes, jobsFinancial, jobsEdit, publicOffer, jobsNewService, jobsAssignment, devCenter, notifications, weeklyClose, lifecycle, checklistsDraft, shell, home, offersSpots, accessPhotos];
+const parts = [core, checklistsGallery, checklistsEvidence, checklistPreview, checklistPreviewCleaner, common, checklistsNotes, jobsFinancial, jobsEdit, publicOffer, jobsNewService, jobsAssignment, devCenter, notifications, weeklyClose, lifecycle, checklistsDraft, shell, home, offersSpots, accessPhotos, jobArchive];
 
 export const messages = { en: {}, pt: {}, es: {} };
 for (const part of parts) {

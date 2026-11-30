@@ -892,6 +892,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           openAssignedCleanerJob={openAssignedCleanerJob}
           resolveJobIssue={resolveJobIssue}
           saveJobDataProvenance={saveJobDataProvenance}
+          currentUid={authUser?.uid}
           archiveJobRecord={archiveJobRecord}
           removeJobFromWorklist={removeJobFromWorklist}
           restoreJobRecord={restoreJobRecord}
