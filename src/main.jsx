@@ -9,7 +9,8 @@ import './features/jobs/serviceLifecycle.css'
 import './features/jobs/CleanerSelectionContext.css'
 import './features/cleaner-agenda/cleanerAgenda.css'
 import './features/cleaner-alerts/cleanerAlerts.css'
-import App, { preloadCurrentEntry } from './App.jsx'
+import './components/runtimeErrorBoundary.css'
+import App, { currentEntryName, preloadCurrentEntry } from './App.jsx'
 import '@fontsource-variable/inter/wght.css'
 import './index.css'
 import './styles/system.css'
@@ -21,8 +22,10 @@ import './styles/directories.css'
 import './styles/devcenter.css'
 import { TranslationProvider } from './i18n/translations.js'
 import { EnvironmentBanner } from './components/EnvironmentBanner.jsx'
+import { installGlobalRuntimeErrorCapture, recordRuntimeError } from './features/telemetry/runtimeErrorCapture.js'
 
 preloadCurrentEntry()
+installGlobalRuntimeErrorCapture({ getEntry: currentEntryName })
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -47,7 +50,15 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 const startup = window.__cleanflowStartup
 createRoot(document.getElementById('root'), startup ? {
-  onUncaughtError: () => startup.renderFailed(),
+  onUncaughtError: (error, errorInfo) => {
+    recordRuntimeError({
+      source: 'react_boundary',
+      error,
+      entry: currentEntryName(),
+      componentStack: errorInfo?.componentStack,
+    })
+    startup.renderFailed()
+  },
 } : undefined).render(
   <StrictMode>
     <TranslationProvider>
