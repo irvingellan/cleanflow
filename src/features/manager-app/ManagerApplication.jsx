@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { appVersion } from "../../appVersion.js";
 import { content } from "../../app/content.js";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
@@ -69,6 +69,11 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     showEditClient,
   } = useManagerNavigation();
   const [showExcludedRecords, setShowExcludedRecords] = useState(false);
+  // Where the Inbox was (scroll and filter) when a notice was opened, plus a one-time notice.
+  const [inboxReturn, setInboxReturn] = useState(null);
+  // Set while a checklist was opened straight from a notice: { jobId, origin }.
+  const [checklistReview, setChecklistReview] = useState(null);
+  const inboxPosition = useRef(null);
   const [weeklyCloseSelection, setWeeklyCloseSelection] = useState(null);
   const devCenterController = useDevCenterController({ view });
   const canManageExcludedRecords = devCenterController.access.authorized;
@@ -279,6 +284,19 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       payouts: { isLoading: isLoadingPayouts, hasError: hasPayoutsError },
     },
   });
+
+  useEffect(() => {
+    if (!checklistReview) return;
+    if (view !== "checklist-run" || selectedJob?.id !== checklistReview.jobId) {
+      setChecklistReview(null);
+      return;
+    }
+    // Opening a service starts the checklist load at once. No checklist: show the service instead.
+    if (!checklistRun && !isLoadingChecklistRun) {
+      setChecklistReview(null);
+      setView("job-detail");
+    }
+  }, [checklistReview, view, selectedJob?.id, checklistRun, isLoadingChecklistRun]);
 
   function showProperties() {
     setActiveSection("properties");
@@ -561,6 +579,21 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("property-detail");
   }
 
+  function returnToInbox(notice = null) {
+    setInboxReturn((current) => (current || notice ? { ...current, notice } : null));
+    setChecklistReview(null);
+    setActiveSection("dashboard");
+    clearProperty();
+    closeJobDetail();
+    setView("notification-inbox");
+  }
+
+  // A checklist opened straight from a notice goes back to where the manager was.
+  function leaveChecklistReview(approved = false) {
+    if (checklistReview?.origin === "inbox") returnToInbox(approved ? "inbox.checklistApproved" : null);
+    else showDashboard();
+  }
+
   async function openInboxTarget(destination, presentation, canNavigate = () => true) {
     if (!canNavigate()) return false;
     if (destination?.kind === "DASHBOARD") {
@@ -571,7 +604,17 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       try {
         const job = await getJobById(destination.jobId, { serverOnly: true });
         if (!canNavigate()) return false;
+        const fromInbox = currentView.current === "notification-inbox";
         openDashboardJob(job, presentation?.initialFocus);
+        if (fromInbox) {
+          setInboxReturn(inboxPosition.current);
+          setJobDetailOrigin("inbox");
+        }
+        if (presentation?.initialFocus === "checklist") {
+          // The review screen opens at once; it falls back to the service if there is no checklist.
+          setChecklistReview({ jobId: job.id, origin: fromInbox ? "inbox" : "dashboard" });
+          setView("checklist-run");
+        }
         return true;
       } catch {
         return false;
@@ -588,7 +631,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       if (!canNavigate()) return;
       if (result?.state === "opened") {
         const opened = await openInboxTarget(result.destination,
-          item.type === "CLEANER_INTERESTED" ? { initialFocus: "interest" } : undefined, canNavigate);
+          { CLEANER_INTERESTED: { initialFocus: "interest" }, CHECKLIST_READY_FOR_REVIEW: { initialFocus: "checklist" } }[item.type],
+          canNavigate);
         if (opened !== false) return;
       }
     } catch {
@@ -670,7 +714,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         label: inboxMessage(language, "inbox.title"),
         shortLabel: translate("shell.inboxShort"),
         active: isInboxView,
-        onSelect: () => setView("notification-inbox"),
+        // Opening the Inbox from the menu starts at the top; only "Back" restores the place.
+        onSelect: () => { setInboxReturn(null); setView("notification-inbox"); },
         badge: <NotificationInboxBadge inbox={inbox} language={language} className="cf-count" />,
       } : null}
       account={{
@@ -764,6 +809,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           language={language}
           showDashboard={showDashboard}
           openInboxTarget={openInboxTarget}
+          inboxReturn={inboxReturn}
+          rememberInboxPosition={(position) => { inboxPosition.current = position; }}
+          clearInboxReturn={() => setInboxReturn(null)}
           dashboardData={dashboardData}
           isLoadingDashboard={isLoadingDashboard}
           hasDashboardError={hasDashboardError}
@@ -909,6 +957,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           submitChecklistRunForReview={submitChecklistRunForReview}
           abandonChecklistRunAndCompleteJob={abandonChecklistRunAndCompleteJob}
           returnToJobDetail={returnToJobDetail}
+          returnToInbox={returnToInbox}
+          leaveChecklistReview={checklistReview ? leaveChecklistReview : null}
           recordOffersCreated={recordOffersCreated}
         />
 

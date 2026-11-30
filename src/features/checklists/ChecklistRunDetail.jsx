@@ -92,7 +92,7 @@ function AttentionNames({ title, items, emptyMessage, translate }) {
 /** Displays the server-projected manager summary, never a raw Property or Run. */
 export function ChecklistRunDetail({
   job, checklistRun, isRefreshing = false, hasRefreshError = false, onRefresh, onBack,
-  loadEvidence = getChecklistEvidence, assignments = [], onApproveAndComplete, onAbandonAndComplete,
+  loadEvidence = getChecklistEvidence, assignments = [], onApproveAndComplete, onAbandonAndComplete, onApproved,
   onSubmitForReview, setPhotoVisibility = setReportPhotoVisibility, correctAnswer = correctChecklistAnswer,
 }) {
   const { language, translate: baseTranslate } = useTranslation();
@@ -245,6 +245,8 @@ export function ChecklistRunDetail({
     try {
       await onApproveAndComplete();
       setIsCompletionConfirmationVisible(false);
+      // Opened straight from a notice: the review is done, so go back to where the manager was.
+      onApproved?.();
     } catch {
       setHasCompletionError(true);
     } finally {

@@ -118,6 +118,32 @@ describe("Notification Inbox", () => {
     expect(service.list).toHaveBeenLastCalledWith("CLEANER", { pageSize: 25 });
   });
 
+  it("opens a checklist notice on the checklist and reports where the manager was", async () => {
+    const item = { ...items[0], type: "CHECKLIST_READY_FOR_REVIEW" };
+    const onOpen = vi.fn(() => true);
+    const onPosition = vi.fn();
+    const inbox = { state: "ready", items: [item], loadedUnreadCount: 1, refresh: vi.fn(),
+      open: vi.fn().mockResolvedValue({ state: "opened", destination: { kind: "JOB", jobId: "fresh-job" } }) };
+    render(<NotificationInbox inbox={inbox} language="en" onOpen={onOpen} onPosition={onPosition} />);
+    await userEvent.click(screen.getByRole("button", { name: "Unread" }));
+    await userEvent.click(screen.getByRole("button", { name: "Review checklist" }));
+    expect(onPosition).toHaveBeenCalledExactlyOnceWith({ scrollY: 0, filter: "unread" });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith({ kind: "JOB", jobId: "fresh-job" }, { initialFocus: "checklist" });
+  });
+
+  it("comes back to the same filter and place, with a one-time notice", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const onRestored = vi.fn();
+    const inbox = { state: "ready", items: [{ ...items[0], read: true }], loadedUnreadCount: 0, refresh: vi.fn() };
+    render(<NotificationInbox inbox={inbox} language="en" onOpen={vi.fn()} onRestored={onRestored}
+      restore={{ scrollY: 640, filter: "read", notice: "inbox.checklistApproved" }} />);
+    expect(screen.getByRole("button", { name: "Read" })).toHaveAttribute("aria-pressed", "true");
+    expect(scrollTo).toHaveBeenCalledWith({ top: 640, behavior: "auto" });
+    expect(screen.getByText("Checklist approved and service completed.")).toBeInTheDocument();
+    expect(onRestored).toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+
   it("forwards M01 focus separately from the freshly authorized destination", async () => {
     const item = { ...items[0], type: "CLEANER_INTERESTED" };
     const onOpen = vi.fn(() => true);

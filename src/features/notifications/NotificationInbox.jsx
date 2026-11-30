@@ -168,16 +168,28 @@ export function NotificationInboxBadge({ inbox, language, className }) {
   );
 }
 
-export function NotificationInbox({ inbox, language, onOpen, onBack }) {
+export function NotificationInbox({ inbox, language, onOpen, onBack, restore = null, onRestored, onPosition }) {
   const t = (key, params) => inboxMessage(language, key, params);
   const locale = { pt: "pt-BR", en: "en-US", es: "es-US" }[language];
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(restore?.filter || "all");
+  // Returning from a notice: the same filter, the same place in the list, and a one-time notice.
+  const [notice] = useState(restore?.notice || null);
+  const pendingScroll = useRef(Number.isFinite(restore?.scrollY) ? restore.scrollY : null);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
   const mounted = useRef(false);
   const time = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" });
   const items = inbox.items.filter(({ read }) => filter === "all" || (filter === "read") === read);
   useEffect(() => { void inbox.refresh(); }, [inbox.refresh]);
+  useEffect(() => {
+    if (!restore) return;
+    if (pendingScroll.current !== null) {
+      if (inbox.items.length === 0) return;
+      window.scrollTo({ top: pendingScroll.current, behavior: "auto" });
+      pendingScroll.current = null;
+    }
+    onRestored?.();
+  }, [restore, inbox.items.length, onRestored]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -195,9 +207,11 @@ export function NotificationInbox({ inbox, language, onOpen, onBack }) {
         } else {
           // This is a presentation hint only: the authorized server response
           // remains the sole source of the destination and current Job id.
-          const interested = inbox.items.find((item) => item.id === id)?.type === "CLEANER_INTERESTED";
-          const opened = interested && result.destination?.kind === "JOB"
-            ? await onOpen(result.destination, { initialFocus: "interest" })
+          const type = inbox.items.find((item) => item.id === id)?.type;
+          const initialFocus = { CLEANER_INTERESTED: "interest", CHECKLIST_READY_FOR_REVIEW: "checklist" }[type];
+          onPosition?.({ scrollY: window.scrollY, filter });
+          const opened = result.destination?.kind === "JOB" && initialFocus
+            ? await onOpen(result.destination, { initialFocus })
             : await onOpen(result.destination);
           if (opened === false) setError("inbox.targetUnavailable");
         }
@@ -256,6 +270,7 @@ export function NotificationInbox({ inbox, language, onOpen, onBack }) {
           {inbox.state === "ready" && <span className="cf-segmented__count" aria-hidden="true">{counts[key]}</span>}
         </button>)}
       </div>
+      {notice && <p className="cf-inbox__note" role="status"><Icon name="checkCircle" size={16} />{t(notice)}</p>}
       {inbox.hasOlder && <p className="cf-inbox__note"><Icon name="info" size={16} />{t("inbox.window")}</p>}
       {inbox.state === "loading" && <div className="cf-inbox__loading" role="status">
         <span className="visually-hidden">{t("inbox.loading")}</span>

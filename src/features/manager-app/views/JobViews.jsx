@@ -1,4 +1,5 @@
 import { ChecklistRunDetail } from "../../checklists/ChecklistRunDetail.jsx";
+import { StateCard } from "../../../components/UiPrimitives.jsx";
 import { JobDetail } from "../../jobs/JobDetail.jsx";
 import { CreateCleaningForm } from "../../jobs/JobForm.jsx";
 import { JobsPage } from "../../jobs/JobsPage.jsx";
@@ -107,6 +108,8 @@ export function JobViews({
   submitChecklistRunForReview,
   abandonChecklistRunAndCompleteJob,
   returnToJobDetail,
+  returnToInbox,
+  leaveChecklistReview,
   recordOffersCreated,
 }) {
   return (
@@ -210,6 +213,7 @@ export function JobViews({
           hasRevokeChecklistCapabilityError={hasRevokeChecklistCapabilityError}
           onBack={{
             dashboard: showDashboard,
+            inbox: () => returnToInbox(),
             property: returnToPropertyDetail,
             client: returnToClientDetail,
             cleaner: returnToCleanerDetail,
@@ -256,6 +260,10 @@ export function JobViews({
         </div>
       )}
 
+      {view === "checklist-run" && selectedJob && !checklistRun && (
+        <StateCard message={translate("checklists.loading")} status="status" />
+      )}
+
       {view === "checklist-run" && selectedJob && checklistRun && (
         <ChecklistRunDetail
           job={selectedJob}
@@ -267,7 +275,8 @@ export function JobViews({
           onApproveAndComplete={approveChecklistRun}
           onSubmitForReview={submitChecklistRunForReview}
           onAbandonAndComplete={abandonChecklistRunAndCompleteJob}
-          onBack={() => setView("job-detail")}
+          onBack={leaveChecklistReview ? () => leaveChecklistReview(false) : () => setView("job-detail")}
+          onApproved={leaveChecklistReview ? () => leaveChecklistReview(true) : undefined}
         />
       )}
 
