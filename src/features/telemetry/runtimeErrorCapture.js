@@ -263,7 +263,7 @@ export function recordRuntimeError(input = {}, env = globalThis) {
 }
 
 /**
- * Formats a compact, WhatsApp-safe plain-text diagnostic block without PII.
+ * Formats a compact, WhatsApp-safe plain-text diagnostic block. The message line is redacted.
  */
 export function formatRuntimeErrorReport(entry) {
   const safe = entry && typeof entry === "object" ? entry : sanitizeRuntimeError({});
@@ -279,6 +279,8 @@ export function formatRuntimeErrorReport(entry) {
     `Build: ${buildId} (${versionSuffix}) | Entry: ${safe.entry || "unknown"}`,
     `Error: ${safe.errorName || "Error"}${componentPart}${locationPart}`,
     `Device: ${safe.platform || "other"}/${safe.browser || "other"} (${safe.deviceClass || "desktop"}${standalonePart})`,
+    // Production names are minified, so the redacted message is what tells errors apart.
+    ...(safe.message ? [`Message: ${sanitizeErrorMessage(safe.message)}`] : []),
   ].join("\n");
 }
 

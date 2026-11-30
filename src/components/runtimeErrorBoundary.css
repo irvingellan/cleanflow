@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
   padding: 20px 16px;
-  background: var(--cf-bg, #f7f8fa);
+  background: var(--cf-canvas, #f7f8fa);
   color: var(--cf-text, #111827);
   font-family: var(--cf-font, system-ui, -apple-system, sans-serif);
 }
@@ -83,7 +83,7 @@
 .cf-runtime-error__btn--primary {
   border: 1px solid transparent;
   background: var(--cf-brand, #0f766e);
-  color: #ffffff;
+  color: var(--cf-on-brand, #ffffff);
 }
 
 .cf-runtime-error__btn--secondary {

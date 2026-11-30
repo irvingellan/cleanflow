@@ -210,7 +210,7 @@ describe("runtimeErrorCapture", () => {
     expect(readRuntimeErrors(corruptEnv.sessionStorage)).toHaveLength(1);
   });
 
-  it("formats a compact 4-line WhatsApp-safe report without PII", () => {
+  it("formats a compact WhatsApp-safe report with a redacted message", () => {
     const entry = sanitizeRuntimeError({
       source: "react_boundary",
       entry: "cleanerHub",
@@ -222,7 +222,8 @@ describe("runtimeErrorCapture", () => {
 
     const report = formatRuntimeErrorReport(entry);
     const lines = report.split("\n");
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(5);
+    expect(lines[4]).toBe("Message: Cannot read [email]");
     expect(lines[0]).toMatch(/^CleanFlow Error: CF-[0-9A-F]{8}$/);
     expect(lines[1]).toContain("Entry: cleanerHub");
     expect(lines[2]).toBe("Error: TypeError in TodayView @ Hub-123.js:88:4");
