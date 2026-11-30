@@ -81,7 +81,7 @@ describe("PropertyDetail upcoming services", () => {
     expect(onLinkClient).toHaveBeenCalledTimes(1);
   });
 
-  it("shows at most three future Jobs and routes View all through its callback", async () => {
+  it("shows every upcoming Job it receives and routes View all through its callback", async () => {
     const onViewAllUpcoming = vi.fn();
     getPropertyJobHistory.mockResolvedValue({
       upcomingJobs,
@@ -103,7 +103,7 @@ describe("PropertyDetail upcoming services", () => {
       </TranslationProvider>,
     );
 
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "View job" })).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "View job" })).toHaveLength(upcomingJobs.length));
     expect(screen.getByRole("button", { name: "View all upcoming services" })).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "View all upcoming services" }));

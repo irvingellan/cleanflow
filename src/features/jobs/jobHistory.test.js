@@ -21,7 +21,7 @@ vi.mock("firebase/firestore/lite", () => ({
   orderBy: (field, direction) => ({ type: "orderBy", field, direction }),
   limit: (count) => ({ type: "limit", count }),
   query: (collection, ...constraints) => ({ collection, constraints }),
-  startAfter: vi.fn(),
+  startAfter: (snapshot) => ({ type: "startAfter", id: snapshot.id }),
 }));
 vi.mock("firebase/firestore", () => ({
   ...firestore,
@@ -37,7 +37,7 @@ vi.mock("firebase/firestore", () => ({
   Timestamp: { fromDate: vi.fn() },
 }));
 
-import { getCleanerJobHistory } from "./jobService.js";
+import { getCleanerJobHistory, getClientJobHistory, getPropertyJobHistory } from "./jobService.js";
 
 function timestamp(value) {
   return { toMillis: () => new Date(value).getTime() };
@@ -75,6 +75,8 @@ function mockJobs(records) {
       const direction = ordering.direction === "desc" ? -1 : 1;
       return (value(a) < value(b) ? -direction : value(a) > value(b) ? direction : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     });
+    const cursor = constraints.find((entry) => entry.type === "startAfter");
+    if (cursor) result = result.slice(result.findIndex((record) => record.id === cursor.id) + 1);
     result = result.slice(0, constraints.find((entry) => entry.type === "limit").count);
     return { docs: result.map(({ id, ...data }) => ({ id, data: () => data })) };
   });
@@ -197,5 +199,82 @@ describe("additive Cleaner Job history", () => {
         { fieldPath: "completedAt", order: "DESCENDING" },
       ],
     ]);
+  });
+});
+
+describe("upcoming services of a house or client", () => {
+  const deleted = timestamp("2026-09-29T12:00:00Z");
+  const houseJob = (id, data = {}) => fixture(id, { propertyId: "house-a", clientId: "client-a", ...data });
+  const ids = (jobs) => jobs.map((job) => job.id);
+  const upcomingReads = () => firestore.getDocs.mock.calls
+    .map(([{ constraints }]) => constraints)
+    .filter((constraints) => constraints.some((entry) => entry.operator === ">="));
+
+  // Equal dates sort by document ID, so both deleted Jobs come before the ones to show.
+  const sameDay = [
+    houseJob("next-a", { scheduledDate: "2026-09-30" }),
+    houseJob("next-b-deleted", { scheduledDate: "2026-09-30", archivedAt: deleted }),
+    houseJob("later-a-deleted", { operationalStatus: "OFFERED", archivedAt: deleted }),
+    houseJob("later-b"),
+    houseJob("later-c"),
+    houseJob("later-d"),
+    houseJob("other-house", { propertyId: "house-b", clientId: "client-b" }),
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 30, 12));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("shows every service of a house when deleted ones come first", async () => {
+    mockJobs(sameDay);
+    const history = await getPropertyJobHistory("house-a");
+    expect(ids(history.upcomingJobs)).toEqual(["next-a", "later-b", "later-c", "later-d"]);
+    expect(history.hasMoreUpcoming).toBe(false);
+    expect(upcomingReads()).toHaveLength(1);
+  });
+
+  it("keeps reading past a full page of deleted services", async () => {
+    mockJobs([
+      ...Array.from({ length: 35 }, (_, index) => houseJob(`deleted-${String(index).padStart(2, "0")}`, { archivedAt: deleted })),
+      houseJob("visible", { scheduledDate: "2026-10-02" }),
+    ]);
+    const history = await getPropertyJobHistory("house-a");
+    expect(ids(history.upcomingJobs)).toEqual(["visible"]);
+    expect(history.hasMoreUpcoming).toBe(false);
+    expect(upcomingReads()).toHaveLength(3);
+  });
+
+  it("shows ten services of a house and offers the rest", async () => {
+    const jobs = Array.from({ length: 11 }, (_, index) => houseJob(`job-${String(index).padStart(2, "0")}`));
+    mockJobs(jobs);
+    const history = await getPropertyJobHistory("house-a");
+    expect(ids(history.upcomingJobs)).toEqual(ids(jobs.slice(0, 10)));
+    expect(history.hasMoreUpcoming).toBe(true);
+    expect(upcomingReads()).toHaveLength(1);
+
+    mockJobs(jobs.slice(0, 10));
+    expect((await getPropertyJobHistory("house-a")).hasMoreUpcoming).toBe(false);
+  });
+
+  it("offers the full list when it stops reading before the end", async () => {
+    mockJobs(Array.from({ length: 250 }, (_, index) => houseJob(`deleted-${String(index).padStart(3, "0")}`, { archivedAt: deleted })));
+    const history = await getPropertyJobHistory("house-a");
+    expect(history.upcomingJobs).toEqual([]);
+    expect(history.hasMoreUpcoming).toBe(true);
+    expect(upcomingReads()).toHaveLength(10);
+  });
+
+  it.each([
+    ["by client", "client-a", []],
+    ["by house, for Jobs saved without the client", "client-without-jobs", ["house-a"]],
+  ])("keeps three services and View all on a client when deleted ones come first (%s)", async (_, clientId, propertyIds) => {
+    mockJobs(sameDay);
+    const history = await getClientJobHistory(clientId, propertyIds);
+    expect(ids(history.upcomingJobs)).toEqual(["next-a", "later-b", "later-c"]);
+    expect(history.hasMoreUpcoming).toBe(true);
   });
 });

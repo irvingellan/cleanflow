@@ -45,6 +45,10 @@ const jobWorklistLimit = 100;
 // the list then hides. Open work is read to the end, up to this many pages.
 const openWorklistMaxPages = 10;
 const upcomingSummaryLimit = 3;
+// A house lists enough to compare services booked for the same day.
+const propertyUpcomingLimit = 10;
+const upcomingReadPageSize = 20;
+const upcomingReadMaxPages = 10;
 // A cleaner rarely has more than a few weeks booked; the manager sees them all.
 const cleanerUpcomingLimit = 30;
 const activeOperationalStatuses = [
@@ -400,26 +404,56 @@ export async function getJobs(
   };
 }
 
+/**
+ * Reads until it has one more visible Job than the summary shows, or no records are left.
+ * Deleted Jobs keep their open status, so they must not use up the visible rows.
+ */
+async function readUpcomingJobs(constraints, visibleLimit) {
+  const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
+  const docs = [];
+  let visibleCount = 0;
+  let pageSize = visibleLimit + 1;
+  let cursor = null;
+
+  for (let pageCount = 0; pageCount < upcomingReadMaxPages; pageCount += 1) {
+    const page = await getServerDocs(serverQuery(
+      jobs,
+      ...constraints,
+      ...(cursor ? [serverStartAfter(cursor)] : []),
+      serverLimit(pageSize),
+    ));
+    docs.push(...page.docs);
+    visibleCount += page.docs.filter((snapshot) => !snapshot.data().archivedAt).length;
+    if (visibleCount > visibleLimit || page.docs.length < pageSize) return { docs, hasMore: false };
+    cursor = page.docs.at(-1);
+    pageSize = upcomingReadPageSize;
+  }
+
+  // The read stopped early: offer the full list instead of looking complete.
+  return { docs, hasMore: true };
+}
+
+function upcomingSummary(reads, visibleLimit) {
+  const upcomingJobs = upcomingJobsFromSnapshots(reads);
+
+  return {
+    upcomingJob: upcomingJobs[0] || null,
+    upcomingJobs: upcomingJobs.slice(0, visibleLimit),
+    hasMoreUpcoming: upcomingJobs.length > visibleLimit || reads.some((read) => read.hasMore),
+  };
+}
+
 // The history summaries below are one-shot server reads with a deadline, like the Jobs list.
 export async function getPropertyJobHistory(propertyId) {
   const today = currentLocalDate();
   const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const [upcomingSnapshot, scheduledHistorySnapshot, completedHistorySnapshot] = await withReadDeadline(Promise.all([
-    getServerDocs(
-      serverQuery(
-        jobs,
-        serverWhere("propertyId", "==", propertyId),
-        serverWhere("operationalStatus", "in", [
-          "UNASSIGNED",
-          "OFFERED",
-          "ASSIGNED",
-          "IN_PROGRESS",
-        ]),
-        serverWhere("scheduledDate", ">=", today),
-        serverOrderBy("scheduledDate", "asc"),
-        serverLimit(upcomingSummaryLimit + 1),
-      ),
-    ),
+    readUpcomingJobs([
+      serverWhere("propertyId", "==", propertyId),
+      serverWhere("operationalStatus", "in", activeOperationalStatuses),
+      serverWhere("scheduledDate", ">=", today),
+      serverOrderBy("scheduledDate", "asc"),
+    ], propertyUpcomingLimit),
     getServerDocs(
       serverQuery(
         jobs,
@@ -440,12 +474,8 @@ export async function getPropertyJobHistory(propertyId) {
     ),
   ]));
 
-  const upcomingJobs = upcomingJobsFromSnapshots([upcomingSnapshot]);
-
   return {
-    upcomingJob: upcomingJobs[0] || null,
-    upcomingJobs: upcomingJobs.slice(0, upcomingSummaryLimit),
-    hasMoreUpcoming: upcomingJobs.length > upcomingSummaryLimit,
+    ...upcomingSummary([upcomingSnapshot], propertyUpcomingLimit),
     recentJobs: recentJobsFromSnapshots([
       scheduledHistorySnapshot,
       completedHistorySnapshot,
@@ -515,28 +545,21 @@ export async function getCleanerJobHistory(cleanerId) {
 export async function getClientJobHistory(clientId, propertyIds) {
   const today = currentLocalDate();
   const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
-  const activeStatuses = ["UNASSIGNED", "OFFERED", "ASSIGNED", "IN_PROGRESS"];
   const propertyIdGroups = propertyIdsInGroups(propertyIds);
   const upcomingQueries = [
-    serverQuery(
-      jobs,
+    [
       serverWhere("clientId", "==", clientId),
-      serverWhere("operationalStatus", "in", activeStatuses),
+      serverWhere("operationalStatus", "in", activeOperationalStatuses),
       serverWhere("scheduledDate", ">=", today),
       serverOrderBy("scheduledDate", "asc"),
-      serverLimit(upcomingSummaryLimit + 1),
-    ),
+    ],
     ...propertyIdGroups.flatMap((propertyIdGroup) =>
-      activeStatuses.map((operationalStatus) =>
-        serverQuery(
-          jobs,
-          serverWhere("propertyId", "in", propertyIdGroup),
-          serverWhere("operationalStatus", "==", operationalStatus),
-          serverWhere("scheduledDate", ">=", today),
-          serverOrderBy("scheduledDate", "asc"),
-          serverLimit(upcomingSummaryLimit + 1),
-        ),
-      ),
+      activeOperationalStatuses.map((operationalStatus) => [
+        serverWhere("propertyId", "in", propertyIdGroup),
+        serverWhere("operationalStatus", "==", operationalStatus),
+        serverWhere("scheduledDate", ">=", today),
+        serverOrderBy("scheduledDate", "asc"),
+      ]),
     ),
   ];
   const historyQueries = [
@@ -576,20 +599,17 @@ export async function getClientJobHistory(clientId, propertyIds) {
     ),
   ];
   const [upcomingSnapshots, historySnapshots, completedHistorySnapshots] = await withReadDeadline(Promise.all([
-    Promise.all(upcomingQueries.map((jobQuery) => getServerDocs(jobQuery))),
+    Promise.all(upcomingQueries.map((constraints) => readUpcomingJobs(constraints, upcomingSummaryLimit))),
     Promise.all(historyQueries.map((jobQuery) => getServerDocs(jobQuery))),
     Promise.all(completedHistoryQueries.map((jobQuery) => getServerDocs(jobQuery))),
   ]));
-  const upcomingJobs = upcomingJobsFromSnapshots(upcomingSnapshots);
   const recentJobs = recentJobsFromSnapshots([
     ...historySnapshots,
     ...completedHistorySnapshots,
   ]);
 
   return {
-    upcomingJob: upcomingJobs[0] || null,
-    upcomingJobs: upcomingJobs.slice(0, upcomingSummaryLimit),
-    hasMoreUpcoming: upcomingJobs.length > upcomingSummaryLimit,
+    ...upcomingSummary(upcomingSnapshots, upcomingSummaryLimit),
     recentJobs,
   };
 }
