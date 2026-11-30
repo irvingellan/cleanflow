@@ -22,6 +22,7 @@ const messages = {
   "inbox.markRead": ["Marcar como lido", "Mark as read", "Marcar como leído"],
   "inbox.action.reviewInterested": ["Revisar interessadas", "Review interested cleaners", "Revisar interesadas"],
   "inbox.action.reviewChecklist": ["Revisar checklist", "Review checklist", "Revisar checklist"],
+  "inbox.checklistApproved": ["Checklist aprovado e serviço concluído.", "Checklist approved and service completed.", "Checklist aprobado y servicio completado."],
   "inbox.action.openJob": ["Ver serviço", "View job", "Ver servicio"],
   "inbox.action.openDashboard": ["Ver painel", "View dashboard", "Ver panel"],
   "inbox.action.openOffer": ["Ver oferta", "View offer", "Ver oferta"],

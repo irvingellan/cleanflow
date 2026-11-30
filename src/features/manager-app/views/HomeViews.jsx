@@ -9,6 +9,9 @@ export function HomeViews({
   language,
   showDashboard,
   openInboxTarget,
+  inboxReturn,
+  rememberInboxPosition,
+  clearInboxReturn,
   dashboardData,
   isLoadingDashboard,
   hasDashboardError,
@@ -23,7 +26,8 @@ export function HomeViews({
   return (
     <>
       {notificationInboxEnabled() && view === "notification-inbox" && (
-        <NotificationInbox inbox={inbox} language={language} onBack={showDashboard} onOpen={openInboxTarget} />
+        <NotificationInbox inbox={inbox} language={language} onBack={showDashboard} onOpen={openInboxTarget}
+          restore={inboxReturn} onRestored={clearInboxReturn} onPosition={rememberInboxPosition} />
       )}
 
       {view === "dashboard" && (
