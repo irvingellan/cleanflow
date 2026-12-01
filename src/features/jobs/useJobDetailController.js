@@ -100,6 +100,7 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
   const checklistCapabilityRequestId = useRef(0);
   const selectedJobIdRef = useRef(null);
   const selectedJobEpochRef = useRef(0);
+  const loadedJobEpochRef = useRef(null);
   const operationTrackerRef = useRef(null);
   const watchedJobId = isAutomaticOfferJob(selectedJob) || selectedJob?.operationalStatus === "ASSIGNED"
     || currentScheduleRevision(selectedJob) > 0 ? selectedJob.id : null;
@@ -288,12 +289,20 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
   }
 
   useEffect(() => {
-    if (view === "job-detail" && selectedJob) {
+    if (!selectedJob) return;
+    if (view === "job-detail") {
+      loadedJobEpochRef.current = selectedJobEpochRef.current;
       refreshOffers();
       refreshIssues();
       refreshAssignments();
       refreshChecklistRun();
       refreshChecklistCapability();
+    } else if (view === "checklist-run" && loadedJobEpochRef.current !== selectedJobEpochRef.current) {
+      // A notice opens the review directly: React batches both view changes, so
+      // "job-detail" never renders and cannot start this load.
+      loadedJobEpochRef.current = selectedJobEpochRef.current;
+      refreshAssignments();
+      refreshChecklistRun();
     }
   }, [view, selectedJob]);
 
