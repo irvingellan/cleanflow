@@ -432,55 +432,109 @@
 .cf-services--pane .state-card { margin: 0 4px 14px; }
 
 /* ---------- Job detail ---------- */
+/* Cards directly on the canvas, like the other manager pages. */
 .cf-job.panel {
-  padding: 22px 24px 28px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .cf-job__head {
   display: grid;
-  gap: 10px;
-  margin-bottom: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .cf-job__head .back-button {
   justify-self: start;
-  margin: -6px 0 0 -8px;
 }
 
 .cf-job__head .panel__title {
   margin: 0;
 }
 
+/* Each separator hangs left of its item; one that starts a wrapped line is clipped. */
 .cf-job__head .job-detail__context {
-  margin: -4px 0 2px;
+  gap: 2px 0;
+  margin: -2px 0 6px -18px;
+  clip-path: inset(0 0 0 18px);
+}
+
+.cf-job__head .job-detail__context > span {
+  position: relative;
+  padding-left: 18px;
+}
+
+.cf-job__head .job-detail__context > span + span::before {
+  position: absolute;
+  left: 7px;
+  margin: 0;
+}
+
+.cf-job__head .job-detail__completion {
+  margin: -6px 0 6px;
+  color: var(--cf-text-secondary);
+}
+
+.cf-job__head .service-lifecycle,
+.cf-job__head .service-cleaner-summary,
+.cf-job__head .service-checklist-summary,
+.cf-job__sections > .job-detail-section,
+.cf-job__sections > .assignment-roster {
+  margin: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
 }
 
 .cf-job__head .service-lifecycle,
 .cf-job__head .service-checklist-summary {
-  margin: 0;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-lg);
-  background: var(--cf-surface-subtle);
-  box-shadow: none;
+  padding: 14px 16px;
+}
+
+.cf-job__head :is(.service-lifecycle__heading, .service-checklist-summary__heading) {
+  margin-bottom: 12px;
+}
+
+.cf-job__head :is(.service-lifecycle__heading, .service-checklist-summary__heading) h3 {
+  flex: 1 1 auto;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.cf-job__head .service-checklist-summary__saved {
+  margin: 0 0 8px;
 }
 
 .cf-job__head .service-cleaner-summary {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin: 0;
+  justify-content: space-between;
+  gap: 4px 14px;
+  padding: 12px 16px;
 }
 
 .cf-job__head .service-cleaner-summary span {
-  color: var(--cf-text-muted);
+  color: var(--cf-text-secondary);
   font-size: var(--cf-text-sm);
-  font-weight: 600;
+  font-weight: 650;
 }
 
-.service-attention {
+.cf-job__head .service-cleaner-summary strong {
+  font-weight: 750;
+}
+
+.cf-job .service-attention {
   display: grid;
   gap: 8px;
   margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .service-attention > div {
@@ -496,19 +550,27 @@
   background: var(--cf-attention-bg);
 }
 
+.cf-job .service-attention > div + div {
+  margin-top: 0;
+}
+
 .cf-job__layout {
   display: grid;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .cf-job__rail {
   display: grid;
-  gap: 14px;
+  gap: 8px;
   align-content: start;
   min-width: 0;
 }
 
 .cf-job__sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   min-width: 0;
 }
 
@@ -517,7 +579,7 @@
     grid-template-columns: minmax(0, 1fr) 340px;
     grid-template-areas: "sections rail";
     align-items: start;
-    gap: 24px;
+    gap: 12px;
   }
 
   .cf-job__rail {
@@ -768,28 +830,18 @@
   font-size: var(--cf-text-xs);
 }
 
-/* Sections as disclosure rows */
-.cf-job__sections .job-detail-section {
-  border-top: 1px solid var(--cf-divider);
-}
-
-.cf-job__sections .job-detail-section:first-child {
-  border-top: 1px solid var(--cf-border);
-}
-
-.cf-job__sections .job-detail-section:last-of-type {
-  border-bottom: 1px solid var(--cf-divider);
-}
-
+/* One card per section; the whole title row opens it. */
 .cf-job__sections .job-detail-section > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 54px;
-  padding: 0 4px;
+  min-height: 56px;
+  border-radius: var(--cf-radius-lg);
+  padding: 0 16px;
   color: var(--cf-text);
-  font-size: 1rem;
-  font-weight: 680;
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
+  line-height: 1.3;
   list-style: none;
 }
 
@@ -817,13 +869,148 @@
 }
 
 .cf-job__sections .job-detail-section__content {
-  padding: 2px 4px 22px;
+  padding: 2px 16px 18px;
+}
+
+/* Blocks inside a section: spacing separates them, not a line and a double gap. */
+.cf-job__sections .job-detail-section__content > :is(.offers-section, .issues-section, .job-checklist, .job-execution, .assignment-roster, .notes-section, .job-cleaner-reminder) {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.cf-job__sections .job-detail-section__content > :not(:empty) ~ :not(:empty) {
+  margin-top: 18px;
+}
+
+.cf-job__sections > .assignment-roster {
+  padding: 14px 16px;
 }
 
 @media (max-width: 719px) {
-  .cf-job.panel {
-    padding: 16px 16px 22px;
+  .cf-job__sections .job-detail-section > summary {
+    min-height: 50px;
   }
+
+  .cf-job__head :is(.service-lifecycle, .service-checklist-summary) {
+    padding: 12px 14px;
+  }
+
+  .cf-job__head :is(.service-lifecycle__heading, .service-checklist-summary__heading) {
+    margin-bottom: 8px;
+  }
+
+  .cf-job__head .service-cleaner-summary {
+    padding: 10px 14px;
+  }
+
+  /* Name, then every badge, then the actions. */
+  .cf-job__sections .assignment-roster__item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cf-job__sections .assignment-roster__item > :is(strong, .assignment-replacement) {
+    flex: 1 0 100%;
+    white-space: normal;
+  }
+}
+
+.cf-job__sections h3 {
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 700;
+}
+
+/* The section title above already says this; screen readers still use it. */
+.cf-job__sections :is(#offers-title, #issues-title, #job-checklist-title) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cf-job__sections .offers-section__actions {
+  justify-content: flex-start;
+}
+
+.cf-job__sections .state-card:not(.state-card--error) {
+  border: 0;
+  padding: 0;
+  color: var(--cf-text-secondary);
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+
+/* Rows inside a card use dividers, so cards never nest. */
+.cf-job__sections :is(.assignment-roster__list, .offer-status-list, .issue-list) {
+  gap: 0;
+}
+
+.cf-job__sections :is(.assignment-roster__item, .offer-status-item, .issue-card) {
+  border: 0;
+  border-top: 1px solid var(--cf-divider);
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+.cf-job__sections :is(.assignment-roster__item, .offer-status-item, .issue-card):last-child {
+  padding-bottom: 0;
+}
+
+/* An older phone rule puts every badge in one grid cell, so one hid another. */
+.cf-job__sections .status-badge {
+  grid-area: auto;
+}
+
+.cf-job__sections .service-financial-summary {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.cf-job__sections .detail-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 14px 20px;
+}
+
+.cf-job__sections .detail-list > div {
+  border: 0;
+  padding: 0;
+}
+
+.cf-job__sections .detail-list dt {
+  margin: 0;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cf-job__sections .detail-list dd {
+  font-weight: 600;
+}
+
+.cf-job__sections .button-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cf-job__sections .button-row:empty {
+  display: none;
+}
+
+.cf-job__sections .cleaning-form {
+  gap: 14px;
+}
+
+.cf-job__sections .cleaning-form > * {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 .job-intents__next > .job-intents__primary.button {
@@ -831,8 +1018,7 @@
   width: 100%;
 }
 
-/* Compact: the Job is the page, not a card inside the page */
-.cf-app--compact .cf-job.panel,
+/* Compact: the Inbox is the page, not a card inside the page */
 .cf-app--compact .cf-inbox.panel {
   border: 0;
   padding: 0;

@@ -81,7 +81,7 @@ brand, completed = neutral. The chip always has words, and the rail supplies the
 | Timeline | `.cf-timeline` | Time column + Job; Today / Tomorrow groups. |
 | Job row | `.cf-job-row` | When, property/client/cleaner, compact lifecycle, provenance. |
 | Split workspace | `.cf-split--with-list` | ≥1280 px when the Job was opened from Services: list pane (search, chips, selection) stays beside the Job. |
-| Job detail | `.cf-job__head`, `.cf-job__rail`, `.cf-job__sections` | Context head; rail = Next step + interest decision (sticky, right, when the detail is ≥860 px wide via container query); sections are disclosure rows. |
+| Job detail | `.cf-job__head`, `.cf-job__rail`, `.cf-job__sections` | Context head; rail = Next step + interest decision (sticky, right, when the detail is ≥860 px wide via container query); each section is its own card on the canvas, opened by its title row. Rows inside a card use dividers, so cards never nest, and the section title is not repeated inside. |
 | Next step | `JobIntentLayer` | One primary action; "Mais ações" lists schedule, assignment, reminder, checklist, completion. |
 | Interest decision | `InterestDecisionPanel` | One card per interested cleaner with "Confirmar {nome}"; manual assignment as a quiet exception. |
 | Inbox | `NotificationInbox` | Segmented Todos/Não lidos/Lidos with counts; notice cards with category tile, unread dot + word, time, type-specific primary action, secondary "Marcar como lido". Skeleton while loading, banner on error. Used by manager and Hub. |

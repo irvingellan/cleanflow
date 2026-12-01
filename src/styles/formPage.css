@@ -84,7 +84,7 @@
 
 /* Own arrow: Safari keeps its native select short, and a long property name
    then widens the whole page. */
-.form-page .cleaning-form select {
+:is(.form-page .cleaning-form, .cf-job) select {
   appearance: none;
   min-width: 0;
   max-width: 100%;
@@ -100,11 +100,11 @@
   white-space: nowrap;
 }
 
-.form-page .form-row {
+:is(.form-page, .cf-job) .form-row {
   gap: 14px 16px;
 }
 
-.form-page .form-row > div {
+:is(.form-page, .cf-job) .form-row > div {
   display: grid;
   align-content: start;
   gap: 14px;
@@ -242,17 +242,17 @@
 
   /* Short fields stay side by side: date and time, default prices, and each
      payment mode with its amount. */
-  .form-page .form-row {
+  :is(.form-page, .cf-job) .form-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 
-  .form-page .form-row > div {
+  :is(.form-page, .cf-job) .form-row > div {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
-  .form-page .form-row label {
+  :is(.form-page, .cf-job) .form-row label {
     grid-template-rows: 1fr auto;
     align-content: end;
   }
