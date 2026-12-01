@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { PropertyEditForm, PropertyForm } from "./PropertyForm.jsx";
@@ -48,6 +49,41 @@ describe("PropertyEditForm", () => {
       accessInstructions: "Enter via the side gate",
     }));
     expect(screen.getByRole("status")).toHaveTextContent("Property updated.");
+  });
+
+  it("keeps the confirmation after the app replaces the saved Property, until the next change", async () => {
+    // The app swaps in a new Property object as part of saving.
+    function App() {
+      const [property, setProperty] = useState({ id: "property-1", name: "Original Property", clientId: "client-1" });
+      return <>
+        <PropertyEditForm property={property} onBack={vi.fn()} onSaved={async (values) => {
+          await new Promise((resolve) => setTimeout(resolve));
+          setProperty((current) => ({ ...current, ...values }));
+        }} />
+        <button type="button" onClick={() => setProperty({ id: "property-2", name: "Other Property", clientId: "client-1" })}>Open another</button>
+      </>;
+    }
+    render(<TranslationProvider><App /></TranslationProvider>);
+    const save = async (name) => {
+      fireEvent.change(screen.getByLabelText("Property or address name"), { target: { value: name } });
+      fireEvent.click(screen.getByRole("button", { name: "Save property" }));
+      // Saving takes time, so React applies the new record and the confirmation together.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    };
+    const confirmation = () => screen.queryByText("Property updated.");
+
+    await screen.findByLabelText("Client");
+    await save("Updated Property");
+    expect(confirmation()).toBeVisible();
+    expect(screen.getByLabelText("Property or address name")).toHaveValue("Updated Property");
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "Not saved yet" } });
+    expect(confirmation()).not.toBeInTheDocument();
+
+    await save("Saved again");
+    expect(confirmation()).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Open another" }));
+    expect(confirmation()).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Property or address name")).toHaveValue("Other Property");
   });
 
   it("uses the same optional operational fields when creating a Property", async () => {

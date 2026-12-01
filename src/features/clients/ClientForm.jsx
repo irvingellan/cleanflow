@@ -26,9 +26,11 @@ export function ClientForm({ client, onBack, onSaved }) {
     setPreferredCommunicationChannel(client?.preferredCommunicationChannel || "");
     setNotes(client?.notes || "");
     setFormError("");
-    setIsSaved(false);
     setIsSaving(false);
   }, [client]);
+
+  // Saving replaces the record, so only opening another one clears the confirmation.
+  useEffect(() => setIsSaved(false), [client?.id]);
 
   async function saveClient(event) {
     event.preventDefault();
@@ -68,7 +70,7 @@ export function ClientForm({ client, onBack, onSaved }) {
         {translate(isEditing ? "clients.editTitle" : "clients.createTitle")}
       </h2>
 
-      <form className="cleaning-form" noValidate onSubmit={saveClient}>
+      <form className="cleaning-form" noValidate onSubmit={saveClient} onChange={() => setIsSaved(false)}>
         <FormGroup title={translate("clients.details")}>
           <label className="form-page__wide">
             {translate("clients.name")}

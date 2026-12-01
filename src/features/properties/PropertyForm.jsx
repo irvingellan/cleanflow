@@ -216,9 +216,11 @@ export function PropertyEditForm({ property, onBack, onSaved }) {
     setFormValues(propertyToEditForm(property));
     setRateDrafts({});
     setFormError("");
-    setIsSaved(false);
     setIsSaving(false);
   }, [property]);
+
+  // Saving replaces the record, so only opening another one clears the confirmation.
+  useEffect(() => setIsSaved(false), [property.id]);
 
   function updateField(event) {
     const { name, value } = event.target;
