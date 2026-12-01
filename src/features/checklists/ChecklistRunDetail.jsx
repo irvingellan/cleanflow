@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "../../components/Icon.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { BackButton, DetailItem, StateCard } from "../../components/UiPrimitives.jsx";
 import { formatDate } from "../../lib/presentation.js";
@@ -15,6 +16,31 @@ import { ClientReportControls } from "./ClientReportControls.jsx";
 import { ChecklistPhotoGrid } from "./ChecklistPhotoGrid.jsx";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
 import { checklistDefinitionText, withServiceTypeChecklistMessages } from "./serviceTypeChecklistMessages.js";
+
+// Anything that is not answered yet needs attention.
+const answerTones = {
+  DONE: "ok", HIGH: "ok",
+  NOT_APPLICABLE: "neutral", MEDIUM: "neutral",
+  LOW: "attention",
+  EMPTY: "warning", NEEDS_RESTOCK: "warning",
+};
+const toneIcons = { ok: "check", neutral: "minus", attention: "alert", warning: "alert" };
+const answerTone = (item) => answerTones[item.answer] || "attention";
+
+/** Section title with how many of its items already have an answer. */
+function SectionHeader({ id, title, items = [] }) {
+  const answered = items.filter((item) => item.answer && item.answer !== "UNANSWERED").length;
+  return (
+    <div className="checklist-run__section-head">
+      <h3 id={id}>{title}</h3>
+      {items.length > 0 && (
+        <span className={`checklist-run__count${answered === items.length ? " is-complete" : ""}`} data-numeric aria-hidden="true">
+          {answered}/{items.length}
+        </span>
+      )}
+    </div>
+  );
+}
 
 function checklistLabel(item, translate) {
   return checklistDefinitionText(translate, item?.labelKey || item?.id || "checklists.itemCount", item?.label);
@@ -72,7 +98,7 @@ function AttentionNames({ title, items, emptyMessage, translate }) {
   const visibleItems = items.slice(0, 3);
   const remainingItems = items.slice(3);
   return (
-    <div className="checklist-run__attention-group">
+    <div className={`checklist-run__attention-group${items.length > 0 ? " has-items" : ""}`}>
       <h4>{title}</h4>
       {items.length === 0 ? <p>{emptyMessage}</p> : (
         <>
@@ -173,8 +199,10 @@ export function ChecklistRunDetail({
     const parsedQuantity = quantityApplicable && inventoryCorrectionQuantity !== "" ? Number(inventoryCorrectionQuantity) : null;
     const validCorrection = options.includes(inventoryCorrectionLevel)
       && (parsedQuantity === null || validChecklistInventoryQuantity(parsedQuantity));
-    return <li key={item.id} className={item.correctedByManager ? "is-corrected" : undefined}>
-      <span>{checklistLabel(item, translate)}</span>
+    const tone = answerTone(item);
+    return <li key={item.id} data-tone={tone} className={item.correctedByManager ? "is-corrected" : undefined}>
+      <span className="checklist-run__answer-icon"><Icon name={toneIcons[tone]} size={14} /></span>
+      <span className="checklist-run__answer-label">{checklistLabel(item, translate)}</span>
       <strong>{displayAnswer(item.answer, item.quantity)}</strong>
       {item.correctedByManager && <small className="checklist-run__corrected">{translate("checklists.correctedByManager", { answer: displayAnswer(item.cleanerAnswer, item.originalQuantity) })}</small>}
       {canCorrect && correcting !== key && <button className="button button--text checklist-run__correct" type="button" onClick={() => {
@@ -277,15 +305,22 @@ export function ChecklistRunDetail({
   return (
     <section className="panel checklist-run" aria-labelledby="checklist-run-title">
       <BackButton onClick={onBack} />
-      <p className="eyebrow">{translate("checklists.managerEyebrow")}</p>
-      <h2 id="checklist-run-title" className="panel__title">
-        {translate("checklists.runTitle")}
-      </h2>
-      {onRefresh && (
-        <button className="button button--small" type="button" disabled={isRefreshing} onClick={onRefresh}>
-          {isRefreshing ? translate("checklists.refreshingSavedProgress") : translate("checklists.refreshSavedProgress")}
-        </button>
-      )}
+      <header className="checklist-run__head">
+        <div>
+          <h2 id="checklist-run-title" className="panel__title">
+            {translate("checklists.runTitle")}
+          </h2>
+          <p className="checklist-run__property">
+            {checklistRun.property?.name || job.propertyName || translate("properties.unnamed")}
+          </p>
+        </div>
+        {onRefresh && (
+          <button className="button button--small" type="button" disabled={isRefreshing} onClick={onRefresh}>
+            <Icon name="refresh" size={16} />
+            {isRefreshing ? translate("checklists.refreshingSavedProgress") : translate("checklists.refreshSavedProgress")}
+          </button>
+        )}
+      </header>
       {hasRefreshError && <StateCard message={translate("checklists.loadError")} status="alert" isError />}
 
       <StateCard
@@ -296,12 +331,52 @@ export function ChecklistRunDetail({
         {translate(canAbandonAndComplete ? "checklists.draftCompletionGuidance" : "checklists.draftReviewGuidance")}
       </p>}
 
+      <section className="checklist-run__attention" aria-labelledby="checklist-attention-title">
+        <h3 id="checklist-attention-title">{translate("checklists.attentionSummary")}</h3>
+        <p className="checklist-run__answer-summary">
+          {translate("checklists.answerSummary", {
+            done: attention.done,
+            notApplicable: attention.notApplicable,
+            unanswered: attention.unanswered,
+          })}
+        </p>
+        <div className="checklist-run__attention-grid">
+          <AttentionNames
+            title={translate("checklists.restockItems")}
+            items={attention.restockItems.map((item) => ({ id: item.id, label: checklistLabel(item, translate) }))}
+            emptyMessage={translate("checklists.noRestockItems")}
+            translate={translate}
+          />
+          <AttentionNames
+            title={translate("checklists.unansweredItems")}
+            items={attention.unansweredItems}
+            emptyMessage={translate("checklists.noUnansweredItems")}
+            translate={translate}
+          />
+          <div className={`checklist-run__attention-group checklist-run__attention-notes${hasCleanerNotes ? " has-notes" : ""}`}>
+            <h4>{translate("checklists.cleanerNotes")}</h4>
+            {issueNotes && <p><strong>{translate("checklists.issueNotes")}:</strong> {issueNotes}</p>}
+            {generalNotes && <p><strong>{translate("checklists.generalNotes")}:</strong> {generalNotes}</p>}
+            {!hasCleanerNotes && <p>{translate("checklists.noObservationsRecorded")}</p>}
+          </div>
+        </div>
+        {isReadyForReview ? (
+          <a className="button button--small button--secondary" href="#checklist-manager-actions">
+            {translate("checklists.jumpToManagerActions")}
+          </a>
+        ) : canAbandonAndComplete ? (
+          <a className="button button--small button--secondary" href="#checklist-manager-actions">
+            {translate("checklists.jumpToDraftCompletion")}
+          </a>
+        ) : (
+          <p className="checklist-run__draft-action-note">{translate(
+            isAbandoned ? "checklists.abandonedActionsUnavailable" : "checklists.draftActionsUnavailable",
+          )}</p>
+        )}
+      </section>
+
       <dl className="detail-list checklist-run__details">
         <DetailItem label={serviceTypeMessage(language, "field")} value={serviceTypeLabel(language, checklistRun.serviceType)} />
-        <DetailItem
-          label={translate("common.property")}
-          value={checklistRun.property?.name || job.propertyName || translate("properties.unnamed")}
-        />
         <DetailItem
           label={translate("jobs.scheduledDate")}
           value={formatDate(checklistRun.serviceDate || job.scheduledDate, translate, language)}
@@ -328,50 +403,6 @@ export function ChecklistRunDetail({
           })}
         />
       </dl>
-
-      <section className="checklist-run__attention" aria-labelledby="checklist-attention-title">
-        <h3 id="checklist-attention-title">{translate("checklists.attentionSummary")}</h3>
-        <p className="checklist-run__answer-summary">
-          {translate("checklists.answerSummary", {
-            done: attention.done,
-            notApplicable: attention.notApplicable,
-            unanswered: attention.unanswered,
-          })}
-        </p>
-        <div className="checklist-run__attention-grid">
-          <AttentionNames
-            title={translate("checklists.restockItems")}
-            items={attention.restockItems.map((item) => ({ id: item.id, label: checklistLabel(item, translate) }))}
-            emptyMessage={translate("checklists.noRestockItems")}
-            translate={translate}
-          />
-          <AttentionNames
-            title={translate("checklists.unansweredItems")}
-            items={attention.unansweredItems}
-            emptyMessage={translate("checklists.noUnansweredItems")}
-            translate={translate}
-          />
-        </div>
-        <div className="checklist-run__attention-notes">
-          <h4>{translate("checklists.cleanerNotes")}</h4>
-          {issueNotes && <p><strong>{translate("checklists.issueNotes")}:</strong> {issueNotes}</p>}
-          {generalNotes && <p><strong>{translate("checklists.generalNotes")}:</strong> {generalNotes}</p>}
-          {!hasCleanerNotes && <p>{translate("checklists.noObservationsRecorded")}</p>}
-        </div>
-        {isReadyForReview ? (
-          <a className="button button--small button--secondary" href="#checklist-manager-actions">
-            {translate("checklists.jumpToManagerActions")}
-          </a>
-        ) : canAbandonAndComplete ? (
-          <a className="button button--small button--secondary" href="#checklist-manager-actions">
-            {translate("checklists.jumpToDraftCompletion")}
-          </a>
-        ) : (
-          <p className="checklist-run__draft-action-note">{translate(
-            isAbandoned ? "checklists.abandonedActionsUnavailable" : "checklists.draftActionsUnavailable",
-          )}</p>
-        )}
-      </section>
 
       {requiredPhotoTypes.length > 0 && (
         <section className="checklist-run__section" aria-labelledby="checklist-required-photos-title">
@@ -417,19 +448,25 @@ export function ChecklistRunDetail({
         </section>
       )}
 
-      {checklistRun.sections?.map((section) => (
-        <section className="checklist-run__section" aria-labelledby={`run-section-${section.id}`} key={section.id}>
-          <h3 id={`run-section-${section.id}`}>{checklistDefinitionText(translate, section.titleKey || section.id, section.title)}</h3>
-          <ul className="checklist-run__answers">
-            {section.items?.map((item) => answerRow("checklist", item))}
-          </ul>
-        </section>
-      ))}
+      {checklistRun.sections?.length > 0 && (
+        <div className="checklist-run__board">
+          {checklistRun.sections.map((section) => (
+            <section className="checklist-run__section" aria-labelledby={`run-section-${section.id}`} key={section.id}>
+              <SectionHeader id={`run-section-${section.id}`} items={section.items}
+                title={checklistDefinitionText(translate, section.titleKey || section.id, section.title)} />
+              <ul className="checklist-run__answers">
+                {section.items?.map((item) => answerRow("checklist", item))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
 
       {checklistRun.inventoryItems?.length > 0 && (
         <section className="checklist-run__section" aria-labelledby="checklist-saved-inventory-title">
-          <h3 id="checklist-saved-inventory-title">{translate("checklists.inventoryCount")}</h3>
-          <ul className="checklist-run__answers">
+          <SectionHeader id="checklist-saved-inventory-title" items={checklistRun.inventoryItems}
+            title={translate("checklists.inventoryCount")} />
+          <ul className="checklist-run__answers checklist-run__answers--columns">
             {checklistRun.inventoryItems.map((item) => answerRow("inventory", item))}
           </ul>
         </section>
@@ -454,7 +491,7 @@ export function ChecklistRunDetail({
         </section>
       )}
 
-      <div id="checklist-manager-actions">
+      <div id="checklist-manager-actions" className="checklist-run__actions">
         {isReadyForReview && <ClientReportControls jobId={job.id} job={job} />}
 
         {canSubmitForReview && (
@@ -500,7 +537,7 @@ export function ChecklistRunDetail({
         )}
 
         {canApproveAndComplete && (
-          <section className="checklist-run__section" aria-labelledby="checklist-approval-title">
+          <section className="checklist-run__section checklist-run__approval" aria-labelledby="checklist-approval-title">
           <h3 id="checklist-approval-title">{translate("checklists.managerApproval")}</h3>
           {!isCompletionConfirmationVisible && (
             <button className="button button--primary" type="button" onClick={() => setIsCompletionConfirmationVisible(true)}>

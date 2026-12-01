@@ -46,7 +46,7 @@ export function DataProvenanceReview({ record, onSave }) {
   return (
     <section className="data-provenance-review" aria-label={translate("provenance.reviewTitle")}>
       <div className="data-provenance-review__summary">
-        <DataProvenanceBadge record={{ ...record, dataProvenance: displayedProvenance }} />
+        <DataProvenanceBadge showReal record={{ ...record, dataProvenance: displayedProvenance }} />
         <button
           className="button button--text"
           type="button"

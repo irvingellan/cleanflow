@@ -363,15 +363,12 @@
 }
 
 @media (max-width: 640px) {
-  .checklist-run__attention-grid { grid-template-columns: 1fr; }
-  .checklist-run__answers li,
-.client-report__section li {
+  .client-report__section li {
     flex-direction: column;
     gap: 4px;
   }
 
-  .checklist-run__answers li strong,
-.client-report__section li strong {
+  .client-report__section li strong {
     text-align: left;
   }
 
