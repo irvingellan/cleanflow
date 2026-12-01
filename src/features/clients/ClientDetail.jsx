@@ -1,12 +1,9 @@
-import { BackButton, DetailItem } from "../../components/UiPrimitives.jsx";
-import { DataProvenanceReview } from "../../components/DataProvenanceReview.jsx";
-import { RecordArchiveControl } from "../../components/RecordArchiveControl.jsx";
+import { RecordEditButton, RecordPage, RecordServiceRow } from "../../components/RecordPage.jsx";
+import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
 import { ClientPortalAccess } from "../client-portal/ClientPortalAccess.jsx";
 import {
-  formatDate,
-  formatOperationalStatus,
   formatPrice,
   hasValue,
 } from "../../lib/presentation.js";
@@ -38,41 +35,55 @@ export function ClientDetail({
     (firstProperty.name || "").localeCompare(secondProperty.name || ""),
   );
 
+  const hasContact = client.email || client.phone || client.whatsapp
+    || client.preferredCommunicationChannel || client.notes;
+
   return (
-    <section className="panel" aria-labelledby="client-detail-title">
-      <BackButton onClick={onBack} />
-
-      <p className="eyebrow">{translate("clients.details")}</p>
-      <h2 id="client-detail-title" className="panel__title">
-        {clientName}
-      </h2>
-      <DataProvenanceReview record={client} onSave={onSaveDataProvenance} />
-      <RecordArchiveControl record={client} canRestore={canRestore} onArchive={onArchive} onRestore={onRestore} />
-
-      <dl className="detail-list">
-        {client.email && <DetailItem label={translate("clients.email")} value={client.email} />}
-        {client.phone && <DetailItem label={translate("clients.phone")} value={client.phone} />}
-        {client.whatsapp && <DetailItem label={translate("clients.whatsapp")} value={client.whatsapp} />}
-        {client.preferredCommunicationChannel && (
-          <DetailItem
-            label={translate("clients.preferredCommunicationChannel")}
-            value={translate(`clients.communication${toTitleCase(client.preferredCommunicationChannel)}`)}
-          />
-        )}
-        {client.notes && <DetailItem label={translate("clients.notes")} value={client.notes} />}
-        <DetailItem label={translate("common.status")} value={clientStatus} />
-      </dl>
-
-      <div className="button-row">
-        <button className="button" type="button" onClick={onEdit}>
-          {translate("clients.edit", { client: clientName })}
-        </button>
+    <RecordPage
+      titleId="client-detail-title"
+      title={clientName}
+      status={clientStatus}
+      isActive={client.active !== false}
+      record={client}
+      onBack={onBack}
+      onSaveDataProvenance={onSaveDataProvenance}
+      onArchive={onArchive}
+      onRestore={onRestore}
+      canRestore={canRestore}
+      actions={<>
+        <RecordEditButton label={translate("clients.edit", { client: clientName })} onClick={onEdit} />
         <button className="button button--primary" type="button" onClick={onCreateProperty}>
           {translate("properties.new")}
         </button>
-      </div>
+      </>}
+      services={<ClientOperationalHistory
+        history={jobHistory}
+        hasError={hasJobHistoryError}
+        onOpenJob={onOpenJob}
+        onViewAllUpcoming={onViewAllUpcoming}
+      />}
+    >
+      <div className="record-page__stack">
+        {hasContact && (
+          <section className="record-card" aria-labelledby="client-facts-title">
+            <h3 id="client-facts-title">{translate("clients.details")}</h3>
+            <dl className="detail-list">
+              {client.email && <DetailItem label={translate("clients.email")} value={client.email} />}
+              {client.phone && <DetailItem label={translate("clients.phone")} value={client.phone} />}
+              {client.whatsapp && <DetailItem label={translate("clients.whatsapp")} value={client.whatsapp} />}
+              {client.preferredCommunicationChannel && (
+                <DetailItem
+                  label={translate("clients.preferredCommunicationChannel")}
+                  value={translate(`clients.communication${toTitleCase(client.preferredCommunicationChannel)}`)}
+                />
+              )}
+              {client.notes && <DetailItem label={translate("clients.notes")} value={client.notes} />}
+            </dl>
+          </section>
+        )}
 
-      {client.id && !client.archivedAt && <ClientPortalAccess clientId={client.id} />}
+        {client.id && !client.archivedAt && <ClientPortalAccess clientId={client.id} />}
+      </div>
 
       <section className="client-properties" aria-labelledby="client-properties-title">
         <h3 id="client-properties-title">{translate("clients.linkedProperties")}</h3>
@@ -134,14 +145,7 @@ export function ClientDetail({
           </div>
         )}
       </section>
-
-      <ClientOperationalHistory
-        history={jobHistory}
-        hasError={hasJobHistoryError}
-        onOpenJob={onOpenJob}
-        onViewAllUpcoming={onViewAllUpcoming}
-      />
-    </section>
+    </RecordPage>
   );
 }
 
@@ -212,31 +216,17 @@ function ClientOperationalHistory({ history, hasError, onOpenJob, onViewAllUpcom
 
 function ClientHistoryJob({ job, onOpen }) {
   const { language, translate } = useTranslation();
-  const scheduledService = [
-    formatDate(job.scheduledDate, translate, language),
-    job.scheduledStart,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
-    <article className="property-history-job">
-      <div className="property-history-job__summary">
-        <strong>{scheduledService}</strong>
-        <span>{job.propertyName || translate("properties.unnamed")}</span>
-        <span>{assignedCleanerSummary(job, {}, translate, translate("dashboard.notAssigned"))}</span>
-      </div>
-      <span className="status-badge">
-        {formatOperationalStatus(job.operationalStatus, translate)}
-      </span>
-      {hasValue(job.clientPrice) && (
-        <span className="property-history-job__payout">
-          {translate("jobs.clientPrice")}: {formatPrice(job.clientPrice, translate, language)}
-        </span>
-      )}
-      <button className="button" type="button" onClick={() => onOpen(job)}>
-        {translate("jobs.viewJob")}
-      </button>
-    </article>
+    <RecordServiceRow
+      job={job}
+      lines={[
+        job.propertyName || translate("properties.unnamed"),
+        assignedCleanerSummary(job, {}, translate, translate("dashboard.notAssigned")),
+      ]}
+      amount={hasValue(job.clientPrice)
+        && `${translate("jobs.clientPrice")}: ${formatPrice(job.clientPrice, translate, language)}`}
+      onOpen={onOpen}
+    />
   );
 }

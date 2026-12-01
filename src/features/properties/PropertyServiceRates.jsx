@@ -48,8 +48,8 @@ export function PropertyServiceRates({ property, drafts = {}, onChange }) {
                       aria-label={`${msg(open ? "close" : "edit")} · ${label}`} aria-expanded={open}
                       onClick={() => setEditing(open ? null : type)}>{msg(open ? "close" : "edit")}</button>}
                   </th>
-                  <td>{format(pricing.client)}</td>
-                  <td>{pricing.cleaner.state === "ready"
+                  <td className={pricing.client.state === "ready" ? undefined : "is-unset"}>{format(pricing.client)}</td>
+                  <td className={pricing.cleaner.state === "ready" ? undefined : "is-unset"}>{pricing.cleaner.state === "ready"
                     ? msg(pricing.cleaner.mode === "FIXED" ? "houseSummary" : "cleanerHourlySummary", { value: format(pricing.cleaner) })
                     : format(pricing.cleaner)}
                     {Object.keys(rates[type]?.cleaner?.byCleanerCount ?? {}).map((count) => (

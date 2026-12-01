@@ -417,7 +417,7 @@
 .data-provenance-badge--unknown { color: var(--color-warning-text); }
 
 .data-provenance-review {
-  margin: -16px 0 24px;
+  margin: 12px 0;
 }
 
 .data-provenance-review__summary,
@@ -636,23 +636,6 @@
   gap: 10px;
 }
 
-.property-history-job {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--color-divider);
-  border-radius: 12px;
-  padding: 14px;
-}
-
-.property-history-job__summary {
-  display: grid;
-  gap: 4px;
-}
-
-.property-history-job__summary span,
-.property-history-job__payout,
 .property-history-state {
   color: var(--color-muted);
   font-size: 0.875rem;

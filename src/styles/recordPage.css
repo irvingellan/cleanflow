@@ -1,0 +1,442 @@
+/* Property, client and cleaner pages: one card per subject, services beside them,
+   and the rarely used record controls closed at the end. */
+
+.record-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.record-page > .back-button {
+  justify-self: start;
+}
+
+/* ---------- Head ---------- */
+.record-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.record-page__heading {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.record-page__heading .panel__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.record-page__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.record-page .status-badge {
+  flex: none;
+  border-radius: var(--cf-radius-sm);
+  padding: 4px 9px;
+  color: var(--cf-text-secondary);
+  background: var(--cf-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--cf-border);
+  font-size: var(--cf-text-sm);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.record-page .status-badge.is-active,
+.record-page .status-badge[data-stage="ASSIGNED"] { color: var(--cf-success-text); background: var(--cf-success-bg); box-shadow: inset 0 0 0 1px var(--cf-success-border); }
+.record-page .status-badge[data-stage="UNASSIGNED"] { color: var(--cf-warning-text); background: var(--cf-warning-bg); box-shadow: inset 0 0 0 1px var(--cf-warning-border); }
+.record-page .status-badge[data-stage="OFFERED"] { color: var(--cf-info-text); background: var(--cf-info-bg); box-shadow: inset 0 0 0 1px var(--cf-info-border); }
+.record-page .status-badge[data-stage="IN_PROGRESS"] { color: var(--cf-on-brand); background: var(--cf-brand); box-shadow: none; }
+
+.record-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Layout ---------- */
+.record-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.record-page__info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.record-page__stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+
+.record-page__stack:empty {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .record-page__grid {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1800px) {
+  .record-page__grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+/* ---------- Cards ---------- */
+.record-card,
+.record-page .property-rates,
+.record-page .cf-block,
+.record-page .client-portal-access,
+.record-page .cleaner-profile-section,
+.record-page .av-panel,
+.record-page .client-property-card {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 16px 18px;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+}
+
+.record-card,
+.record-page .cleaner-profile-section {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.record-page h3,
+.record-page .av-panel h2 {
+  margin: 0;
+  color: var(--cf-text);
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.record-card h4 {
+  margin: 4px 0 0;
+  border-top: 1px solid var(--cf-divider);
+  padding-top: 14px;
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 700;
+}
+
+.record-card__note {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.record-page .cleaner-profile-section > p,
+.record-page .client-portal-access > p {
+  margin: 0;
+  color: var(--cf-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.record-page .button-row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+/* ---------- Facts ---------- */
+.record-page .detail-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.record-page .record-card--text .detail-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.record-page .detail-list > div {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+
+.record-page .detail-list dt {
+  margin: 0;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.record-page .detail-list dd {
+  font-size: var(--cf-text-md);
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+/* ---------- Prices by service type ---------- */
+.record-page .property-rates p {
+  margin: 4px 0 10px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.record-page .property-rates th,
+.record-page .property-rates td {
+  border-bottom: 1px solid var(--cf-divider);
+  padding: 10px 12px 10px 0;
+}
+
+.record-page .property-rates tbody tr:last-child > * {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.record-page .property-rates thead th {
+  color: var(--cf-text-muted);
+  background: transparent;
+  font-size: var(--cf-text-sm);
+  font-weight: 600;
+}
+
+.record-page .property-rates td {
+  font-weight: 650;
+}
+
+.record-page .property-rates td.is-unset,
+.record-page .property-rates small {
+  color: var(--cf-text-muted);
+  font-weight: 400;
+}
+
+/* ---------- Shared access and house checklist ---------- */
+.record-page .cf-block {
+  overflow: visible;
+}
+
+.record-page .cf-block__header {
+  padding: 0;
+}
+
+.record-page .cf-block__header > .button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.record-page .property-access__list {
+  margin-top: 14px;
+}
+
+.record-page .property-access__form {
+  margin-top: 14px;
+}
+
+/* The note is free text: it gets the whole row. */
+.record-page .property-access__list [data-field="note"] {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Linked properties ---------- */
+.record-page .client-properties:not(.client-portal-access) {
+  gap: 8px;
+  margin: 0;
+}
+
+.record-page .client-properties:not(.client-portal-access) > h3,
+.record-page .property-history-section > h3 {
+  padding: 4px 2px 2px;
+}
+
+.record-page .client-properties__list {
+  gap: 8px;
+}
+
+.record-page .client-property-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 14px;
+}
+
+.record-page .client-property-card__summary { grid-area: 1 / 1; }
+.record-page .client-property-card__summary strong { font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
+.record-page .client-property-card .status-badge { grid-area: 1 / 2; align-self: start; justify-self: end; }
+.record-page .client-property-card__prices { grid-area: 2 / 1; gap: 2px; color: var(--cf-text-secondary); font-size: var(--cf-text-sm); }
+.record-page .client-property-card .button { grid-area: 2 / 2; align-self: end; justify-self: end; min-height: var(--cf-control-sm); padding: 0 12px; font-size: var(--cf-text-sm); white-space: nowrap; }
+
+/* ---------- Unavailable days: content of the card, not cards inside it ---------- */
+.record-page .av-panel {
+  gap: 12px;
+}
+
+.record-page .av-empty,
+.record-page .av-list,
+.record-page .av-form {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ---------- Services ---------- */
+.record-page .property-history {
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+}
+
+.record-page .property-history-section {
+  gap: 8px;
+  min-width: 0;
+}
+
+.record-page .property-history-section > .button {
+  justify-self: start;
+}
+
+.record-page .property-history-state:not(.property-history-state--error) {
+  color: var(--cf-text-secondary);
+}
+
+.record-page .property-history-list {
+  gap: 8px;
+}
+
+.record-service {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "summary status" "summary action";
+  align-items: start;
+  gap: 10px 14px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 12px 16px;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+}
+
+.record-service__summary {
+  display: grid;
+  grid-area: summary;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-service__summary strong {
+  color: var(--cf-text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.record-service__summary span {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.record-service > .status-badge { grid-area: status; justify-self: end; }
+.record-service > .button { grid-area: action; align-self: end; justify-self: end; }
+
+/* ---------- Record controls ---------- */
+.record-page__manage {
+  border-top: 1px solid var(--cf-border);
+  padding-top: 4px;
+}
+
+.record-page__manage > summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.record-page__manage > summary::-webkit-details-marker {
+  display: none;
+}
+
+.record-page__manage > summary::before {
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 0 3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  content: "";
+  transform: rotate(-45deg);
+  transition: transform 160ms var(--cf-ease);
+}
+
+.record-page__manage[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.record-page__manage-content {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+
+.record-page__manage .data-provenance-review,
+.record-page__manage .record-archive-control {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-page__manage > summary::before { transition: none; }
+}
+
+@media (max-width: 719px) {
+  .record-card,
+  .record-page .property-rates,
+  .record-page .cf-block,
+  .record-page .client-portal-access,
+  .record-page .cleaner-profile-section,
+  .record-page .av-panel,
+  .record-page .client-property-card {
+    padding: 14px 16px;
+  }
+
+  .record-page__actions {
+    flex: 1 1 100%;
+  }
+
+  .record-page__actions .button {
+    flex: 1 1 130px;
+  }
+
+  .record-page__actions .button--primary {
+    flex-basis: 100%;
+  }
+
+  .record-page .cf-block__header {
+    flex-wrap: wrap;
+  }
+}
+
+@media (pointer: coarse) {
+  .record-service > .button,
+  .record-page .client-property-card .button {
+    min-height: 44px;
+  }
+}

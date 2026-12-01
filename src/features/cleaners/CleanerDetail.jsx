@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { BackButton, DetailItem } from "../../components/UiPrimitives.jsx";
-import { DataProvenanceReview } from "../../components/DataProvenanceReview.jsx";
-import { RecordArchiveControl } from "../../components/RecordArchiveControl.jsx";
+import { RecordEditButton, RecordPage, RecordServiceRow } from "../../components/RecordPage.jsx";
+import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import {
-  formatDate,
-  formatOperationalStatus,
-  formatPrice,
-} from "../../lib/presentation.js";
+import { formatPrice } from "../../lib/presentation.js";
 import { AvailabilityPanel } from "../availability/AvailabilityPanel.jsx";
 import { availabilityMessage } from "../availability/availabilityMessages.js";
 import { managerAvailabilityForCleaner } from "../availability/managerAvailabilityService.js";
@@ -58,83 +53,78 @@ export function CleanerDetail({ cleaner, onBack, onEdit, onOpenJob, onSaveDataPr
   }, [cleaner.id]);
 
   return (
-    <section className="panel" aria-labelledby="cleaner-detail-title">
-      <BackButton onClick={onBack} />
-
-      <p className="eyebrow">{translate("cleaners.details")}</p>
-      <h2 id="cleaner-detail-title" className="panel__title">
-        {cleanerName}
-      </h2>
-      <DataProvenanceReview record={cleaner} onSave={onSaveDataProvenance} />
-      <RecordArchiveControl record={cleaner} canRestore={canRestore} onArchive={onArchive} onRestore={onRestore} />
-
-      <dl className="detail-list">
-        <DetailItem label={translate("common.status")} value={cleanerStatus} />
-        <DetailItem label={translate("cleaners.phone")} value={cleaner.phone || translate("cleaners.noPhone")} />
-        <DetailItem
-          label={translate("cleaners.preferredLanguage")}
-          value={preferredLanguageLabel(cleaner.preferredLanguage, translate)}
-        />
-      </dl>
-
-      <section className="cleaner-profile-section" aria-labelledby="cleaner-operations-title">
-        <h3 id="cleaner-operations-title">{translate("cleaners.operations")}</h3>
-        <dl className="detail-list">
-          <DetailItem
-            label={translate("cleaners.cityOrRegion")}
-            value={cleaner.cityOrRegion || translate("common.notProvided")}
-          />
-          <DetailItem
-            label={translate("cleaners.teamType")}
-            value={cleanerTeamTypeLabel(cleaner.teamType, translate)}
-          />
-        </dl>
-      </section>
-
-      <section className="cleaner-profile-section" aria-labelledby="cleaner-payment-title">
-        <h3 id="cleaner-payment-title">{translate("cleaners.payment")}</h3>
-        <dl className="detail-list">
-          <DetailItem
-            label={translate("cleaners.preferredPaymentMethod")}
-            value={paymentMethodLabel(cleaner.preferredPaymentMethod, translate)}
-          />
-          <DetailItem
-            label={translate("cleaners.paymentContact")}
-            value={cleaner.paymentContact || translate("common.notProvided")}
-          />
-        </dl>
-      </section>
-
-      {cleaner.internalNotes && (
-        <section className="cleaner-profile-section" aria-labelledby="cleaner-notes-title">
-          <h3 id="cleaner-notes-title">{translate("cleaners.internalNotes")}</h3>
-          <p className="cleaner-internal-notes">{cleaner.internalNotes}</p>
-        </section>
-      )}
-
-      <div className="button-row">
-        <button className="button button--primary" type="button" onClick={onEdit}>
-          {translate("cleaners.edit", { cleaner: cleanerName })}
-        </button>
-      </div>
-
-      <AvailabilityPanel
-        key={cleaner.id}
-        service={availability}
-        language={language}
-        title={availabilityMessage(language, "managerTitle")}
-        today={localDateKey()}
-      />
-
-      <CleanerHubAccessPanel cleaner={cleaner} />
-
-      <CleanerOperationalHistory
+    <RecordPage
+      titleId="cleaner-detail-title"
+      title={cleanerName}
+      status={cleanerStatus}
+      isActive={cleaner.active !== false}
+      record={cleaner}
+      onBack={onBack}
+      onSaveDataProvenance={onSaveDataProvenance}
+      onArchive={onArchive}
+      onRestore={onRestore}
+      canRestore={canRestore}
+      actions={<RecordEditButton primary label={translate("cleaners.edit", { cleaner: cleanerName })} onClick={onEdit} />}
+      services={<CleanerOperationalHistory
         cleanerId={cleaner.id}
         history={history}
         hasError={hasHistoryError}
         onOpenJob={onOpenJob}
-      />
-    </section>
+      />}
+    >
+      <div className="record-page__stack">
+        <section className="record-card" aria-labelledby="cleaner-facts-title">
+          <h3 id="cleaner-facts-title">{translate("cleaners.details")}</h3>
+          <dl className="detail-list">
+            <DetailItem label={translate("cleaners.phone")} value={cleaner.phone || translate("cleaners.noPhone")} />
+            <DetailItem
+              label={translate("cleaners.preferredLanguage")}
+              value={preferredLanguageLabel(cleaner.preferredLanguage, translate)}
+            />
+          </dl>
+
+          <h4>{translate("cleaners.operations")}</h4>
+          <dl className="detail-list">
+            <DetailItem
+              label={translate("cleaners.cityOrRegion")}
+              value={cleaner.cityOrRegion || translate("common.notProvided")}
+            />
+            <DetailItem
+              label={translate("cleaners.teamType")}
+              value={cleanerTeamTypeLabel(cleaner.teamType, translate)}
+            />
+          </dl>
+
+          <h4>{translate("cleaners.payment")}</h4>
+          <dl className="detail-list">
+            <DetailItem
+              label={translate("cleaners.preferredPaymentMethod")}
+              value={paymentMethodLabel(cleaner.preferredPaymentMethod, translate)}
+            />
+            <DetailItem
+              label={translate("cleaners.paymentContact")}
+              value={cleaner.paymentContact || translate("common.notProvided")}
+            />
+          </dl>
+
+          {cleaner.internalNotes && <>
+            <h4>{translate("cleaners.internalNotes")}</h4>
+            <p className="record-card__note">{cleaner.internalNotes}</p>
+          </>}
+        </section>
+      </div>
+
+      <div className="record-page__stack">
+        <AvailabilityPanel
+          key={cleaner.id}
+          service={availability}
+          language={language}
+          title={availabilityMessage(language, "managerTitle")}
+          today={localDateKey()}
+        />
+        <CleanerHubAccessPanel cleaner={cleaner} />
+      </div>
+    </RecordPage>
   );
 }
 
@@ -192,30 +182,13 @@ function CleanerOperationalHistory({ cleanerId, history, hasError, onOpenJob }) 
 function CleanerHistoryJob({ job, cleanerId, onOpen }) {
   const pay = cleanerHistoryPay(job, cleanerId);
   const { language, translate } = useTranslation();
-  const scheduledService = [
-    formatDate(job.scheduledDate, translate, language),
-    job.scheduledStart,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
-    <article className="property-history-job">
-      <div className="property-history-job__summary">
-        <strong>{scheduledService}</strong>
-        <span>{job.propertyName || translate("properties.unnamed")}</span>
-      </div>
-      <span className="status-badge">
-        {formatOperationalStatus(job.operationalStatus, translate)}
-      </span>
-      {pay !== null && (
-        <span className="property-history-job__payout">
-          {translate("jobs.cleanerPayout")}: {formatPrice(pay, translate, language)}
-        </span>
-      )}
-      <button className="button" type="button" onClick={() => onOpen(job)}>
-        {translate("jobs.viewJob")}
-      </button>
-    </article>
+    <RecordServiceRow
+      job={job}
+      lines={[job.propertyName || translate("properties.unnamed")]}
+      amount={pay !== null && `${translate("jobs.cleanerPayout")}: ${formatPrice(pay, translate, language)}`}
+      onOpen={onOpen}
+    />
   );
 }
