@@ -500,7 +500,10 @@ operational records, `DEMO` for explicit Dev Center or fixture records, and
 An explicit manager classification is authoritative over older demo markers and
 records `provenanceUpdatedAt` plus `provenanceUpdatedBy`. This is descriptive
 metadata only, not authorization or lifecycle state. No bulk migration or
-write-back is required for existing records.
+write-back is required for existing records. Lists label only `DEMO` and
+`UNKNOWN` records because `REAL` is the norm; the record source review still
+shows every value. Weekly close counts only `REAL` Jobs, and the cleaner agenda
+leaves out `DEMO` Jobs.
 
 ## Relationship overview
 

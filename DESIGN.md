@@ -85,6 +85,7 @@ brand, completed = neutral. The chip always has words, and the rail supplies the
 | Next step | `JobIntentLayer` | One primary action; "Mais ações" lists schedule, assignment, reminder, checklist, completion. |
 | Interest decision | `InterestDecisionPanel` | One card per interested cleaner with "Confirmar {nome}"; manual assignment as a quiet exception. |
 | Inbox | `NotificationInbox` | Segmented Todos/Não lidos/Lidos with counts; notice cards with category tile, unread dot + word, time, type-specific primary action, secondary "Marcar como lido". Skeleton while loading, banner on error. Used by manager and Hub. |
+| Checklist review | `ChecklistRunDetail`, `checklistReview.css` | What needs attention comes first. Each room is a card with its answers beside the tasks; done stays quiet and exceptions get a filled label. On phones, each answer sits under its task and "Correct" stays on the right. |
 | Segmented | `.cf-segmented` | Pressed-state buttons, 40 px. |
 | Banner | `.cf-banner` | Icon + text, info/risk. |
 

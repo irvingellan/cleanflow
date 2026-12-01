@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../i18n/translations.js";
+import { DataProvenanceBadge } from "./DataProvenanceBadge.jsx";
 import { DataProvenanceReview } from "./DataProvenanceReview.jsx";
 
 function renderReview(record, onSave = vi.fn()) {
@@ -10,6 +11,19 @@ function renderReview(record, onSave = vi.fn()) {
     </TranslationProvider>,
   );
 }
+
+describe("DataProvenanceBadge", () => {
+  it("labels only records that are not confirmed as real", () => {
+    const show = (record, props) => render(
+      <TranslationProvider><DataProvenanceBadge record={record} {...props} /></TranslationProvider>,
+    ).container;
+    expect(show({ dataProvenance: "REAL" })).toBeEmptyDOMElement();
+    expect(show({ dataProvenance: "DEMO" })).toHaveTextContent("TEST");
+    expect(show({ demoSeed: true })).toHaveTextContent("TEST");
+    expect(show({})).toHaveTextContent("UNKNOWN");
+    expect(show({ dataProvenance: "REAL" }, { showReal: true })).toHaveTextContent("REAL");
+  });
+});
 
 describe("DataProvenanceReview", () => {
   it("renders the localized manager-facing review control", () => {

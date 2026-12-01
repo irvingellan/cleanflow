@@ -296,8 +296,7 @@
   text-align: center;
 }
 
-.job-checklist,
-.checklist-run__section {
+.job-checklist {
   display: grid;
   gap: 12px;
   margin-top: 28px;
