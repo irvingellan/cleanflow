@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { defaultServiceType } from "../../../functions/src/serviceTypes.js";
-import { BackButton } from "../../components/UiPrimitives.jsx";
+import { BackButton, FormGroup } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { maximumGuestNameLength } from "./jobCompatibility.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
@@ -139,135 +139,151 @@ export function CreateCleaningForm({
   }
 
   return (
-    <section className="panel" aria-labelledby="create-cleaning-title">
+    <section className="form-page" aria-labelledby="create-cleaning-title">
       <BackButton onClick={onBack} />
 
-      <p className="eyebrow">{translate("jobs.new")}</p>
       <h2 id="create-cleaning-title" className="panel__title">
         {translate("jobs.create")}
       </h2>
 
       <form className="cleaning-form" noValidate onSubmit={handleSubmit}>
-        <label>
-          {translate("properties.search")}
-          <input
-            type="search"
-            value={propertySearch}
-            placeholder={translate("properties.searchPlaceholder")}
-            onChange={(event) => setPropertySearch(event.target.value)}
-            disabled={isSaving || (isLoadingProperties && !selectedProperty)}
-          />
-        </label>
+        <div className="form-page__columns">
+          <div className="form-page__column">
+            <FormGroup title={translate("jobs.form.service")}>
+              <label className="form-page__wide">
+                {translate("properties.search")}
+                <input
+                  type="search"
+                  value={propertySearch}
+                  placeholder={translate("properties.searchPlaceholder")}
+                  onChange={(event) => setPropertySearch(event.target.value)}
+                  disabled={isSaving || (isLoadingProperties && !selectedProperty)}
+                />
+              </label>
 
-        <label>
-          {translate("common.property")}
-          <select
-            name="propertyId"
-            value={selectedProperty?.id ?? ""}
-            onChange={selectProperty}
-            disabled={isSaving || (!selectedProperty && (isLoadingProperties || hasPropertyError))}
-            required
-          >
-            <option value="">{translate("jobs.chooseProperty")}</option>
-            {propertyOptions.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.name || translate("properties.unnamed")}
-                {candidate.address ? ` — ${candidate.address}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+              <label className="form-page__wide">
+                {translate("common.property")}
+                <select
+                  name="propertyId"
+                  value={selectedProperty?.id ?? ""}
+                  onChange={selectProperty}
+                  disabled={isSaving || (!selectedProperty && (isLoadingProperties || hasPropertyError))}
+                  required
+                >
+                  <option value="">{translate("jobs.chooseProperty")}</option>
+                  {propertyOptions.map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.name || translate("properties.unnamed")}
+                      {candidate.address ? ` — ${candidate.address}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-        {!selectedProperty && isLoadingProperties && (
-          <p role="status">{translate("properties.loading")}</p>
-        )}
-        {!selectedProperty && hasPropertyError && (
-          <p role="alert">{translate("properties.error")}</p>
-        )}
-        {!selectedProperty && !isLoadingProperties && !hasPropertyError && availableProperties.length === 0 && (
-          <p role="status">{translate("jobs.noActiveProperties")}</p>
-        )}
-        {normalizedSearch && matchingProperties.length === 0 && availableProperties.length > 0 && (
-          <p>{translate("properties.noMatchingSearch")}</p>
-        )}
+              {!selectedProperty && isLoadingProperties && (
+                <p role="status">{translate("properties.loading")}</p>
+              )}
+              {!selectedProperty && hasPropertyError && (
+                <p role="alert">{translate("properties.error")}</p>
+              )}
+              {!selectedProperty && !isLoadingProperties && !hasPropertyError && availableProperties.length === 0 && (
+                <p role="status">{translate("jobs.noActiveProperties")}</p>
+              )}
+              {normalizedSearch && matchingProperties.length === 0 && availableProperties.length > 0 && (
+                <p>{translate("properties.noMatchingSearch")}</p>
+              )}
 
-        <label>
-          {translate("common.client")}
-          <input
-            type="text"
-            value={selectedProperty ? clientName || translate("common.notProvided") : ""}
-            readOnly
-          />
-        </label>
+              <label className="form-page__wide">
+                {translate("common.client")}
+                <input
+                  type="text"
+                  value={selectedProperty ? clientName || translate("common.notProvided") : ""}
+                  readOnly
+                />
+              </label>
 
-        <JobServiceTypeSelect value={formValues.serviceType} onChange={updateField} disabled={isSaving} />
+              <JobServiceTypeSelect value={formValues.serviceType} onChange={updateField} disabled={isSaving} />
 
-        <label>
-          {translate("jobs.cleanersNeeded")}
-          <select name="requiredCleanerCount" value={formValues.requiredCleanerCount} onChange={updateField} disabled={isSaving}>
-            {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((count) => (
-              <option key={count} value={count}>{count}</option>
-            ))}
-          </select>
-        </label>
+              <label>
+                {translate("jobs.cleanersNeeded")}
+                <select name="requiredCleanerCount" value={formValues.requiredCleanerCount} onChange={updateField} disabled={isSaving}>
+                  {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((count) => (
+                    <option key={count} value={count}>{count}</option>
+                  ))}
+                </select>
+              </label>
 
-        <label>
-          {translate("common.date")}
-          <input
-            type="date"
-            name="scheduledDate"
-            value={formValues.scheduledDate}
-            onChange={updateField}
-            required
-          />
-        </label>
+            </FormGroup>
 
-        <label>
-          {translate("jobs.scheduledTime")}
-          <input
-            type="time"
-            name="scheduledStart"
-            value={formValues.scheduledStart}
-            onChange={updateField}
-          />
-        </label>
+            <FormGroup title={translate("jobs.form.schedule")} isPair>
+              <label>
+                {translate("common.date")}
+                <input
+                  type="date"
+                  name="scheduledDate"
+                  value={formValues.scheduledDate}
+                  onChange={updateField}
+                  required
+                />
+              </label>
 
-        {!isSaving && (
-          <SameHouseNotice propertyId={selectedProperty?.id} scheduledDate={formValues.scheduledDate} />
-        )}
+              <label>
+                {translate("jobs.scheduledTime")}
+                <input
+                  type="time"
+                  name="scheduledStart"
+                  value={formValues.scheduledStart}
+                  onChange={updateField}
+                />
+              </label>
 
-        <JobPriceFields values={formValues} onChange={updateField} disabled={isSaving} />
-        {selectedProperty && (
-          <p className="form-helper" aria-live="polite">{missingRate
-            ? serviceTypeMessage(language, legacyType ? "legacyTypeRate" : "missingTypeRate")
-            : translate("jobs.propertyPriceHint")}</p>
-        )}
+              {!isSaving && (
+                <SameHouseNotice propertyId={selectedProperty?.id} scheduledDate={formValues.scheduledDate} />
+              )}
 
-        <label>
-          {translate("jobs.guestName")}
-          <input
-            type="text"
-            name="guestName"
-            value={formValues.guestName}
-            maxLength={maximumGuestNameLength}
-            onChange={updateField}
-          />
-        </label>
+            </FormGroup>
+          </div>
 
-        <label>
-          {translate("common.notes")}
-          <textarea
-            name="notes"
-            rows="4"
-            value={formValues.notes}
-            onChange={updateField}
-          />
-        </label>
+          <div className="form-page__column">
+            <FormGroup title={translate("jobs.form.amounts")}>
+              <JobPriceFields values={formValues} onChange={updateField} disabled={isSaving} />
+              {selectedProperty && (
+                <p className="form-helper" aria-live="polite">{missingRate
+                  ? serviceTypeMessage(language, legacyType ? "legacyTypeRate" : "missingTypeRate")
+                  : translate("jobs.propertyPriceHint")}</p>
+              )}
 
-        <label>
-          {translate("common.status")}
-          <input type="text" value={translate("status.unassigned")} readOnly />
-        </label>
+            </FormGroup>
+
+            <FormGroup title={translate("jobs.form.more")}>
+              <label>
+                {translate("jobs.guestName")}
+                <input
+                  type="text"
+                  name="guestName"
+                  value={formValues.guestName}
+                  maxLength={maximumGuestNameLength}
+                  onChange={updateField}
+                />
+              </label>
+
+              <label className="form-page__wide">
+                {translate("common.notes")}
+                <textarea
+                  name="notes"
+                  rows="4"
+                  value={formValues.notes}
+                  onChange={updateField}
+                />
+              </label>
+
+              <label>
+                {translate("common.status")}
+                <input type="text" value={translate("status.unassigned")} readOnly />
+              </label>
+            </FormGroup>
+          </div>
+        </div>
 
         {saveError && (
           <p className="form-error" role="alert">

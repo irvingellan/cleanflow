@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BackButton, DetailItem, StateCard } from "../../components/UiPrimitives.jsx";
+import { BackButton, DetailItem, FormGroup, StateCard } from "../../components/UiPrimitives.jsx";
 import { getActiveClients } from "../clients/clientService.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { createEmptyPropertyForm, optionalPrice, optionalText } from "./propertyForm.js";
@@ -81,107 +81,111 @@ export function PropertyForm({ preselectedClient, onBack, onSaved }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="property-create-title">
+    <section className="form-page" aria-labelledby="property-create-title">
       <BackButton onClick={onBack} />
-      <p className="eyebrow">{translate("navigation.properties")}</p>
       <h2 id="property-create-title" className="panel__title">
         {translate("properties.createTitle")}
       </h2>
 
       <form className="cleaning-form" noValidate onSubmit={saveProperty}>
-        <label>
-          {translate("properties.name")}
-          <input name="name" value={formValues.name} onChange={updateField} required />
-        </label>
+        <div className="form-page__columns">
+          <div className="form-page__column">
+            <FormGroup title={translate("properties.details")}>
+              <label className="form-page__wide">
+                {translate("properties.name")}
+                <input name="name" value={formValues.name} onChange={updateField} required />
+              </label>
 
-        <PropertyClientField
-          clients={clients}
-          isLoading={isLoadingClients}
-          hasError={hasClientsError}
-          preselectedClient={preselectedClient}
-          value={formValues.clientId}
-          onChange={updateField}
-          required
-        />
+              <PropertyClientField
+                clients={clients}
+                isLoading={isLoadingClients}
+                hasError={hasClientsError}
+                preselectedClient={preselectedClient}
+                value={formValues.clientId}
+                onChange={updateField}
+                required
+              />
 
-        <label>
-          {translate("properties.address")}
-          <input name="address" value={formValues.address} onChange={updateField} />
-        </label>
+              <label>
+                {translate("properties.address")}
+                <input name="address" value={formValues.address} onChange={updateField} />
+              </label>
+            </FormGroup>
 
-        <fieldset className="cleaning-form__group">
-          <legend>{translate("properties.defaultPricing")}</legend>
-          <label>
-            {translate("properties.defaultClientPrice")}
-            <input
-              type="number"
-              name="defaultClientPrice"
-              value={formValues.defaultClientPrice}
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              onChange={updateField}
+            <FormGroup title={translate("properties.defaultPricing")} isPair>
+              <label>
+                {translate("properties.defaultClientPrice")}
+                <input
+                  type="number"
+                  name="defaultClientPrice"
+                  value={formValues.defaultClientPrice}
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  onChange={updateField}
+                />
+              </label>
+              <label>
+                {translate("properties.defaultCleanerPrice")}
+                <input
+                  type="number"
+                  name="defaultCleanerPrice"
+                  value={formValues.defaultCleanerPrice}
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  onChange={updateField}
+                />
+              </label>
+            </FormGroup>
+
+            <PropertyServiceRates
+              property={{ defaultClientPrice: optionalPrice(formValues.defaultClientPrice), defaultCleanerPrice: optionalPrice(formValues.defaultCleanerPrice) }}
+              drafts={rateDrafts}
+              onChange={(type, value) => {
+                setRateDrafts((drafts) => ({ ...drafts, [type]: value }));
+              }}
             />
-          </label>
-          <label>
-            {translate("properties.defaultCleanerPrice")}
-            <input
-              type="number"
-              name="defaultCleanerPrice"
-              value={formValues.defaultCleanerPrice}
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              onChange={updateField}
-            />
-          </label>
-        </fieldset>
 
-        <PropertyServiceRates
-          property={{ defaultClientPrice: optionalPrice(formValues.defaultClientPrice), defaultCleanerPrice: optionalPrice(formValues.defaultCleanerPrice) }}
-          drafts={rateDrafts}
-          onChange={(type, value) => {
-            setRateDrafts((drafts) => ({ ...drafts, [type]: value }));
-          }}
-        />
+          </div>
+          <div className="form-page__column">
+            <FormGroup title={translate("properties.cleanerInformation")}>
+              <label className="form-page__wide">
+                {translate("properties.garageParking")}
+                <input name="garageParking" value={formValues.garageParking} onChange={updateField} />
+              </label>
+              <label className="form-page__wide">
+                {translate("properties.cleanerInstructions")}
+                <textarea name="cleanerInstructions" value={formValues.cleanerInstructions} onChange={updateField} rows="3" />
+              </label>
+              <label className="form-page__wide">
+                {translate("properties.additionalNotes")}
+                <textarea name="additionalNotes" value={formValues.additionalNotes} onChange={updateField} rows="3" />
+              </label>
+            </FormGroup>
 
-        <fieldset className="cleaning-form__group">
-          <legend>{translate("properties.cleanerInformation")}</legend>
-          <label>
-            {translate("properties.garageParking")}
-            <input name="garageParking" value={formValues.garageParking} onChange={updateField} />
-          </label>
-          <label>
-            {translate("properties.cleanerInstructions")}
-            <textarea name="cleanerInstructions" value={formValues.cleanerInstructions} onChange={updateField} rows="3" />
-          </label>
-          <label>
-            {translate("properties.additionalNotes")}
-            <textarea name="additionalNotes" value={formValues.additionalNotes} onChange={updateField} rows="3" />
-          </label>
-        </fieldset>
+            <FormGroup title={translate("properties.accessInformation")}>
+              <label className="form-page__wide">
+                {translate("properties.keyCodeInfo")}
+                <input name="keyCodeInfo" value={formValues.keyCodeInfo} onChange={updateField} />
+              </label>
+              <label className="form-page__wide">
+                {translate("properties.accessInstructions")}
+                <textarea name="accessInstructions" value={formValues.accessInstructions} onChange={updateField} rows="3" />
+              </label>
+            </FormGroup>
 
-        <fieldset className="cleaning-form__group">
-          <legend>{translate("properties.accessInformation")}</legend>
-          <label>
-            {translate("properties.keyCodeInfo")}
-            <input name="keyCodeInfo" value={formValues.keyCodeInfo} onChange={updateField} />
-          </label>
-          <label>
-            {translate("properties.accessInstructions")}
-            <textarea name="accessInstructions" value={formValues.accessInstructions} onChange={updateField} rows="3" />
-          </label>
-        </fieldset>
-
-        <label className="cleaner-active-field">
-          <input
-            type="checkbox"
-            name="active"
-            checked={formValues.active}
-            onChange={updateField}
-          />
-          {translate("common.active")}
-        </label>
+            <label className="cleaner-active-field form-page__check">
+              <input
+                type="checkbox"
+                name="active"
+                checked={formValues.active}
+                onChange={updateField}
+              />
+              {translate("common.active")}
+            </label>
+          </div>
+        </div>
 
         {formError && (
           <p className="form-error" role="alert">
@@ -272,79 +276,83 @@ export function PropertyEditForm({ property, onBack, onSaved }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="property-edit-title">
+    <section className="form-page" aria-labelledby="property-edit-title">
       <BackButton onClick={onBack} />
-      <p className="eyebrow">{translate("properties.details")}</p>
       <h2 id="property-edit-title" className="panel__title">{translate("properties.editTitle")}</h2>
 
       <form className="cleaning-form" noValidate onSubmit={saveProperty}>
-        <label>
-          {translate("properties.name")}
-          <input name="name" value={formValues.name} onChange={updateField} required />
-        </label>
+        <div className="form-page__columns">
+          <div className="form-page__column">
+            <FormGroup title={translate("properties.details")}>
+              <label className="form-page__wide">
+                {translate("properties.name")}
+                <input name="name" value={formValues.name} onChange={updateField} required />
+              </label>
 
-        <PropertyClientField
-          clients={clients}
-          isLoading={isLoadingClients}
-          hasError={hasClientsError}
-          value={formValues.clientId}
-          onChange={updateField}
-          currentClientName={property.clientName}
-        />
+              <PropertyClientField
+                clients={clients}
+                isLoading={isLoadingClients}
+                hasError={hasClientsError}
+                value={formValues.clientId}
+                onChange={updateField}
+                currentClientName={property.clientName}
+              />
 
-        <label>
-          {translate("properties.address")}
-          <input name="address" value={formValues.address} onChange={updateField} />
-        </label>
+              <label>
+                {translate("properties.address")}
+                <input name="address" value={formValues.address} onChange={updateField} />
+              </label>
+            </FormGroup>
 
-        <fieldset className="cleaning-form__group">
-          <legend>{translate("properties.defaultPricing")}</legend>
-          <label>
-            {translate("properties.defaultClientPrice")}
-            <input type="number" name="defaultClientPrice" value={formValues.defaultClientPrice} min="0" step="0.01" inputMode="decimal" onChange={updateField} />
-          </label>
-          <label>
-            {translate("properties.defaultCleanerPrice")}
-            <input type="number" name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} min="0" step="0.01" inputMode="decimal" onChange={updateField} />
-          </label>
-        </fieldset>
+            <FormGroup title={translate("properties.defaultPricing")} isPair>
+              <label>
+                {translate("properties.defaultClientPrice")}
+                <input type="number" name="defaultClientPrice" value={formValues.defaultClientPrice} min="0" step="0.01" inputMode="decimal" onChange={updateField} />
+              </label>
+              <label>
+                {translate("properties.defaultCleanerPrice")}
+                <input type="number" name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} min="0" step="0.01" inputMode="decimal" onChange={updateField} />
+              </label>
+            </FormGroup>
 
-        <PropertyServiceRates
-          property={{ ...property, defaultClientPrice: optionalPrice(formValues.defaultClientPrice), defaultCleanerPrice: optionalPrice(formValues.defaultCleanerPrice) }}
-          drafts={rateDrafts}
-          onChange={(type, value) => {
-            setIsSaved(false);
-            setRateDrafts((drafts) => ({ ...drafts, [type]: value }));
-          }}
-        />
+            <PropertyServiceRates
+              property={{ ...property, defaultClientPrice: optionalPrice(formValues.defaultClientPrice), defaultCleanerPrice: optionalPrice(formValues.defaultCleanerPrice) }}
+              drafts={rateDrafts}
+              onChange={(type, value) => {
+                setIsSaved(false);
+                setRateDrafts((drafts) => ({ ...drafts, [type]: value }));
+              }}
+            />
 
-        <fieldset className="cleaning-form__group">
-          <legend>{translate("properties.cleanerInformation")}</legend>
-          <label>
-            {translate("properties.garageParking")}
-            <input name="garageParking" value={formValues.garageParking} onChange={updateField} />
-          </label>
-          <label>
-            {translate("properties.cleanerInstructions")}
-            <textarea name="cleanerInstructions" value={formValues.cleanerInstructions} onChange={updateField} rows="3" />
-          </label>
-          <label>
-            {translate("properties.additionalNotes")}
-            <textarea name="additionalNotes" value={formValues.additionalNotes} onChange={updateField} rows="3" />
-          </label>
-        </fieldset>
+          </div>
+          <div className="form-page__column">
+            <FormGroup title={translate("properties.cleanerInformation")}>
+              <label className="form-page__wide">
+                {translate("properties.garageParking")}
+                <input name="garageParking" value={formValues.garageParking} onChange={updateField} />
+              </label>
+              <label className="form-page__wide">
+                {translate("properties.cleanerInstructions")}
+                <textarea name="cleanerInstructions" value={formValues.cleanerInstructions} onChange={updateField} rows="3" />
+              </label>
+              <label className="form-page__wide">
+                {translate("properties.additionalNotes")}
+                <textarea name="additionalNotes" value={formValues.additionalNotes} onChange={updateField} rows="3" />
+              </label>
+            </FormGroup>
 
-        <fieldset className="cleaning-form__group">
-          <legend>{translate("properties.accessInformation")}</legend>
-          <label>
-            {translate("properties.keyCodeInfo")}
-            <input name="keyCodeInfo" value={formValues.keyCodeInfo} onChange={updateField} />
-          </label>
-          <label>
-            {translate("properties.accessInstructions")}
-            <textarea name="accessInstructions" value={formValues.accessInstructions} onChange={updateField} rows="3" />
-          </label>
-        </fieldset>
+            <FormGroup title={translate("properties.accessInformation")}>
+              <label className="form-page__wide">
+                {translate("properties.keyCodeInfo")}
+                <input name="keyCodeInfo" value={formValues.keyCodeInfo} onChange={updateField} />
+              </label>
+              <label className="form-page__wide">
+                {translate("properties.accessInstructions")}
+                <textarea name="accessInstructions" value={formValues.accessInstructions} onChange={updateField} rows="3" />
+              </label>
+            </FormGroup>
+          </div>
+        </div>
 
         {formError && <p className="form-error" role="alert">{formError}</p>}
         {isSaved && <p className="form-success" role="status">{translate("properties.updated")}</p>}
@@ -506,14 +514,13 @@ export function PropertyClientLinkForm({ property, onBack, onLinked }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="property-link-client-title">
+    <section className="form-page" aria-labelledby="property-link-client-title">
       <BackButton onClick={onBack} />
-      <p className="eyebrow">{translate("properties.details")}</p>
       <h2 id="property-link-client-title" className="panel__title">
         {translate("properties.linkClient")}
       </h2>
 
-      <dl className="detail-list">
+      <dl className="detail-list form-page__card">
         <DetailItem label={translate("common.property")} value={property.name || translate("properties.unnamed")} />
         <DetailItem label={translate("properties.currentClient")} value={currentClientName} />
       </dl>
@@ -529,7 +536,7 @@ export function PropertyClientLinkForm({ property, onBack, onLinked }) {
           {sortedClients.length === 0 ? (
             <StateCard message={translate("properties.noActiveClients")} />
           ) : (
-            <label>
+            <label className="form-page__card">
               {translate("properties.selectClient")}
               <select
                 value={selectedClientId}
