@@ -146,8 +146,8 @@ test("5 · checklist ready for review is reachable from Home in one action", asy
   const { context, page } = await managerPage(browser);
   const run = counter("review ready checklist");
   await run.tap(page.getByRole("region", { name: "Prontos para você revisar" }).getByRole("button", { name: /Cedar Cottage/ }), { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Cedar Cottage", level: 2 })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Próximo passo: Revisar checklist/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Execução do checklist", level: 2 })).toBeVisible();
+  await expect(page.getByText("Cedar Cottage", { exact: true })).toBeVisible();
   run.save();
   await context.close();
 });

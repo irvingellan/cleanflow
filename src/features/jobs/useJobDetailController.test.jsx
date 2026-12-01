@@ -296,6 +296,59 @@ describe("useJobDetailController assignment refresh for a legacy Job", () => {
   });
 });
 
+describe("useJobDetailController direct checklist review", () => {
+  const job = { id: "job-a", schemaVersion: 2, operationalStatus: "IN_PROGRESS" };
+
+  it("loads the checklist and its cleaners when the review opens without showing the service", async () => {
+    mocks.getChecklistRun.mockResolvedValue({ id: "run-a" });
+    mocks.getJobAssignments.mockResolvedValue([{ id: "assignment-a" }]);
+    const { result, rerender } = renderHook(
+      ({ view }) => useJobDetailController({ view, onJobUpdated: vi.fn() }),
+      { initialProps: { view: "notification-inbox" } },
+    );
+    // A notice opens the service and the review in one update, so "job-detail" never renders.
+    act(() => {
+      result.current.openJob(job);
+      rerender({ view: "checklist-run" });
+    });
+    await waitFor(() => expect(result.current.detail.checklistRun).toEqual({ id: "run-a" }));
+    await waitFor(() => expect(result.current.detail.assignments).toEqual([{ id: "assignment-a" }]));
+    expect(result.current.detail.isLoadingChecklistRun).toBe(false);
+    expect(mocks.getChecklistRun).toHaveBeenCalledTimes(1);
+    expect(mocks.getChecklistRun).toHaveBeenCalledWith(job.id);
+    expect(mocks.getJobOffers).not.toHaveBeenCalled();
+
+    // Leaving for the service still loads everything that screen needs.
+    rerender({ view: "job-detail" });
+    await waitFor(() => expect(mocks.getJobOffers).toHaveBeenCalledWith(job.id));
+  });
+
+  it("stops loading when the direct review has no checklist or cannot read it", async () => {
+    for (const answer of [() => Promise.resolve(null), () => Promise.reject(new Error("offline"))]) {
+      mocks.getChecklistRun.mockImplementation(answer);
+      const { result, unmount } = renderHook(() => useJobDetailController({ view: "checklist-run", onJobUpdated: vi.fn() }));
+      act(() => result.current.openJob(job));
+      expect(result.current.detail.isLoadingChecklistRun).toBe(true);
+      await waitFor(() => expect(result.current.detail.isLoadingChecklistRun).toBe(false));
+      expect(result.current.detail.checklistRun).toBeNull();
+      unmount();
+    }
+  });
+
+  it("does not reload a checklist already loaded by the service screen", async () => {
+    mocks.getChecklistRun.mockResolvedValue({ id: "run-a" });
+    const { result, rerender } = renderHook(
+      ({ view }) => useJobDetailController({ view, onJobUpdated: vi.fn() }),
+      { initialProps: { view: "job-detail" } },
+    );
+    act(() => result.current.openJob(job));
+    await waitFor(() => expect(result.current.detail.checklistRun).toEqual({ id: "run-a" }));
+    await act(async () => rerender({ view: "checklist-run" }));
+    expect(mocks.getChecklistRun).toHaveBeenCalledTimes(1);
+    expect(mocks.getJobAssignments).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("useJobDetailController checklist refresh", () => {
   it("keeps schedule availability pending until getChecklistRun settles", async () => {
     const pending = deferred();
