@@ -584,8 +584,7 @@
   margin-top: 28px;
 }
 
-.cleaner-profile-section h3,
-.cleaner-profile-form-section h3 {
+.cleaner-profile-section h3 {
   margin: 0 0 14px;
   color: var(--color-heading);
   font-size: 0.875rem;
@@ -599,13 +598,6 @@
   color: var(--color-text-secondary);
   background: var(--color-surface-subtle);
   white-space: pre-wrap;
-}
-
-.cleaner-profile-form-section {
-  display: grid;
-  gap: 20px;
-  border-top: 1px solid var(--color-divider);
-  padding-top: 20px;
 }
 
 .button-row {
@@ -840,8 +832,15 @@
   gap: 8px;
 }
 
+.cleaning-form .proof-source-picker .button {
+  display: inline-flex;
+  color: var(--cf-brand-text);
+}
+
+/* A computer opens the same file window for both buttons. */
 @media (hover: hover) and (pointer: fine) {
-  .proof-source-picker__camera {
+  .proof-source-picker .proof-source-picker__camera,
+  .cleaning-form .proof-source-picker .proof-source-picker__camera {
     display: none;
   }
 }

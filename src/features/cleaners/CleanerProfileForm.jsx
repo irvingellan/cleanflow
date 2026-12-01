@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BackButton } from "../../components/UiPrimitives.jsx";
+import { BackButton, FormGroup } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import {
   supportedCleanerTeamTypes,
@@ -132,50 +132,50 @@ export function CleanerProfileForm({
   }
 
   return (
-    <section className="panel" aria-labelledby="cleaner-profile-title">
+    <section className="form-page" aria-labelledby="cleaner-profile-title">
       <BackButton onClick={onBack} />
-      <p className="eyebrow">{translate("navigation.cleaners")}</p>
       <h2 id="cleaner-profile-title" className="panel__title">
         {translate(isEditing ? "cleaners.editTitle" : "cleaners.createTitle")}
       </h2>
 
       <form className="cleaning-form" noValidate onSubmit={saveCleaner}>
-        <label>
-          {translate("cleaners.name")}
-          <input name="name" value={formValues.name} onChange={updateField} required />
-        </label>
+        <FormGroup title={translate("cleaners.details")}>
+          <label className="form-page__wide">
+            {translate("cleaners.name")}
+            <input name="name" value={formValues.name} onChange={updateField} required />
+          </label>
 
-        <label>
-          {translate("cleaners.phone")}
-          <input
-            type="tel"
-            name="phone"
-            value={formValues.phone}
-            placeholder={translate("cleaners.phoneExample")}
-            autoComplete="off"
-            inputMode="tel"
-            onChange={updateField}
-            required
-          />
-        </label>
+          <label>
+            {translate("cleaners.phone")}
+            <input
+              type="tel"
+              name="phone"
+              value={formValues.phone}
+              placeholder={translate("cleaners.phoneExample")}
+              autoComplete="off"
+              inputMode="tel"
+              onChange={updateField}
+              required
+            />
+          </label>
 
-        <label>
-          {translate("cleaners.preferredLanguage")}
-          <select
-            name="preferredLanguage"
-            value={formValues.preferredLanguage}
-            onChange={updateField}
-            required
-          >
-            <option value="" disabled>{translate("cleaners.preferredLanguageRequired")}</option>
-            <option value="en">{translate("language.english")}</option>
-            <option value="pt">{translate("language.portuguese")}</option>
-            <option value="es">{translate("language.spanish")}</option>
-          </select>
-        </label>
+          <label>
+            {translate("cleaners.preferredLanguage")}
+            <select
+              name="preferredLanguage"
+              value={formValues.preferredLanguage}
+              onChange={updateField}
+              required
+            >
+              <option value="" disabled>{translate("cleaners.preferredLanguageRequired")}</option>
+              <option value="en">{translate("language.english")}</option>
+              <option value="pt">{translate("language.portuguese")}</option>
+              <option value="es">{translate("language.spanish")}</option>
+            </select>
+          </label>
+        </FormGroup>
 
-        <div className="cleaner-profile-form-section">
-          <h3>{translate("cleaners.operations")}</h3>
+        <FormGroup title={translate("cleaners.operations")}>
           <label>
             {translate("cleaners.cityOrRegion")}
             <input
@@ -195,10 +195,9 @@ export function CleanerProfileForm({
               <option value="TEAM">{translate("cleaners.teamTypeTeam")}</option>
             </select>
           </label>
-        </div>
+        </FormGroup>
 
-        <div className="cleaner-profile-form-section">
-          <h3>{translate("cleaners.payment")}</h3>
+        <FormGroup title={translate("cleaners.payment")}>
           <label>
             {translate("cleaners.preferredPaymentMethod")}
             <select
@@ -224,28 +223,30 @@ export function CleanerProfileForm({
               onChange={updateField}
             />
           </label>
+        </FormGroup>
+
+        <div className="cleaning-form__group">
+          <label className="form-page__wide">
+            {translate("cleaners.internalNotes")}
+            <textarea
+              name="internalNotes"
+              rows="4"
+              value={formValues.internalNotes}
+              maxLength={cleanerProfileLimits.internalNotes}
+              onChange={updateField}
+            />
+          </label>
+
+          <label className="cleaner-active-field">
+            <input
+              type="checkbox"
+              name="active"
+              checked={formValues.active}
+              onChange={updateField}
+            />
+            {translate("common.active")}
+          </label>
         </div>
-
-        <label>
-          {translate("cleaners.internalNotes")}
-          <textarea
-            name="internalNotes"
-            rows="4"
-            value={formValues.internalNotes}
-            maxLength={cleanerProfileLimits.internalNotes}
-            onChange={updateField}
-          />
-        </label>
-
-        <label className="cleaner-active-field">
-          <input
-            type="checkbox"
-            name="active"
-            checked={formValues.active}
-            onChange={updateField}
-          />
-          {translate("common.active")}
-        </label>
 
         {formError && (
           <p className="form-error" role="alert">

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useTranslation } from "../i18n/translations.js";
 import { Icon } from "./Icon.jsx";
 
@@ -17,6 +18,18 @@ export function BackButton({ onClick }) {
       <Icon name="arrowL" size={16} />
       {translate("common.back")}
     </button>
+  );
+}
+
+/** A titled card of form fields. Safari draws a fieldset legend on the card border, so this uses a heading. */
+export function FormGroup({ title, isPair = false, children }) {
+  const titleId = useId();
+
+  return (
+    <div className={`cleaning-form__group${isPair ? " form-page__pair" : ""}`} role="group" aria-labelledby={titleId}>
+      <h3 id={titleId}>{title}</h3>
+      {children}
+    </div>
   );
 }
 

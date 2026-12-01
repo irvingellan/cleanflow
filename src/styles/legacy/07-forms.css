@@ -51,13 +51,6 @@
   border-radius: 10px;
 }
 
-.cleaning-form__group legend {
-  padding: 0 4px;
-  color: var(--color-brand-text);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
 .cleaning-form input,
 .cleaning-form textarea,
 .cleaning-form select {

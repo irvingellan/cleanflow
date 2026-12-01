@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BackButton } from "../../components/UiPrimitives.jsx";
+import { BackButton, FormGroup } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 
 export function ClientForm({ client, onBack, onSaved }) {
@@ -62,59 +62,60 @@ export function ClientForm({ client, onBack, onSaved }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="client-create-title">
+    <section className="form-page" aria-labelledby="client-create-title">
       <BackButton onClick={onBack} />
-      <p className="eyebrow">{translate("navigation.clients")}</p>
       <h2 id="client-create-title" className="panel__title">
         {translate(isEditing ? "clients.editTitle" : "clients.createTitle")}
       </h2>
 
       <form className="cleaning-form" noValidate onSubmit={saveClient}>
-        <label>
-          {translate("clients.name")}
-          <input value={name} onChange={(event) => { setName(event.target.value); setIsSaved(false); }} required />
-        </label>
-
-        <label>
-          {translate("clients.email")}
-          <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setIsSaved(false); }} />
-        </label>
-
-        <label>
-          {translate("clients.phone")}
-          <input type="tel" value={phone} onChange={(event) => { setPhone(event.target.value); setIsSaved(false); }} />
-        </label>
-
-        <label>
-          {translate("clients.whatsapp")}
-          <input type="tel" value={whatsapp} onChange={(event) => { setWhatsapp(event.target.value); setIsSaved(false); }} />
-        </label>
-
-        <label>
-          {translate("clients.preferredCommunicationChannel")}
-          <select value={preferredCommunicationChannel} onChange={(event) => { setPreferredCommunicationChannel(event.target.value); setIsSaved(false); }}>
-            <option value="">{translate("common.notProvided")}</option>
-            <option value="WHATSAPP">{translate("clients.communicationWhatsapp")}</option>
-            <option value="EMAIL">{translate("clients.communicationEmail")}</option>
-            <option value="PHONE">{translate("clients.communicationPhone")}</option>
-          </select>
-        </label>
-
-        <label>
-          {translate("clients.notes")}
-          <textarea value={notes} onChange={(event) => { setNotes(event.target.value); setIsSaved(false); }} rows="3" />
-        </label>
-
-        {!isEditing && (
-          <label className="cleaner-active-field">
-            <input
-              type="checkbox"
-              checked={active}
-              onChange={(event) => setActive(event.target.checked)}
-            />
-            {translate("common.active")}
+        <FormGroup title={translate("clients.details")}>
+          <label className="form-page__wide">
+            {translate("clients.name")}
+            <input value={name} onChange={(event) => { setName(event.target.value); setIsSaved(false); }} required />
           </label>
-        )}
+
+          <label>
+            {translate("clients.email")}
+            <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setIsSaved(false); }} />
+          </label>
+
+          <label>
+            {translate("clients.phone")}
+            <input type="tel" value={phone} onChange={(event) => { setPhone(event.target.value); setIsSaved(false); }} />
+          </label>
+
+          <label>
+            {translate("clients.whatsapp")}
+            <input type="tel" value={whatsapp} onChange={(event) => { setWhatsapp(event.target.value); setIsSaved(false); }} />
+          </label>
+
+          <label>
+            {translate("clients.preferredCommunicationChannel")}
+            <select value={preferredCommunicationChannel} onChange={(event) => { setPreferredCommunicationChannel(event.target.value); setIsSaved(false); }}>
+              <option value="">{translate("common.notProvided")}</option>
+              <option value="WHATSAPP">{translate("clients.communicationWhatsapp")}</option>
+              <option value="EMAIL">{translate("clients.communicationEmail")}</option>
+              <option value="PHONE">{translate("clients.communicationPhone")}</option>
+            </select>
+          </label>
+
+          <label className="form-page__wide">
+            {translate("clients.notes")}
+            <textarea value={notes} onChange={(event) => { setNotes(event.target.value); setIsSaved(false); }} rows="3" />
+          </label>
+
+          {!isEditing && (
+            <label className="cleaner-active-field">
+              <input
+                type="checkbox"
+                checked={active}
+                onChange={(event) => setActive(event.target.checked)}
+              />
+              {translate("common.active")}
+            </label>
+          )}
+        </FormGroup>
 
         {formError && (
           <p className="form-error" role="alert">

@@ -399,7 +399,7 @@ export function PayoutReview({
   }
 
   return (
-    <section className="panel" aria-labelledby="payout-review-title">
+    <section className="form-page" aria-labelledby="payout-review-title">
       <button className="back-button" type="button" onClick={onBack}>
         <Icon name="arrowL" size={16} />
         {translate("payouts.backToPayouts")}
@@ -410,65 +410,73 @@ export function PayoutReview({
       </h2>
 
       <form className="cleaning-form" noValidate onSubmit={submit}>
-        <div className="payout-job-list" aria-label={translate("payouts.title")}>
-          {jobs.map((job) => {
-            const isSelected = selectedJobIds.has(job.id);
-            const completedAt = formatCreatedAt(job.completedAt);
+        <div className="form-page__columns">
+          <div className="form-page__column">
+            <div className="payout-job-list" aria-label={translate("payouts.title")}>
+              {jobs.map((job) => {
+                const isSelected = selectedJobIds.has(job.id);
+                const completedAt = formatCreatedAt(job.completedAt);
 
-            return (
-              <label key={job.id} className="payout-job">
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  onChange={() => toggleJob(job.id)}
-                />
-                <span className="payout-job__summary">
-                  <strong>{job.propertyName || translate("properties.unnamed")}</strong>
-                  <span>
-                    {completedAt || formatDate(job.scheduledDate)}
-                  </span>
-                </span>
-                <strong>{formatPrice(job.payoutShareCents == null ? job.cleanerPayout : job.payoutShareCents / 100)}</strong>
+                return (
+                  <label key={job.id} className="payout-job">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleJob(job.id)}
+                    />
+                    <span className="payout-job__summary">
+                      <strong>{job.propertyName || translate("properties.unnamed")}</strong>
+                      <span>
+                        {completedAt || formatDate(job.scheduledDate)}
+                      </span>
+                    </span>
+                    <strong>{formatPrice(job.payoutShareCents == null ? job.cleanerPayout : job.payoutShareCents / 100)}</strong>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="payout-total">
+              <span>{translate("payouts.total")}</span>
+              <strong>{formatPrice(total)}</strong>
+            </div>
+          </div>
+
+          <div className="form-page__column">
+            <div className="cleaning-form__group">
+              <label className="form-page__wide">
+                {translate("payouts.paymentMethod")}
+                <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>
+                  <option value="">{translate("payouts.selectPaymentMethod")}</option>
+                  {paymentMethods.map((method) => (
+                    <option key={method} value={method}>
+                      {paymentMethodLabel(method, translate)}
+                    </option>
+                  ))}
+                </select>
               </label>
-            );
-          })}
-        </div>
 
-        <div className="payout-total">
-          <span>{translate("payouts.total")}</span>
-          <strong>{formatPrice(total)}</strong>
-        </div>
+              <label className="form-page__wide">
+                {translate("payouts.note")}
+                <textarea
+                  value={note}
+                  maxLength={500}
+                  rows="3"
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </label>
 
-        <label>
-          {translate("payouts.paymentMethod")}
-          <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>
-            <option value="">{translate("payouts.selectPaymentMethod")}</option>
-            {paymentMethods.map((method) => (
-              <option key={method} value={method}>
-                {paymentMethodLabel(method, translate)}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          {translate("payouts.note")}
-          <textarea
-            value={note}
-            maxLength={500}
-            rows="3"
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </label>
-
-        <div className="proof-field">
-          <span className="proof-field__label">{translate("payouts.proof")}</span>
-          <PayoutProofSourcePicker
-            disabled={isSubmitting || Boolean(recordedPayout)}
-            onSelect={selectProof}
-          />
-          <span className="form-helper">{translate("payouts.proofHelper")}</span>
-          {proofFile && <span className="form-helper">{translate("payouts.proofSelected", { fileName: proofFile.name })}</span>}
+              <div className="proof-field">
+                <span className="proof-field__label">{translate("payouts.proof")}</span>
+                <PayoutProofSourcePicker
+                  disabled={isSubmitting || Boolean(recordedPayout)}
+                  onSelect={selectProof}
+                />
+                <span className="form-helper">{translate("payouts.proofHelper")}</span>
+                {proofFile && <span className="form-helper">{translate("payouts.proofSelected", { fileName: proofFile.name })}</span>}
+              </div>
+            </div>
+          </div>
         </div>
 
         {error && <p className="form-error" role="alert">{error}</p>}
