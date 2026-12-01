@@ -22,6 +22,7 @@ export function CompactServiceLifecycle({ job, offers, descriptionId }) {
         </span>;
       })}
     </span>
-    <span className="compact-lifecycle__status">{translate(lifecycle.statusKey)}</span>
+    <span className="compact-lifecycle__status"
+      data-stage={lifecycle.stages.find(stage => stage.state === "current")?.status}>{translate(lifecycle.statusKey)}</span>
   </span>;
 }

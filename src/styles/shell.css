@@ -24,6 +24,14 @@ body {
   min-height: 100dvh;
 }
 
+/* Manager ground (light): soft green, so white cards stand apart. Scoped to the
+ * manager shell; the cleaner Hub, checklist and portal keep their own canvas. */
+:root:not([data-theme="dark"]) .cf-app {
+  --cf-canvas: #e4efe9;
+  --cf-border: #cfdfd6;
+  background: linear-gradient(180deg, #f3f8f5 0, var(--cf-canvas) 720px) var(--cf-canvas);
+}
+
 .cf-app--wide {
   display: grid;
   grid-template-columns: var(--cf-sidebar) minmax(0, 1fr);

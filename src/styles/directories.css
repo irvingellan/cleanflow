@@ -14,12 +14,7 @@
 .client-directory {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-xl);
-  background: var(--cf-surface);
-  box-shadow: var(--cf-shadow-raise);
-  overflow: hidden;
+  gap: 8px;
 }
 
 .property-card,
@@ -28,35 +23,30 @@
   width: 100%;
   min-height: 64px;
   margin: 0;
-  border: 0;
-  border-top: 1px solid var(--cf-divider);
-  border-radius: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
   padding: 14px 18px;
   color: var(--cf-text);
-  background: transparent;
-  box-shadow: none;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
   text-align: left;
-  transition: background-color 140ms var(--cf-ease);
-}
-
-.property-card:first-child,
-.cleaner-directory-card:first-child,
-.client-card:first-child {
-  border-top: 0;
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease);
 }
 
 .property-card:hover,
 .cleaner-directory-card:hover,
 .client-card:hover {
+  border-color: var(--cf-border-selected);
   background: var(--cf-surface-subtle);
   transform: none;
-  box-shadow: none;
+  box-shadow: var(--cf-shadow-raise);
 }
 
 .property-card__title,
 .cleaner-directory-card__identity strong,
 .client-card strong {
-  font-weight: 700;
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
 }
 
 .status-badge {
@@ -140,12 +130,7 @@
 .payout-directory,
 .payout-history__list {
   display: grid;
-  gap: 0;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-xl);
-  background: var(--cf-surface);
-  box-shadow: var(--cf-shadow-raise);
-  overflow: hidden;
+  gap: 8px;
 }
 
 .payout-directory-card,
@@ -153,17 +138,11 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 16px;
   margin: 0;
-  border: 0;
-  border-top: 1px solid var(--cf-divider);
-  border-radius: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
   padding: 14px 18px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.payout-directory-card:first-child,
-.payout-history-item:first-child {
-  border-top: 0;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
 }
 
 .payout-directory-card > div,

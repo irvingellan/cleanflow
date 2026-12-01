@@ -244,6 +244,29 @@ button.summary-card:hover {
   overflow: hidden;
 }
 
+/* Home: the header sits on the page and every row is its own card. */
+.cf-home__grid .cf-block {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.cf-home__grid .cf-block__header {
+  padding: 4px 2px 10px;
+}
+
+.cf-home__grid .cf-block__subtitle {
+  color: var(--cf-text-secondary);
+}
+
+.cf-home__grid .cf-empty {
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+}
+
 .cf-block__header {
   display: flex;
   align-items: flex-start;
@@ -280,8 +303,10 @@ button.summary-card:hover {
 }
 
 /* ---------- Decision queue rows ---------- */
-.cf-queue {
+.cf-queue,
+.cf-compact-list {
   display: grid;
+  gap: 8px;
 }
 
 .cf-queue-row {
@@ -295,23 +320,21 @@ button.summary-card:hover {
   align-items: center;
   gap: 2px 16px;
   width: 100%;
-  border: 0;
-  border-top: 1px solid var(--cf-divider);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
   padding: 14px 18px;
   color: var(--cf-text);
-  background: transparent;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms var(--cf-ease);
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease);
 }
 
 .cf-queue-row:hover {
+  border-color: var(--cf-border-selected);
   background: var(--cf-surface-subtle);
-}
-
-.cf-queue-row:focus-visible {
-  outline-offset: -2px;
 }
 
 .cf-state {
@@ -343,7 +366,7 @@ button.summary-card:hover {
 .cf-queue-row__title {
   grid-area: title;
   min-width: 0;
-  font-size: 1rem;
+  font-size: var(--cf-text-lg);
   font-weight: 700;
   line-height: 1.35;
 }
@@ -407,8 +430,10 @@ button.summary-card:hover {
 }
 
 /* ---------- Timeline: today / tomorrow ---------- */
+.cf-timeline,
 .cf-timeline__day {
-  border-top: 1px solid var(--cf-divider);
+  display: grid;
+  gap: 8px;
 }
 
 .cf-timeline__day h4 {
@@ -416,17 +441,18 @@ button.summary-card:hover {
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 12px 18px 4px;
+  padding: 4px 2px 0;
   color: var(--cf-text-secondary);
   font-size: var(--cf-text-sm);
   font-weight: 700;
 }
 
 .cf-timeline__day h4 span {
+  border: 1px solid var(--cf-border);
   border-radius: 999px;
   padding: 0 7px;
-  color: var(--cf-text-muted);
-  background: var(--cf-surface-sunken);
+  color: var(--cf-text-secondary);
+  background: var(--cf-surface);
   font-size: var(--cf-text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -436,16 +462,19 @@ button.summary-card:hover {
   grid-template-columns: 56px minmax(0, 1fr);
   gap: 12px;
   width: 100%;
-  border: 0;
-  padding: 10px 18px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 12px 16px;
   color: var(--cf-text);
-  background: transparent;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .cf-timeline__row:hover {
+  border-color: var(--cf-border-selected);
   background: var(--cf-surface-subtle);
 }
 
@@ -458,12 +487,19 @@ button.summary-card:hover {
 
 .cf-timeline__body {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  align-content: start;
+  gap: 2px 12px;
   min-width: 0;
 }
 
+.cf-timeline__body > * {
+  grid-column: 1;
+}
+
 .cf-timeline__body strong {
-  font-weight: 680;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .cf-timeline__body .dashboard-next-item__cleaner {
@@ -471,12 +507,16 @@ button.summary-card:hover {
   font-size: var(--cf-text-sm);
 }
 
-.cf-timeline__body .compact-lifecycle {
-  margin-top: 6px;
+.cf-timeline__body > .compact-lifecycle {
+  grid-row: 1 / span 4;
+  grid-column: 2;
+  align-self: start;
+  justify-items: end;
+  width: 100%;
 }
 
-.cf-timeline__day:last-child {
-  padding-bottom: 8px;
+.cf-timeline__body .compact-lifecycle__rail {
+  width: 100%;
 }
 
 /* ---------- Compact rows (recently completed) ---------- */
@@ -486,22 +526,24 @@ button.summary-card:hover {
   grid-template-areas: "icon title date" "icon cleaner time";
   gap: 0 10px;
   width: 100%;
-  border: 0;
-  border-top: 1px solid var(--cf-divider);
-  padding: 10px 18px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 10px 16px;
   color: var(--cf-text);
-  background: transparent;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .cf-compact-row:hover {
+  border-color: var(--cf-border-selected);
   background: var(--cf-surface-subtle);
 }
 
 .cf-compact-row__icon { grid-area: icon; margin-top: 3px; color: var(--cf-success-text); }
-.cf-compact-row strong { grid-area: title; font-weight: 650; }
+.cf-compact-row strong { grid-area: title; font-weight: 700; }
 .cf-compact-row > span:nth-of-type(1) { grid-area: date; color: var(--cf-text-muted); font-size: var(--cf-text-sm); }
 .cf-compact-row > span:nth-of-type(2) { grid-area: cleaner; color: var(--cf-text-secondary); font-size: var(--cf-text-sm); }
 .cf-compact-row small { grid-area: time; color: var(--cf-text-muted); font-size: var(--cf-text-xs); text-align: right; }
@@ -767,6 +809,34 @@ button.summary-card:hover {
 
 .cf-notice:first-child {
   border-top: 0;
+}
+
+/* Manager Inbox: each notice is its own card on the page. */
+.cf-app .cf-inbox.panel {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cf-app .cf-inbox .cf-segmented {
+  box-shadow: inset 0 0 0 1px var(--cf-border);
+}
+
+.cf-app .cf-inbox__list {
+  gap: 8px;
+}
+
+.cf-app .cf-notice {
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 14px 16px;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+}
+
+.cf-app .cf-notice h3 {
+  font-size: var(--cf-text-lg);
 }
 
 .cf-notice__icon {
