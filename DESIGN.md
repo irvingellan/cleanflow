@@ -39,6 +39,10 @@ roles, so older screens inherit the palette; new code must not use them.
 | Type | `--cf-font` Inter Variable (self-hosted, `@fontsource-variable/inter`), sizes `xs 12 · sm 13 · md 15 · lg 17 · xl 20 · 2xl 26` |
 | Space / radius / size | 4-px scale; radius 8/10/14/18; controls 44 (36 small); sidebar 248; rail 88 |
 
+In light, `.cf-app` (manager shell only) uses a greener canvas (`#f3f8f5` to `#e4efe9`)
+and border (`#cfdfd6`) so white row cards stand apart. Dark, the Hub, the checklist and
+the client portal keep the shared values.
+
 The Cleaner Hub maps its `--v2-*` names onto the same roles
 (`cleanerHub.css`, "Definitive system alignment"), so cleaner and manager share one
 palette in both themes. `.hb-root[data-theme="dark"]` also receives the dark roles.
@@ -58,7 +62,10 @@ is now self-hosted, so iPhone, Android and desktop render the same letterforms.
 | neutral | Nothing to decide | Later Jobs without cleaner |
 
 Rules: state is always icon + words + colour; zero counts are neutral; no coloured
-side stripes (detector-enforced); lifecycle uses brand, never a state colour.
+side stripes (detector-enforced); the lifecycle rail uses brand, never a state colour.
+The rail's current-status chip (Services and Next 48 hours) reuses the Home colours:
+without cleaner = warning, offered = info, assigned = success, in progress = solid
+brand, completed = neutral. The chip always has words, and the rail supplies the glyph.
 
 ## 4. Components
 
@@ -68,7 +75,8 @@ side stripes (detector-enforced); lifecycle uses brand, never a state colour.
 | `AppShell` | `src/components/shell/AppShell.jsx` | Presentation only. ≥1100 sidebar; 720–1099 rail; <720 forest top bar + bottom tabs (Painel, Serviços, Avisos, Mais) + "Mais" sheet. One navigation landmark at a time. Account panel always mounted (hidden) so notification health keeps running. |
 | Page header | `.cf-page-header` | Title + one context line + actions. No eyebrow. |
 | Pulse | `.cf-pulse` + `SummaryCard` | Counts as filters over loaded data, never "total". Horizontal scroll on phones. |
-| Block | `.cf-block` | One bordered region with a header; rows divide by hairlines. Never nested. |
+| Row card | Services, Home, Inbox, directories and payouts | Each row is its own surface card (1 px border, radius 14, 8 px gap) directly on the canvas: one bold name, quiet details. The container has no frame, so cards never nest. |
+| Block | `.cf-block` | One bordered region with a header. On Home it has no frame: the header sits on the canvas above row cards. Never nested. |
 | Decision row | `.cf-queue-row` + `.cf-state` | State chip, title, detail, when, one action. Whole row is the button. |
 | Timeline | `.cf-timeline` | Time column + Job; Today / Tomorrow groups. |
 | Job row | `.cf-job-row` | When, property/client/cleaner, compact lifecycle, provenance. |

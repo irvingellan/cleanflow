@@ -26,6 +26,14 @@ describe("compact truthful lifecycle without provider reads", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(container.querySelectorAll("button,a,progress")).toHaveLength(0);
   });
+  it.each(["UNASSIGNED", "OFFERED", "ASSIGNED", "IN_PROGRESS", "COMPLETED"])("%s chip carries its own stage for colour", (operationalStatus) => {
+    const { container } = show({ job: { ...job, operationalStatus } });
+    expect(container.querySelector(".compact-lifecycle__status")).toHaveAttribute("data-stage", operationalStatus);
+  });
+  it("unknown status gets no stage colour", () => {
+    const { container } = show({ job: { operationalStatus: "bad" } });
+    expect(container.querySelector(".compact-lifecycle__status")).not.toHaveAttribute("data-stage");
+  });
   it("Offer evidence proves history, while loaded-empty explicitly skips it", () => {
     const { container, rerender } = show({ job, offers: [{ id: "offer-demo", jobId: job.id }] });
     expect(states(container)[1]).toBe("completed");
