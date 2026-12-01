@@ -184,7 +184,7 @@ for (const { scenario, width } of screenshotCases) {
     }
     if (scenario === "stale") await expect(page.locator(".service-checklist-summary__warning")).toBeVisible();
     if (scenario === "ready") {
-      await expect(page.locator(".service-attention strong")).toHaveText("O checklist está aguardando revisão do manager.");
+      await expect(page.locator(".service-attention strong")).toHaveText("O checklist está aguardando revisão da gerente.");
       await expect(page.locator(".service-attention button")).toHaveCount(0);
       await expect(page.locator(".job-intents__next button")).toBeVisible();
     }

@@ -50,8 +50,8 @@ describe("service lifecycle presentation components", () => {
 
   it.each([
     ["en", "Saved checklist", "Ready for manager review"],
-    ["pt", "Checklist salvo", "Pronto para revisão do manager"],
-    ["es", "Checklist guardado", "Listo para revisión del manager"],
+    ["pt", "Checklist salvo", "Pronto para revisão da gerente"],
+    ["es", "Checklist guardado", "Listo para revisión de la gerente"],
   ])("COMPLETED + READY uses neutral %s saved copy instead of claiming a pending review", (language, saved, ready) => {
     const run = { status: "READY_FOR_REVIEW" };
     renderPresentation({ job: { operationalStatus: "COMPLETED" }, checklistRun: run }, language);
