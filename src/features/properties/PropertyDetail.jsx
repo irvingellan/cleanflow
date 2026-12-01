@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
-import { BackButton, DetailItem } from "../../components/UiPrimitives.jsx";
-import { DataProvenanceReview } from "../../components/DataProvenanceReview.jsx";
-import { RecordArchiveControl } from "../../components/RecordArchiveControl.jsx";
+import { RecordEditButton, RecordPage, RecordServiceRow } from "../../components/RecordPage.jsx";
+import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
 import {
-  formatDate,
-  formatOperationalStatus,
   formatPrice,
   hasValue,
 } from "../../lib/presentation.js";
@@ -44,76 +41,91 @@ export function PropertyDetail({
   }
 
   return (
-    <section className="panel" aria-labelledby="property-detail-title">
-      <BackButton onClick={onBack} />
-
-      <p className="eyebrow">{translate("properties.details")}</p>
-      <h2 id="property-detail-title" className="panel__title">
-        {propertyName}
-      </h2>
-      <DataProvenanceReview record={property} onSave={onSaveDataProvenance} />
-      <RecordArchiveControl record={property} canRestore={canRestore} onArchive={onArchive} onRestore={onRestore} />
-
-      <dl className="detail-list">
-        <DetailItem label={translate("common.client")} value={clientName} />
-        {property.address && <DetailItem label={translate("properties.address")} value={property.address} />}
-        {property.defaultClientPrice !== undefined && (
-          <DetailItem
-            label={translate("properties.defaultClientPrice")}
-            value={formatPrice(property.defaultClientPrice, translate, language)}
-          />
-        )}
-        {property.defaultCleanerPrice !== undefined && (
-          <DetailItem
-            label={translate("properties.defaultCleanerPrice")}
-            value={formatPrice(property.defaultCleanerPrice, translate, language)}
-          />
-        )}
-        {property.garageParking && (
-          <DetailItem label={translate("properties.garageParking")} value={property.garageParking} />
-        )}
-        {property.cleanerInstructions && (
-          <DetailItem label={translate("properties.cleanerInstructions")} value={property.cleanerInstructions} />
-        )}
-        {property.additionalNotes && (
-          <DetailItem label={translate("properties.additionalNotes")} value={property.additionalNotes} />
-        )}
-        {property.keyCodeInfo && (
-          <DetailItem label={translate("properties.keyCodeInfo")} value={property.keyCodeInfo} />
-        )}
-        {property.accessInstructions && (
-          <DetailItem label={translate("properties.accessInstructions")} value={property.accessInstructions} />
-        )}
-        <DetailItem label={translate("common.status")} value={activeStatus} />
-      </dl>
-
-      <div className="button-row property-detail__actions">
-        <button className="button" type="button" onClick={onEdit}>
-          {translate("properties.edit", { property: propertyName })}
-        </button>
+    <RecordPage
+      titleId="property-detail-title"
+      title={propertyName}
+      status={activeStatus}
+      isActive={property.active === true}
+      record={property}
+      onBack={onBack}
+      onSaveDataProvenance={onSaveDataProvenance}
+      onArchive={onArchive}
+      onRestore={onRestore}
+      canRestore={canRestore}
+      actions={<>
+        <RecordEditButton label={translate("properties.edit", { property: propertyName })} onClick={onEdit} />
         <button className="button" type="button" onClick={onLinkClient}>
           {translate(property.clientId ? "properties.changeClient" : "properties.linkClient")}
         </button>
-        <button
-          className="button button--primary"
-          type="button"
-          onClick={onCreateCleaning}
-        >
+        <button className="button button--primary" type="button" onClick={onCreateCleaning}>
           {translate("properties.createCleaning")}
         </button>
-      </div>
-
-      <PropertyServiceRates property={property} />
-
-      {onSaveCleanerAccess && <PropertyCleanerAccess property={property} onSave={onSaveCleanerAccess} />}
-      {onSaveChecklistSettings && <PropertyChecklistEditor property={property} onSave={onSaveChecklistSettings} />}
-
-      <PropertyOperationalHistory
+      </>}
+      services={<PropertyOperationalHistory
         propertyId={property.id}
         onOpenJob={onOpenJob}
         onViewAllUpcoming={onViewAllUpcoming}
-      />
-    </section>
+      />}
+    >
+      <div className="record-page__stack">
+        <section className="record-card" aria-labelledby="property-facts-title">
+          <h3 id="property-facts-title">{translate("properties.details")}</h3>
+          <dl className="detail-list">
+            <DetailItem label={translate("common.client")} value={clientName} />
+            {property.address && <DetailItem label={translate("properties.address")} value={property.address} />}
+            {property.defaultClientPrice !== undefined && (
+              <DetailItem
+                label={translate("properties.defaultClientPrice")}
+                value={formatPrice(property.defaultClientPrice, translate, language)}
+              />
+            )}
+            {property.defaultCleanerPrice !== undefined && (
+              <DetailItem
+                label={translate("properties.defaultCleanerPrice")}
+                value={formatPrice(property.defaultCleanerPrice, translate, language)}
+              />
+            )}
+          </dl>
+        </section>
+
+        {(property.garageParking || property.cleanerInstructions || property.additionalNotes) && (
+          <section className="record-card record-card--text" aria-labelledby="property-cleaner-info-title">
+            <h3 id="property-cleaner-info-title">{translate("properties.cleanerInformation")}</h3>
+            <dl className="detail-list">
+              {property.garageParking && (
+                <DetailItem label={translate("properties.garageParking")} value={property.garageParking} />
+              )}
+              {property.cleanerInstructions && (
+                <DetailItem label={translate("properties.cleanerInstructions")} value={property.cleanerInstructions} />
+              )}
+              {property.additionalNotes && (
+                <DetailItem label={translate("properties.additionalNotes")} value={property.additionalNotes} />
+              )}
+            </dl>
+          </section>
+        )}
+
+        {(property.keyCodeInfo || property.accessInstructions) && (
+          <section className="record-card record-card--text" aria-labelledby="property-access-info-title">
+            <h3 id="property-access-info-title">{translate("properties.accessInformation")}</h3>
+            <dl className="detail-list">
+              {property.keyCodeInfo && (
+                <DetailItem label={translate("properties.keyCodeInfo")} value={property.keyCodeInfo} />
+              )}
+              {property.accessInstructions && (
+                <DetailItem label={translate("properties.accessInstructions")} value={property.accessInstructions} />
+              )}
+            </dl>
+          </section>
+        )}
+      </div>
+
+      <div className="record-page__stack">
+        <PropertyServiceRates property={property} />
+        {onSaveCleanerAccess && <PropertyCleanerAccess property={property} onSave={onSaveCleanerAccess} />}
+        {onSaveChecklistSettings && <PropertyChecklistEditor property={property} onSave={onSaveChecklistSettings} />}
+      </div>
+    </RecordPage>
   );
 }
 
@@ -208,30 +220,14 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
 
 function PropertyHistoryJob({ job, onOpen }) {
   const { language, translate } = useTranslation();
-  const scheduledService = [
-    formatDate(job.scheduledDate, translate, language),
-    job.scheduledStart,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
-    <article className="property-history-job">
-      <div className="property-history-job__summary">
-        <strong>{scheduledService}</strong>
-        <span>{assignedCleanerSummary(job, {}, translate, translate("dashboard.notAssigned"))}</span>
-      </div>
-      <span className="status-badge">
-        {formatOperationalStatus(job.operationalStatus, translate)}
-      </span>
-      {hasValue(job.cleanerPayout) && (
-        <span className="property-history-job__payout">
-          {translate("jobs.cleanerPayout")}: {formatPrice(job.cleanerPayout, translate, language)}
-        </span>
-      )}
-      <button className="button" type="button" onClick={() => onOpen(job)}>
-        {translate("jobs.viewJob")}
-      </button>
-    </article>
+    <RecordServiceRow
+      job={job}
+      lines={[assignedCleanerSummary(job, {}, translate, translate("dashboard.notAssigned"))]}
+      amount={hasValue(job.cleanerPayout)
+        && `${translate("jobs.cleanerPayout")}: ${formatPrice(job.cleanerPayout, translate, language)}`}
+      onOpen={onOpen}
+    />
   );
 }

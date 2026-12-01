@@ -56,7 +56,7 @@ export function PropertyCleanerAccess({ property, onSave }) {
       </button>}
     </div>
     {!editing && filled.length > 0 && <dl className="detail-list property-access__list">
-      {filled.map((field) => <div key={field}><dt>{translate(`propertyAccess.field.${field}`)}</dt><dd>{form[field]}</dd></div>)}
+      {filled.map((field) => <div key={field} data-field={field}><dt>{translate(`propertyAccess.field.${field}`)}</dt><dd>{form[field]}</dd></div>)}
     </dl>}
     {editing && <div className="property-access__form">
       <label className="cleaner-push-alerts__row">

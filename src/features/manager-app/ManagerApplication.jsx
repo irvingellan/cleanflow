@@ -680,7 +680,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const shellWidth = view === "dashboard" ? "dashboard"
     : view === "job-detail" && jobDetailOrigin === "jobs" ? "workspace"
       : ["job-list", "property-list", "cleaner-list", "client-list", "payout-list", "notification-inbox", "dev-center",
-        "load-time-diagnostics", "weekly-close-preview", "cleaner-agenda", "payout-review", "job-detail", "checklist-run"].includes(view) ? "wide"
+        "load-time-diagnostics", "weekly-close-preview", "cleaner-agenda", "payout-review", "job-detail", "checklist-run",
+        "property-detail", "client-detail", "cleaner-detail"].includes(view) ? "wide"
         : "standard";
   const isInboxView = view === "notification-inbox";
   // Wide screens keep the Services list beside the open Job, so search, filters
