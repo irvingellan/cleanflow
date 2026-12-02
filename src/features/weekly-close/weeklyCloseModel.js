@@ -138,7 +138,15 @@ function teamPayoutEvidence(job, shares, index, organizationId, complete) {
   if (!complete) return unknown("payout_lookup_incomplete");
   const links = job.payoutIdsByCleaner;
   const references = index.byJob.get(job.id) ?? new Set();
-  if (!links && !references.size) return unknown("v2_payout_untracked");
+  if (!links && !references.size) {
+    // No payment recorded yet for this team service. Payouts records team payments
+    // per cleaner (payoutIdsByCleaner), so nothing recorded means each known share is
+    // still to pay; the same rule Payouts uses to list it as unpaid. A share that is
+    // not known yet (hours to approve, no agreement) keeps the status unknown.
+    if (job.payoutId || job.payoutPaidAt) return unknown("payout_link_missing");
+    if (!shares.length || shares.some(({ cents }) => cents === null)) return unknown("v2_payout_untracked");
+    return { status: "OUTSTANDING", paidCents: 0, outstandingCents: shares.reduce((sum, { cents }) => sum + cents, 0), paidByCleaner: new Map() };
+  }
   if (!shares.length || !links || typeof links !== "object" || Array.isArray(links)
     || job.payoutId || job.payoutPaidAt) return unknown("payout_link_conflict");
   const linked = Object.entries(links);

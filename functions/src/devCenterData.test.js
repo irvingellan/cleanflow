@@ -146,7 +146,8 @@ describe("Dev Center demo scenarios", () => {
       organizationId: "cleanflow-demo",
     });
     expect(model.overall).toMatchObject({ completedServiceCount: 8, knownClientCharges: 960, knownCleanerPayoutTotal: 500, missingClientPriceCount: 1, missingCleanerPayoutCount: 1 });
-    expect(model.jobs.find((job) => job.id.endsWith("v2")).payoutStatus).toBe("UNKNOWN");
+    // A team service with no recorded payment is outstanding for its known shares.
+    expect(model.jobs.find((job) => job.id.endsWith("v2")).payoutStatus).toBe("OUTSTANDING");
     expect(model.jobs.find((job) => job.id.endsWith("batch-a")).payoutStatus).toBe("UNKNOWN");
   });
 
