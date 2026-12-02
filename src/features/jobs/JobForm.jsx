@@ -256,7 +256,7 @@ export function CreateCleaningForm({
             </FormGroup>
 
             <FormGroup title={translate("jobs.form.more")}>
-              <label>
+              <label className="form-page__wide">
                 {translate("jobs.guestName")}
                 <input
                   type="text"
@@ -275,11 +275,6 @@ export function CreateCleaningForm({
                   value={formValues.notes}
                   onChange={updateField}
                 />
-              </label>
-
-              <label>
-                {translate("common.status")}
-                <input type="text" value={translate("status.unassigned")} readOnly />
               </label>
             </FormGroup>
           </div>

@@ -84,7 +84,7 @@
 
 /* Own arrow: Safari keeps its native select short, and a long property name
    then widens the whole page. */
-:is(.form-page .cleaning-form, .cf-job) select {
+:is(.form-page .cleaning-form, .cf-job, .period-page) select {
   appearance: none;
   min-width: 0;
   max-width: 100%;

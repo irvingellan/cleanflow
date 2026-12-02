@@ -8,6 +8,7 @@ import { previousServiceWeek, servicePeriod, shiftServiceWeek } from "./weeklyCl
 import { loadWeeklyClose } from "./weeklyCloseService.js";
 import { WeeklyCloseMoneyReview } from "./WeeklyCloseMoneyReview.jsx";
 import { periodMessage } from "./weeklyClosePeriodMessages.js";
+import "./weeklyClose.css";
 
 const loadDeadlineMs = 15_000;
 
@@ -116,23 +117,26 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
   };
 
   return (
-    <section className="panel weekly-close-preview" aria-labelledby="weekly-close-title">
+    <section className="period-page weekly-close-preview" aria-labelledby="weekly-close-title">
       <BackButton onClick={onBack} />
-      <header className="weekly-close-header">
+      <header className="period-page__head">
         <div>
-          <p className="eyebrow">{translate("weeklyClose.preview")}</p>
-          <h2 id="weekly-close-title">{translate("weeklyClose.title")}</h2>
-          <p className="weekly-close-dates">{formatDate(period.start, translate, language)} – {formatDate(period.end, translate, language)}</p>
+          <h2 id="weekly-close-title" className="panel__title">{translate("weeklyClose.title")}</h2>
+          <p className="period-page__dates">
+            <strong>{formatDate(period.start, translate, language)} – {formatDate(period.end, translate, language)}</strong>
+            <span>{translate("weeklyClose.preview")}</span>
+          </p>
         </div>
         <button className="button button--secondary" type="button" disabled={isLoading}
           onClick={() => setRefreshKey((key) => key + 1)}>{translate("weeklyClose.refresh")}</button>
       </header>
-      <p className="weekly-close-note">{t("dateRule")}</p>
-      <form className="weekly-close-controls" onSubmit={applyDates} noValidate>
-        <button className="button button--secondary" type="button"
-          onClick={() => applyPeriod(shiftServiceWeek(period.start, -1))}>{translate("weeklyClose.previous")}</button>
-        <button className="button button--secondary" type="button"
-          onClick={() => applyPeriod(shiftServiceWeek(previousServiceWeek().start, 1))}>{translate("weeklyClose.thisWeek")}</button>
+      <form className="period-page__card period-page__period" onSubmit={applyDates} noValidate>
+        <div className="period-page__weeks">
+          <button className="button button--secondary" type="button"
+            onClick={() => applyPeriod(shiftServiceWeek(period.start, -1))}>{translate("weeklyClose.previous")}</button>
+          <button className="button button--secondary" type="button"
+            onClick={() => applyPeriod(shiftServiceWeek(previousServiceWeek().start, 1))}>{translate("weeklyClose.thisWeek")}</button>
+        </div>
         <label>{t("start")}
           <input type="date" value={dates.start} aria-invalid={invalidDates} onChange={(event) => {
             const start = event.target.value;
@@ -148,14 +152,15 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
           }} />
         </label>
         <button className="button button--secondary" type="submit">{t("apply")}</button>
+        <p className="period-page__note">{t("dateRule")}</p>
       </form>
       {invalidDates && <StateCard message={t("invalidPeriod")} status="alert" isError />}
-      <p className="weekly-close-note">{translate("weeklyClose.externalPayments")}</p>
+      <p className="period-page__note">{translate("weeklyClose.externalPayments")}</p>
       {isLoading && <StateCard message={t("loading")} status="status" />}
       {hasError && <StateCard message={t("error")} status="alert" isError />}
       {model && !isLoading && !hasError && <>
         {isPartial && <p role="status" className="weekly-close-attention">{t("partial", { limit: model.coverage.limit })}</p>}
-        {model.clients.length > 0 && <div className="weekly-close-controls">
+        {model.clients.length > 0 && <div className="period-page__card period-page__filters">
           <div>
             <label htmlFor="weekly-close-client-filter">{t("client")}</label>
             <select id="weekly-close-client-filter" value={selectedClient} aria-describedby="weekly-close-client-scope"
@@ -179,16 +184,16 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
             {amount === null && pendingCount(totals, key) > 0 && <small>{pendingCopy(pendingCount(totals, key))}</small>}
           </div>)}
         </dl>
-        {(completeSelection || totals.attentionCount > 0) && <p className={totals.attentionCount > 0 ? "weekly-close-attention" : "weekly-close-note"} role="status">
+        {(completeSelection || totals.attentionCount > 0) && <p className={totals.attentionCount > 0 ? "weekly-close-attention" : "period-page__note"} role="status">
           {totals.attentionCount > 0
             ? t(totals.attentionCount === 1 ? "attentionOne" : "attention", { count: totals.attentionCount })
             : translate("weeklyClose.completeData")}
           {totals.unknownPayoutCount === 1 && ` ${t("oneUnknownPayout")}`}
           {totals.unknownPayoutCount > 1 && ` ${translate("weeklyClose.unknownPayoutSummary", { count: totals.unknownPayoutCount })}`}
         </p>}
-        <p className="weekly-close-note">{t("marginDefinition")}</p>
+        <p className="period-page__note">{t("marginDefinition")}</p>
         {exclusionCount > 0 && <details className="weekly-close-exclusions">
-          <summary>{translate("weeklyClose.excludedSummary", { count: exclusionCount })}</summary>
+          <summary>{translate(exclusionCount === 1 ? "weeklyClose.excludedSummaryOne" : "weeklyClose.excludedSummary", { count: exclusionCount })}</summary>
           <ul>{Object.entries(model.excluded).filter(([, count]) => count > 0).map(([reason, count]) =>
             <li key={reason}>{translate(`weeklyClose.excluded.${reason}`, { count })}</li>)}</ul>
         </details>}
@@ -197,8 +202,8 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
           {visibleClients.map((client) => <details className="weekly-close-client" key={client.key}>
             <summary>
               <span><strong>{client.clientName || translate("weeklyClose.unnamedClient")}</strong>
-                <small>{translate("weeklyClose.services", { count: client.serviceCount })}
-                  {client.attentionCount > 0 && ` · ${translate("weeklyClose.needsAttention", { count: client.attentionCount })}`}</small>
+                <small>{translate(client.serviceCount === 1 ? "weeklyClose.serviceOne" : "weeklyClose.services", { count: client.serviceCount })}
+                  {client.attentionCount > 0 && ` · ${translate(client.attentionCount === 1 ? "weeklyClose.needsAttentionOne" : "weeklyClose.needsAttention", { count: client.attentionCount })}`}</small>
               </span>
               {[["clientCharges", "knownClientCharges"], ["cleanerPayoutTotal", "knownCleanerPayoutTotal"],
                 ["grossOperationalMargin", "knownGrossOperationalMargin"]].map(([key, knownKey]) => <span key={key}>

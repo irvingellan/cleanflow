@@ -1,0 +1,263 @@
+.weekly-close-preview { min-width: 0; }
+
+/* ---------- Totals ---------- */
+.weekly-close-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+/* The amount sits above its label, so amounts line up when a label wraps. */
+.weekly-close-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.weekly-close-metrics dt {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.weekly-close-metrics dd {
+  order: -1;
+  margin: 0;
+  color: var(--cf-text);
+  font-size: var(--cf-text-xl);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.weekly-close-metrics small {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.4;
+}
+
+.weekly-close-exclusions {
+  padding: 0 2px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.weekly-close-exclusions summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.weekly-close-exclusions ul {
+  margin: 4px 0 0;
+}
+
+/* ---------- One card per client; the whole title row opens it ---------- */
+.weekly-close-clients {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.weekly-close-client > summary {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr)) 16px;
+  align-items: start;
+  gap: 16px;
+  min-height: 56px;
+  border-radius: var(--cf-radius-lg);
+  padding: 14px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.weekly-close-client > summary::-webkit-details-marker {
+  display: none;
+}
+
+.weekly-close-client > summary::before {
+  content: none;
+}
+
+.weekly-close-client > summary::after {
+  align-self: center;
+  justify-self: end;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--cf-text-muted);
+  border-bottom: 2px solid var(--cf-text-muted);
+  content: "";
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 180ms var(--cf-ease);
+}
+
+.weekly-close-client[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.weekly-close-client > summary span {
+  min-width: 0;
+}
+
+.weekly-close-client > summary strong {
+  display: block;
+  font-size: var(--cf-text-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.weekly-close-client > summary span:first-child strong {
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.weekly-close-client small {
+  display: block;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.4;
+}
+
+.weekly-close-services {
+  margin: 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-close-job {
+  border-top: 1px solid var(--cf-divider);
+  padding: 14px 0;
+}
+
+.weekly-close-job dl {
+  display: grid;
+  grid-template-columns: 1.7fr repeat(4, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.weekly-close-job dl div {
+  min-width: 0;
+}
+
+.weekly-close-job dt {
+  margin-bottom: 2px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.weekly-close-job dd {
+  margin: 0;
+  color: var(--cf-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.weekly-close-job dd small {
+  font-weight: 400;
+}
+
+.weekly-close-status {
+  display: inline-block;
+  border-radius: var(--cf-radius-sm);
+  padding: 3px 9px;
+  color: var(--cf-info-text);
+  background: var(--cf-info-bg);
+  box-shadow: inset 0 0 0 1px var(--cf-info-border);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.weekly-close-status--paid {
+  color: var(--cf-success-text);
+  background: var(--cf-success-bg);
+  box-shadow: inset 0 0 0 1px var(--cf-success-border);
+}
+
+.weekly-close-status--unknown {
+  color: var(--cf-warning-text);
+  background: var(--cf-warning-bg);
+  box-shadow: inset 0 0 0 1px var(--cf-warning-border);
+}
+
+.weekly-close-reasons {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--cf-warning-text);
+  font-size: var(--cf-text-sm);
+  line-height: 1.5;
+}
+
+@media (max-width: 719px) {
+  .weekly-close-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .weekly-close-metrics > div {
+    padding: 12px 14px;
+  }
+
+  .weekly-close-metrics dd {
+    font-size: 1.125rem;
+  }
+
+  .weekly-close-exclusions summary {
+    padding: 12px 0;
+  }
+
+  /* Name first, then one line per amount. */
+  .weekly-close-client > summary {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    gap: 8px 12px;
+    padding: 14px;
+  }
+
+  .weekly-close-client > summary::after {
+    grid-area: 1 / 2;
+  }
+
+  .weekly-close-client > summary span:first-child {
+    grid-area: 1 / 1;
+  }
+
+  .weekly-close-client > summary span:not(:first-child) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 12px;
+  }
+
+  .weekly-close-client > summary span:not(:first-child) strong ~ small {
+    grid-column: 1 / -1;
+  }
+
+  .weekly-close-services {
+    margin: 0 14px;
+  }
+
+  .weekly-close-job dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .weekly-close-job dl div:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 359px) {
+  .weekly-close-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weekly-close-client > summary::after { transition: none; }
+}

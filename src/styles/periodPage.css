@@ -1,0 +1,241 @@
+/* Weekly close and cleaner agenda: the period comes first, then one card per
+   subject on the canvas. Rows inside a card use dividers, so cards never nest. */
+
+.period-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.period-page > .back-button {
+  justify-self: start;
+}
+
+/* ---------- Head ---------- */
+.period-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 6px 0 2px;
+}
+
+.period-page__head .panel__title {
+  margin: 0;
+}
+
+.period-page__dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.period-page__dates strong {
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.period-page__note {
+  max-width: 100ch;
+  margin: 0;
+  padding: 0 2px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.5;
+}
+
+/* Both pages use this notice. */
+.weekly-close-attention {
+  margin: 0;
+  border: 1px solid var(--cf-attention-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 12px 16px;
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+  line-height: 1.5;
+}
+
+/* ---------- Cards ---------- */
+.period-page__card,
+.weekly-money-review,
+.weekly-close-metrics > div,
+.weekly-close-client,
+.cleaner-agenda__group,
+.cleaner-agenda__rows--cards > .cleaner-agenda__row {
+  min-width: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+}
+
+.period-page__card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 14px;
+  padding: 14px 16px;
+}
+
+.period-page__card label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.period-page__card :is(input, select, .button) {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.period-page__card :is(input, select) {
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 600;
+}
+
+.period-page__card .period-page__note {
+  flex: 1 1 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.period-page__weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.period-page__filters > :is(label, div) {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.period-page__filters > small {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+@media (max-width: 719px) {
+  /* Title and Refresh share the first row; the dates get the whole next row. */
+  .period-page__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+  }
+
+  .period-page__head > div {
+    display: contents;
+  }
+
+  .period-page__head > .button {
+    grid-area: 1 / 2;
+  }
+
+  .period-page__dates {
+    grid-column: 1 / -1;
+  }
+
+  .period-page__card {
+    padding: 14px;
+  }
+
+  /* Safari on iPhone zooms the page when a focused field is under 16 px. */
+  .period-page__card :is(input, select) {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .period-page__period {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .period-page__period > :not(label) {
+    grid-column: 1 / -1;
+  }
+
+  .period-page__weeks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  }
+
+  .period-page__weeks .button {
+    padding-inline: 8px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .period-page__period label {
+    grid-template-rows: 1fr auto;
+    align-content: end;
+  }
+
+  .period-page__period input {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .period-page__filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .period-page__filters > :is(label, div) {
+    max-width: none;
+  }
+
+  /* Short names sit beside their menu, so three filters stay compact. */
+  .period-page__filters > label {
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+
+  .period-page__filters > small {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 359px) {
+  .period-page__period > label {
+    grid-column: 1 / -1;
+  }
+
+  .period-page__card {
+    padding: 12px;
+  }
+
+  .period-page__filters > label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .period-page__filters select {
+    padding-right: 24px;
+    padding-left: 8px;
+    background-position: right 13px center, right 8px center;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+}

@@ -2,7 +2,7 @@
 // cleaner follows that cleaner's preferred language.
 const messages = {
   en: {
-    open: "Weekly agenda", title: "Cleaner agenda", eyebrow: "Read only",
+    open: "Weekly agenda", title: "Cleaner agenda", readOnly: "Read only",
     intro: "Each cleaner's services, services still missing a cleaner, and completed services for the weekly payment.",
     thisWeek: "This week", nextWeek: "Next week", lastWeek: "Last week",
     start: "From", end: "Through", apply: "Apply dates", refresh: "Refresh",
@@ -27,7 +27,7 @@ const messages = {
     status: { UNASSIGNED: "No cleaner", OFFERED: "Offered", ASSIGNED: "Assigned", IN_PROGRESS: "In progress", COMPLETED: "Completed" },
   },
   pt: {
-    open: "Agenda da semana", title: "Agenda das cleaners", eyebrow: "Somente leitura",
+    open: "Agenda da semana", title: "Agenda das cleaners", readOnly: "Somente leitura",
     intro: "Os serviços de cada cleaner, os serviços que ainda estão sem cleaner e as limpezas concluídas para o pagamento da semana.",
     thisWeek: "Esta semana", nextWeek: "Próxima semana", lastWeek: "Semana passada",
     start: "De", end: "Até", apply: "Aplicar datas", refresh: "Atualizar",
@@ -52,7 +52,7 @@ const messages = {
     status: { UNASSIGNED: "Sem cleaner", OFFERED: "Oferecido", ASSIGNED: "Atribuído", IN_PROGRESS: "Em andamento", COMPLETED: "Concluído" },
   },
   es: {
-    open: "Agenda de la semana", title: "Agenda de las cleaners", eyebrow: "Solo lectura",
+    open: "Agenda de la semana", title: "Agenda de las cleaners", readOnly: "Solo lectura",
     intro: "Los servicios de cada cleaner, los servicios que aún no tienen cleaner y las limpiezas completadas para el pago de la semana.",
     thisWeek: "Esta semana", nextWeek: "Próxima semana", lastWeek: "Semana pasada",
     start: "Desde", end: "Hasta", apply: "Aplicar fechas", refresh: "Actualizar",
