@@ -407,6 +407,12 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("weekly-close-preview");
   }
 
+  /** Home earnings: open the Weekly close on the same dates the card summed. */
+  function showWeeklyCloseFor(period) {
+    showWeeklyClose();
+    setWeeklyCloseSelection({ period });
+  }
+
   function openWeeklyCloseJob(job, selection) {
     setWeeklyCloseSelection(selection);
     setJobDetailInitialFocus(null);
@@ -824,6 +830,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           showJobsWithFilter={showJobsWithFilter}
           openInboxItemFromHome={openInboxItemFromHome}
           setView={setView}
+          showWeeklyCloseFor={showWeeklyCloseFor}
         />
 
         <PropertyViews

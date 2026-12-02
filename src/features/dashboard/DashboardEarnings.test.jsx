@@ -1,0 +1,78 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TranslationProvider } from "../../i18n/translations.js";
+import { DashboardEarnings } from "./DashboardEarnings.jsx";
+import { clearDashboardEarningsCache, useDashboardEarnings } from "./useDashboardEarnings.js";
+
+const overall = (values = {}) => ({
+  completedServiceCount: 3, clientCharges: 555, cleanerPayoutTotal: 330, grossOperationalMargin: 225,
+  knownClientCharges: 555, knownCleanerPayoutTotal: 330, knownGrossOperationalMargin: 225, ...values,
+});
+const week = { period: { start: "2026-11-30", end: "2026-12-06" }, overall: overall() };
+const month = { period: { start: "2026-12-01", end: "2026-12-31" }, overall: overall({
+  completedServiceCount: 1, grossOperationalMargin: null, clientCharges: null, knownGrossOperationalMargin: 75, knownClientCharges: 185,
+}) };
+
+beforeEach(() => {
+  localStorage.setItem("cleanflow-language", "en");
+  clearDashboardEarningsCache();
+});
+
+describe("DashboardEarnings", () => {
+  it("shows week and month margin, charges and cleaner pay, and never turns unknown into $0", () => {
+    const onOpen = vi.fn();
+    render(<TranslationProvider><DashboardEarnings placement="end" onOpen={onOpen}
+      earnings={{ status: "ready", week, month, reload: vi.fn() }} /></TranslationProvider>);
+    expect(screen.getByRole("heading", { name: "Earnings" })).toBeInTheDocument();
+    expect(screen.getByText("$225.00")).toBeInTheDocument();
+    expect(screen.getByText("$555.00")).toBeInTheDocument();
+    expect(screen.getByText("3 completed services")).toBeInTheDocument();
+    expect(screen.getByText("1 completed service")).toBeInTheDocument();
+    expect(screen.getAllByText("Incomplete")).toHaveLength(2);
+    expect(screen.getByText("Known so far: $75.00")).toBeInTheDocument();
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /See details for This month/ }));
+    expect(onOpen).toHaveBeenCalledWith(month.period);
+  });
+
+  it("shows loading and a retry on error, and nothing before the first read", () => {
+    const reload = vi.fn();
+    const { rerender, container } = render(<TranslationProvider><DashboardEarnings placement="end" earnings={{ status: "idle", reload }} /></TranslationProvider>);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<TranslationProvider><DashboardEarnings placement="end" earnings={{ status: "loading", reload }} /></TranslationProvider>);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading earnings");
+    rerender(<TranslationProvider><DashboardEarnings placement="end" earnings={{ status: "error", reload }} /></TranslationProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe("useDashboardEarnings", () => {
+  const clock = () => new Date("2026-12-02T20:00:00Z");
+
+  it("reads the current Pacific week and month once, reuses the read, and rereads on reload", async () => {
+    const load = vi.fn(async (period) => ({ period, overall: overall() }));
+    const first = renderHook(() => useDashboardEarnings({ enabled: true, load, clock }));
+    await waitFor(() => expect(first.result.current.status).toBe("ready"));
+    expect(load.mock.calls.map(([period]) => period)).toEqual([
+      { start: "2026-11-30", end: "2026-12-06" }, { start: "2026-12-01", end: "2026-12-31" },
+    ]);
+    first.unmount();
+
+    const second = renderHook(() => useDashboardEarnings({ enabled: true, load, clock }));
+    await waitFor(() => expect(second.result.current.status).toBe("ready"));
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await act(async () => { await second.result.current.reload(); });
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not read while Home is closed and reports a failed read", async () => {
+    const load = vi.fn(async () => { throw new Error("offline"); });
+    const { result, rerender } = renderHook(({ enabled }) => useDashboardEarnings({ enabled, load, clock }), { initialProps: { enabled: false } });
+    expect(load).not.toHaveBeenCalled();
+    expect(result.current.status).toBe("idle");
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.status).toBe("error"));
+  });
+});

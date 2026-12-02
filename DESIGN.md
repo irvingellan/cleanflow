@@ -108,8 +108,11 @@ Widths: standard 860, wide 1240, home 1320 (1880 from 1800 px, 2200 from 2600 px
 
 Home columns balance by height (CSS multi-column, `break-inside: avoid`), so a quiet
 day and a 28-service week both fill the screen evenly. Block order: needs attention,
-ready to review, next 48 hours, recently completed, this week. The week summary is
-rendered twice and CSS shows one: after the review queue on laptops, last elsewhere.
+ready to review, next 48 hours, recently completed, earnings, this week. Earnings and
+the week summary are rendered twice and CSS shows one: after the review queue on
+laptops, last elsewhere. Earnings (week and month) reuse the Weekly close model, so
+Home and Weekly close always show the same totals; unknown amounts read "Incomplete"
+with the known subtotal, never $0.
 Blocks are `position: relative` so screen-reader-only text stays inside them in WebKit.
 
 ## 6. Motion

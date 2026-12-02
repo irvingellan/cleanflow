@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildWeeklyClose, previousServiceWeek, servicePeriod, serviceWeekForDate, shiftServiceWeek,
+  buildWeeklyClose, currentServiceMonth, currentServiceWeek, previousServiceWeek, servicePeriod,
+  serviceWeekForDate, shiftServiceWeek,
 } from "./weeklyCloseModel.js";
 
 const weekStart = "2026-09-21";
@@ -31,6 +32,15 @@ describe("weekly close service-week semantics", () => {
       .toEqual({ start: "2026-09-14", end: "2026-09-20" });
     expect(previousServiceWeek(new Date("2026-09-28T08:00:00Z")))
       .toEqual({ start: "2026-09-21", end: "2026-09-27" });
+  });
+
+  it("selects the current Los Angeles week and month for the Home earnings", () => {
+    // 2026-12-01 04:00 UTC is still Monday Nov 30 in Los Angeles.
+    expect(currentServiceWeek(new Date("2026-12-01T04:00:00Z"))).toEqual({ start: "2026-11-30", end: "2026-12-06" });
+    expect(currentServiceMonth(new Date("2026-12-01T04:00:00Z"))).toEqual({ start: "2026-11-01", end: "2026-11-30" });
+    expect(currentServiceMonth(new Date("2026-12-02T20:00:00Z"))).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+    expect(currentServiceMonth(new Date("2028-02-10T20:00:00Z"))).toEqual({ start: "2028-02-01", end: "2028-02-29" });
+    expect(() => currentServiceMonth(new Date("invalid"))).toThrow(RangeError);
   });
 
   it("rejects impossible/ambiguous dates and invalid offsets", () => {
