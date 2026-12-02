@@ -45,6 +45,7 @@
 }
 
 .cf-services .job-filter-chip,
+.cleaner-agenda .job-filter-chip,
 .cf-services .job-filters__advanced-toggle,
 .cf-services .job-filters__clear {
   display: inline-flex;
@@ -67,6 +68,7 @@
 }
 
 .cf-services .job-filter-chip:hover,
+.cleaner-agenda .job-filter-chip:hover,
 .cf-services .job-filters__advanced-toggle:hover {
   border-color: var(--cf-border-selected);
   background: var(--cf-surface-selected);
@@ -74,6 +76,8 @@
 
 .cf-services .job-filter-chip--active,
 .cf-services .job-filter-chip--active:hover,
+.cleaner-agenda .job-filter-chip--active,
+.cleaner-agenda .job-filter-chip--active:hover,
 .cf-services .job-filters__advanced-toggle--active,
 .cf-services .job-filters__advanced-toggle--active:hover {
   border-color: var(--cf-brand);

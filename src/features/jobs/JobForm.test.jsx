@@ -38,7 +38,7 @@ describe("CreateCleaningForm", () => {
     expect(screen.getByLabelText("Cleaner payout")).toHaveValue(200);
     expect(screen.getByLabelText("Scheduled time")).toHaveValue("11:00");
     expect(screen.getByLabelText("Service type")).toHaveValue("STANDARD");
-    expect(screen.getByDisplayValue("Unassigned")).toBeVisible();
+    expect(screen.queryByDisplayValue("Unassigned")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Cleaners needed")).toHaveValue("1");
   });
 

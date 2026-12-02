@@ -162,23 +162,27 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
   const tabs = [["schedule", t("tabSchedule")], ["unassigned", t("tabUnassigned")], ["completed", t("tabCompleted")]];
 
   return (
-    <section className="panel cleaner-agenda" aria-labelledby="cleaner-agenda-title">
+    <section className="period-page cleaner-agenda" aria-labelledby="cleaner-agenda-title">
       <BackButton onClick={onBack} />
-      <header className="weekly-close-header">
+      <header className="period-page__head">
         <div>
-          <p className="eyebrow">{t("eyebrow")}</p>
-          <h2 id="cleaner-agenda-title">{t("title")}</h2>
-          <p className="weekly-close-dates">{formatDate(period.start, translate, language)} – {formatDate(period.end, translate, language)}</p>
+          <h2 id="cleaner-agenda-title" className="panel__title">{t("title")}</h2>
+          <p className="period-page__dates">
+            <strong>{formatDate(period.start, translate, language)} – {formatDate(period.end, translate, language)}</strong>
+            <span>{t("readOnly")}</span>
+          </p>
         </div>
         <button className="button button--secondary" type="button" disabled={isLoading}
           onClick={() => setRefreshKey((key) => key + 1)}>{t("refresh")}</button>
       </header>
-      <p className="weekly-close-note">{t("intro")}</p>
+      <p className="period-page__note">{t("intro")}</p>
 
-      <form className="weekly-close-controls" onSubmit={submitDates} noValidate>
-        <button className="button button--secondary" type="button" onClick={() => applyPeriod(previousServiceWeek())}>{t("lastWeek")}</button>
-        <button className="button button--secondary" type="button" onClick={() => applyPeriod(thisWeek())}>{t("thisWeek")}</button>
-        <button className="button button--secondary" type="button" onClick={() => applyPeriod(shiftServiceWeek(thisWeek().start, 1))}>{t("nextWeek")}</button>
+      <form className="period-page__card period-page__period" onSubmit={submitDates} noValidate>
+        <div className="period-page__weeks">
+          <button className="button button--secondary" type="button" onClick={() => applyPeriod(previousServiceWeek())}>{t("lastWeek")}</button>
+          <button className="button button--secondary" type="button" onClick={() => applyPeriod(thisWeek())}>{t("thisWeek")}</button>
+          <button className="button button--secondary" type="button" onClick={() => applyPeriod(shiftServiceWeek(thisWeek().start, 1))}>{t("nextWeek")}</button>
+        </div>
         <label>{t("start")}
           <input id="cleaner-agenda-start" type="date" value={dates.start} aria-invalid={invalidDates}
             onChange={(event) => { const start = event.target.value; setDates((old) => ({ ...old, start })); setInvalidDates(false); }} />
@@ -212,7 +216,7 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
 
         {(filterOptions.properties.length > 1 || filterOptions.clients.length > 1
           || (tab !== "unassigned" && cleanerOptions.length > 1)) && (
-          <div className="weekly-close-controls cleaner-agenda__filters">
+          <div className="period-page__card period-page__filters">
             {filterOptions.clients.length > 1 && <label>{t("client")}
               <select id="cleaner-agenda-client" value={activeClientId} onChange={(event) => setClientId(event.target.value)}>
                 <option value="">{t("allClients")}</option>
@@ -235,15 +239,16 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
           </div>
         )}
 
-        {tab === "schedule" && <p className="weekly-close-note">{t("privacy")}</p>}
+        {tab === "schedule" && <p className="period-page__note">{t("privacy")}</p>}
 
         {tab === "unassigned" && (model.unassigned.length === 0
           ? <StateCard message={t("emptyUnassigned")} status="status" />
-          : <ul className="cleaner-agenda__rows">
+          : <ul className="cleaner-agenda__rows cleaner-agenda__rows--cards">
             {model.unassigned.map((entry) => (
               <ServiceRow key={entry.jobId} entry={entry} language={language} translate={translate} t={t} onOpen={openService}>
-                <span className="cleaner-agenda__badge">{agendaStatus(language, entry.status)}</span>
-                {entry.required > 1 && <small>{t("spots", { filled: entry.filled, required: entry.required })}
+                {/* A partly filled team still needs someone here, so it is not shown as confirmed. */}
+                <span className="cleaner-agenda__badge" data-stage={entry.status === "ASSIGNED" ? undefined : entry.status}>{agendaStatus(language, entry.status)}</span>
+                {entry.required > 1 && <small className="cleaner-agenda__warning">{t("spots", { filled: entry.filled, required: entry.required })}
                   {entry.cleanerNames.length > 0 && ` · ${entry.cleanerNames.join(", ")}`}</small>}
               </ServiceRow>
             ))}
@@ -269,7 +274,7 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
                 <ul className="cleaner-agenda__rows">
                   {group.rows.map((entry) => (
                     <ServiceRow key={entry.jobId} entry={entry} language={language} translate={translate} t={t} onOpen={openService}>
-                      {tab === "schedule" && <span className="cleaner-agenda__badge">{agendaStatus(language, entry.status)}</span>}
+                      {tab === "schedule" && <span className="cleaner-agenda__badge" data-stage={entry.status}>{agendaStatus(language, entry.status)}</span>}
                       {tab === "completed" && (entry.payout === null
                         ? <small>{t("payoutUnknown")}</small>
                         : <strong className="cleaner-agenda__payout">{entry.paid && `${t("paid")} · `}{money(entry.payout)}</strong>)}
