@@ -25,7 +25,7 @@ body {
 }
 
 /* Manager ground (light): soft green, so white cards stand apart. Scoped to the
- * manager shell; the cleaner Hub, checklist and portal keep their own canvas. */
+ * manager shell; the link pages repeat it in checklist.css, the cleaner Hub keeps its own. */
 :root:not([data-theme="dark"]) .cf-app {
   --cf-canvas: #e4efe9;
   --cf-border: #cfdfd6;
@@ -883,12 +883,6 @@ body {
 
 :root[data-theme="dark"] .cf-auth {
   background: var(--cf-canvas);
-}
-
-:root[data-theme="dark"] .public-checklist__save-status p {
-  background: var(--cf-surface-elevated);
-  box-shadow: none;
-  backdrop-filter: none;
 }
 
 :root[data-theme="dark"] .whats-new-dialog,

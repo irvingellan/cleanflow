@@ -1,16 +1,30 @@
 import { useCallback, useState } from "react";
+import { Icon } from "../../components/Icon.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
-import { languageOptions, useTranslation } from "../../i18n/translations.js";
+import { useTranslation } from "../../i18n/translations.js";
 import { formatDate } from "../../lib/presentation.js";
+import { LanguagePicker } from "../checklists/LanguagePicker.jsx";
 import { ClientReportView } from "../checklists/PublicClientReportPage.jsx";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
 import { getPublicClientPortal, getPublicClientPortalReport, publicClientPortalPhotoUrl } from "./clientPortalService.js";
 import { usePortalRead } from "./usePortalRead.js";
 import "./clientPortal.css";
 
+const dayLocales = { en: "en-US", pt: "pt-BR", es: "es-ES" };
+
+/** Day number and short month for the calendar tile; the full date stays in the text. */
+function DayTile({ date, language }) {
+  const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+  if (!parsed) return null;
+  const value = new Date(Number(parsed[1]), Number(parsed[2]) - 1, Number(parsed[3]));
+  const month = new Intl.DateTimeFormat(dayLocales[language] || "en-US", { month: "short" }).format(value).replace(".", "");
+  return <span className="client-portal__day" aria-hidden="true"><b>{value.getDate()}</b><small>{month}</small></span>;
+}
+
 function Visit({ visit, language, translate, children }) {
   return (
     <li className="client-portal__row">
+      <DayTile date={visit.date} language={language} />
       <div>
         <strong>{formatDate(visit.date, translate, language)}{visit.start ? ` · ${visit.start}` : ""}</strong>
         <span>{visit.propertyName}</span>
@@ -68,21 +82,16 @@ function PortalPage({ token }) {
     <main className="public-offer-page checklist-public-page client-report-page">
       <article className="panel public-checklist client-portal" aria-labelledby="client-portal-title">
         <header className="public-checklist__header">
-          <div>
-            <p className="client-report__badge">{translate("clientPortal.badge")}</p>
-            <h1 id="client-portal-title" className="panel__title">{portal.clientName || translate("clientPortal.title")}</h1>
-            <p className="public-checklist__context">{translate("clientPortal.intro")}</p>
+          <div className="public-checklist__topline">
+            <p className="client-report__badge client-portal__badge"><Icon name="lock" size={15} /><span>{translate("clientPortal.badge")}</span></p>
+            <LanguagePicker language={language} setLanguage={setLanguage} translate={translate} />
           </div>
-          <label className="public-checklist__language">
-            <span>{translate("common.language")}</span>
-            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-              {languageOptions.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
-            </select>
-          </label>
+          <h1 id="client-portal-title" className="panel__title">{portal.clientName || translate("clientPortal.title")}</h1>
+          <p className="public-checklist__context client-portal__intro">{translate("clientPortal.intro")}</p>
         </header>
 
         <section className="client-portal__section" aria-labelledby="client-portal-coming">
-          <h2 id="client-portal-coming">{translate("clientPortal.comingTitle")}</h2>
+          <h2 id="client-portal-coming"><Icon name="calendar" size={18} />{translate("clientPortal.comingTitle")}</h2>
           {portal.coming.length === 0 ? <p className="client-portal__empty">{translate("clientPortal.comingEmpty")}</p> : (
             <ul className="client-portal__list">
               {portal.coming.map((visit, index) => <Visit key={`${visit.propertyId}-${visit.date}-${index}`} visit={visit} language={language} translate={translate} />)}
@@ -91,14 +100,14 @@ function PortalPage({ token }) {
         </section>
 
         <section className="client-portal__section" aria-labelledby="client-portal-reports">
-          <h2 id="client-portal-reports">{translate("clientPortal.reportsTitle")}</h2>
+          <h2 id="client-portal-reports"><Icon name="clipCheck" size={18} />{translate("clientPortal.reportsTitle")}</h2>
           {portal.reports.length === 0 ? <p className="client-portal__empty">{translate("clientPortal.reportsEmpty")}</p> : (
             <ul className="client-portal__list">
               {portal.reports.map((report) => (
                 <Visit key={report.jobId} visit={report} language={language} translate={translate}>
                   <button className="button button--secondary" type="button" onClick={() => setOpenJobId(report.jobId)}
                     aria-label={translate("clientPortal.openReportFor", { property: report.propertyName, date: formatDate(report.date, translate, language) })}>
-                    {translate("clientPortal.openReport")}
+                    {translate("clientPortal.openReport")}<Icon name="chevronR" size={18} />
                   </button>
                 </Visit>
               ))}
@@ -108,9 +117,9 @@ function PortalPage({ token }) {
 
         {portal.properties.length > 0 && (
           <section className="client-portal__section" aria-labelledby="client-portal-properties">
-            <h2 id="client-portal-properties">{translate("clientPortal.propertiesTitle")}</h2>
+            <h2 id="client-portal-properties"><Icon name="home" size={18} />{translate("clientPortal.propertiesTitle")}</h2>
             <ul className="client-portal__properties">
-              {portal.properties.map((property) => <li key={property.id}>{property.name}</li>)}
+              {portal.properties.map((property) => <li key={property.id}><Icon name="pin" size={15} /><span>{property.name}</span></li>)}
             </ul>
           </section>
         )}

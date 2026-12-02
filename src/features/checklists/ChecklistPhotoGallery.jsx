@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Icon } from "../../components/Icon.jsx";
 import { publicChecklistEvidenceUrl } from "./checklistCapabilityService.js";
 import "./checklistPhotoGallery.css";
 
@@ -35,7 +36,7 @@ export function PhotoRequirementList({ requirements, saved = [], example = false
       {requirements.map((requirement) => {
         const count = counts.get(requirement.id) || 0;
         return <li key={requirement.id} className={count ? "is-done" : "is-missing"} data-requirement={requirement.id}>
-          <span aria-hidden="true" className="photo-requirements__mark">{count ? "✓" : ""}</span>
+          <span aria-hidden="true" className="photo-requirements__mark">{count ? <Icon name="check" size={14} /> : null}</span>
           <span className="photo-requirements__label">{requirement.label}{requirement.hint && <small>{requirement.hint}</small>}</span>
           <strong>{count ? translate("checklists.photoRequirementDone", { count }) : translate("checklists.photoRequirementMissing")}</strong>
         </li>;
@@ -49,7 +50,7 @@ function Tile({ preview, number, mark }) {
   return <>
     {preview ? <span className="checklist-photo-tile__picture" style={{ backgroundImage: `url("${preview}")` }} aria-hidden="true" />
       : <span className="checklist-photo-tile__number" aria-hidden="true">{number}</span>}
-    <span className="checklist-photo-tile__mark" aria-hidden="true">{mark}</span>
+    {mark && <span className="checklist-photo-tile__mark" aria-hidden="true"><Icon name={mark} size={14} /></span>}
   </>;
 }
 
@@ -69,7 +70,7 @@ export function ChecklistPhotoGallery({ gallery, token, disabled, missing, targe
   const toggle = (key) => setViewed(open === key ? null : key);
   const kind = (item) => translate(item.requirementId === "living-belongings" ? "checklists.photoRequired" : "checklists.additionalPhoto");
   return <div className={`checklist-photo-gallery public-checklist__photo${missing ? " public-checklist__photo--missing" : ""}`} ref={targetRef} tabIndex={-1} aria-live="polite">
-    <p className="public-checklist__photo-required">{translate("checklists.photoRequired")}</p>
+    <p className="public-checklist__photo-required"><Icon name="camera" size={14} />{translate("checklists.photoRequired")}</p>
     <details className="checklist-photo-gallery__help">
       <summary>{translate("checklists.photoHelpTitle")}</summary>
       <p>{translate("checklists.galleryGuidance")}</p>
@@ -86,13 +87,13 @@ export function ChecklistPhotoGallery({ gallery, token, disabled, missing, targe
     </div>}
     {!disabled && <>
       <div className="checklist-photo-gallery__actions">
-        <label className="button" htmlFor={`${id}-camera`}>{translate("checklists.takePhoto")}</label>
+        <label className="button button--primary" htmlFor={`${id}-camera`}><Icon name="camera" size={18} />{translate("checklists.takePhoto")}</label>
         <input id={`${id}-camera`} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={select} />
-        <label className="button button--secondary" htmlFor={`${id}-library`}>{translate("checklists.choosePhotos")}</label>
+        <label className="button button--secondary" htmlFor={`${id}-library`}><Icon name="image" size={18} />{translate("checklists.choosePhotos")}</label>
         <input id={`${id}-library`} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={select} />
       </div>
       <p className="checklist-photo-gallery__formats">{translate("checklists.galleryFormats")}</p>
-      <button className="button button--secondary" type="button" disabled={gallery.refreshing} onClick={() => gallery.refreshSaved()}>{translate("checklists.refreshPhotos")}</button>
+      <button className="button button--secondary checklist-photo-gallery__refresh" type="button" disabled={gallery.refreshing} onClick={() => gallery.refreshSaved()}><Icon name="refresh" size={16} />{translate("checklists.refreshPhotos")}</button>
     </>}
     {gallery.refreshing && <p role="status">{translate("checklists.photoRefreshing")}</p>}
     {gallery.error && <p role="alert">{checklistGalleryError(gallery.error, translate)}</p>}
@@ -102,7 +103,7 @@ export function ChecklistPhotoGallery({ gallery, token, disabled, missing, targe
         const isOpen = open === item.evidenceId;
         return <li key={item.evidenceId} className={`checklist-photo-tile is-saved${isOpen ? " is-open" : ""}`}>
           <button className="checklist-photo-tile__face" type="button" aria-expanded={isOpen} aria-label={translate(isOpen ? "checklists.hidePhoto" : "checklists.viewPhoto")} onClick={() => toggle(item.evidenceId)}>
-            <Tile preview={gallery.previewFor?.(item.evidenceId)} number={index + 1} mark="✓" />
+            <Tile preview={gallery.previewFor?.(item.evidenceId)} number={index + 1} mark="check" />
           </button>
           <span className="checklist-photo-tile__label">{translate("checklists.photoNumber", { count: index + 1 })} · {kind(item)}</span>
           <p className="checklist-photo-tile__state">{translate("checklists.photoSaved")}</p>
@@ -116,7 +117,7 @@ export function ChecklistPhotoGallery({ gallery, token, disabled, missing, targe
       })}
       {gallery.local.map((item, index) => {
         const isFailed = item.state === "FAILED"; const isOpen = isFailed && open === item.id;
-        const face = <Tile preview={item.preview} number={saved.length + index + 1} mark={isFailed ? "!" : ""} />;
+        const face = <Tile preview={item.preview} number={saved.length + index + 1} mark={isFailed ? "alert" : null} />;
         return <li key={item.id} className={`checklist-photo-tile is-${item.state.toLowerCase()}${isOpen ? " is-open" : ""}`}>
           {isFailed ? <button className="checklist-photo-tile__face" type="button" aria-expanded={isOpen} aria-label={translate("checklists.photoDetails")} onClick={() => toggle(item.id)}>{face}</button>
             : <span className="checklist-photo-tile__face">{face}</span>}

@@ -39,9 +39,9 @@ roles, so older screens inherit the palette; new code must not use them.
 | Type | `--cf-font` Inter Variable (self-hosted, `@fontsource-variable/inter`), sizes `xs 12 · sm 13 · md 15 · lg 17 · xl 20 · 2xl 26` |
 | Space / radius / size | 4-px scale; radius 8/10/14/18; controls 44 (36 small); sidebar 248; rail 88 |
 
-In light, `.cf-app` (manager shell only) uses a greener canvas (`#f3f8f5` to `#e4efe9`)
-and border (`#cfdfd6`) so white row cards stand apart. Dark, the Hub, the checklist and
-the client portal keep the shared values.
+In light, `.cf-app` (manager shell) and `.checklist-public-page` (the pages opened by
+link) use a greener canvas (`#f3f8f5` to `#e4efe9`) and border (`#cfdfd6`) so white
+cards stand apart. Dark and the cleaner Hub keep the shared values.
 
 The Cleaner Hub maps its `--v2-*` names onto the same roles
 (`cleanerHub.css`, "Definitive system alignment"), so cleaner and manager share one
@@ -89,6 +89,7 @@ brand, completed = neutral. The chip always has words, and the rail supplies the
 | Record page | `RecordPage`, `recordPage.css` | Property, client and cleaner pages. Name, status and actions come first, then one card per subject with the services beside them on wide screens. Record source and delete stay in a closed "Manage record" area at the end. An archived record shows its restore control near the top. |
 | Form page | `.form-page`, `formPage.css` | Create and edit forms, linking a client, and payout review. One card per subject, with the group name as its title. Long forms use two columns on wide screens, and the fields keep the same order on screen and for the keyboard. Phones use one column, except short pairs such as date and time. A selected payout row gets the brand border. Payment proof offers the camera only on touch devices. |
 | Period page | `.period-page`, `periodPage.css` | Weekly close and cleaner agenda. Title with the dates below it, one card for the period, then separate cards: each total and each client, or each cleaner. Without a cleaner, each service is its own card. Rows inside a card use dividers, and the status chips reuse the Job colours. |
+| Link pages | `PublicChecklistPage`, `PublicClientReportPage`, `PublicClientPortalPage`, `checklist.css` | Cleaner checklist, client report and owner portal. Header on the canvas: brand or badge with the language picker, the title, the property and an icon facts list. One card per subject; instructions, validation and the review state use the info, warning and success tones. The checklist keeps a sticky bar with the progress count, the save state and a filling bottom edge. All rules are scoped to `.checklist-public-page`. |
 | Segmented | `.cf-segmented` | Pressed-state buttons, 40 px. |
 | Banner | `.cf-banner` | Icon + text, info/risk. |
 
