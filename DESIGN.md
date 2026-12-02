@@ -101,8 +101,16 @@ brand, completed = neutral. The chip always has words, and the rail supplies the
 | 720–1099 | 88 px rail | 24 px gutter; Home single column |
 | 1100–1279 | 248 px sidebar | Home two columns |
 | ≥ 1280 | Sidebar | Services list beside the open Job |
+| ≥ 1800 | Sidebar | Home three columns |
+| ≥ 2600 | Sidebar | Root text 18 px (ultrawide desk monitors); the page grows in margin, not card width |
 
-Widths: standard 860, wide 1240, home 1320, workspace 1600.
+Widths: standard 860, wide 1240, home 1320 (1880 from 1800 px, 2200 from 2600 px), workspace 1600.
+
+Home columns balance by height (CSS multi-column, `break-inside: avoid`), so a quiet
+day and a 28-service week both fill the screen evenly. Block order: needs attention,
+ready to review, next 48 hours, recently completed, this week. The week summary is
+rendered twice and CSS shows one: after the review queue on laptops, last elsewhere.
+Blocks are `position: relative` so screen-reader-only text stays inside them in WebKit.
 
 ## 6. Motion
 
@@ -118,3 +126,5 @@ animation.
 - Hero metric tiles or invented totals.
 - Cards inside cards; a second header band.
 - Showing access codes, prices or other cleaners in cleaner-facing UI.
+- Light cards inside the dark theme: every surface uses the dark tokens.
+- Translucent fixed bars: lists must not show through them.

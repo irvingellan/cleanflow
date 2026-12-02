@@ -3,9 +3,14 @@
 /* ---------- Totals ---------- */
 .weekly-close-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  /* Always six tiles: 3 + 3, or one row of six when there is room; never 5 + 1. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
+}
+
+@media (min-width: 1700px) {
+  .weekly-close-metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* The amount sits above its label, so amounts line up when a label wraps. */

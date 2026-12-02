@@ -105,7 +105,7 @@ export function PayoutDirectory({
 
       {paidSummary && (
         <p className="payout-success" role="status">
-          {translate("payouts.recorded", {
+          {translate(paidSummary.jobCount === 1 ? "payouts.recordedOne" : "payouts.recorded", {
             amount: formatPrice(paidSummary.amount),
             count: paidSummary.jobCount,
           })}
@@ -310,6 +310,8 @@ export function PayoutReview({
 
       return nextJobIds;
     });
+    // Picking a service answers "select at least one service"; other errors stay.
+    setError((current) => (current === translate("payouts.jobsRequired") ? "" : current));
   }
 
   function proofErrorMessage(errorCode) {
@@ -427,7 +429,7 @@ export function PayoutReview({
                     <span className="payout-job__summary">
                       <strong>{job.propertyName || translate("properties.unnamed")}</strong>
                       <span>
-                        {completedAt || formatDate(job.scheduledDate)}
+                        {job.scheduledDate ? formatDate(job.scheduledDate) : completedAt}
                       </span>
                     </span>
                     <strong>{formatPrice(job.payoutShareCents == null ? job.cleanerPayout : job.payoutShareCents / 100)}</strong>

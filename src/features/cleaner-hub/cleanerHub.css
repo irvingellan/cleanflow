@@ -329,14 +329,8 @@
   text-align: left;
 }
 .hb-job:hover { border-color: var(--v2-color-brand); }
-/* F10 (cleaners' request): service cards stay light inside the dark theme so date,
- * address, time and pay read at a glance. Solid neutral light, black text. */
-.hb-root[data-theme="dark"] .hb-job {
-  --card-secondary: #3f3f46;
-  color: #000000;
-  background: #e4e4e7;
-  border-color: #e4e4e7;
-}
+/* Dark theme: service cards use the same solid dark surfaces as the rest of the
+ * app (no light cards on black). */
 .hb-job-main { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .hb-job-main > strong { font-size: 17px; line-height: 1.25; }
 .hb-job-line { display: flex; align-items: baseline; gap: 6px; font-size: 14px; }
@@ -579,6 +573,34 @@
   border-color: transparent;
   color: var(--cf-shell-title);
   background: var(--cf-shell-raised);
+}
+
+/* Brand left; Inbox and the freshness chip grouped on the right with a real gap. */
+.hb-root .hb-inbox-trigger { margin-left: auto; }
+
+/* 320-374 px phones: the chip keeps its icon (its text stays for screen readers)
+ * and the schedule tabs put the count under the label instead of overflowing. */
+@media (max-width: 374px) {
+  .hb-root .hb-fresh__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .hb-root .hb-seg button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    line-height: 1.15;
+  }
+
+  .hb-root .hb-seg .hb-count { margin-left: 0; }
 }
 
 @media (max-width: 479px) {

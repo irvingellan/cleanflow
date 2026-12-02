@@ -235,3 +235,21 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* 320-374 px: five labels do not fit side by side ("UnassignedOffered").
+ * The rail keeps all five segments; only the current stage is named on screen
+ * and the others stay available to screen readers. */
+@media (max-width: 374px) {
+  .service-lifecycle__stage:not(.service-lifecycle__stage--current) .service-lifecycle__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .service-lifecycle__stage--current .service-lifecycle__label {
+    white-space: nowrap;
+  }
+}

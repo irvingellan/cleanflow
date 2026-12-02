@@ -398,7 +398,7 @@ export function ChecklistRunDetail({
         />
         <DetailItem
           label={translate("checklists.requiredPhotos")}
-          value={translate("checklists.requiredPhotosValue", {
+          value={translate(requiredPhotoCount === 1 ? "checklists.requiredPhotosValueOne" : "checklists.requiredPhotosValue", {
             count: requiredPhotoCount,
           })}
         />
