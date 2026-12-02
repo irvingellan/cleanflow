@@ -4,3 +4,6 @@
 .client-portal-access__link { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .client-portal-access__link input { flex: 1 1 240px; min-height: 44px; min-width: 0; }
 .client-portal-access__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.client-portal__install { display: grid; gap: 10px; justify-items: start; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--cf-divider); }
+.client-portal__install .ixg-invite { justify-self: stretch; }

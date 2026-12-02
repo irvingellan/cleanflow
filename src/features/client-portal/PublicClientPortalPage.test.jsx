@@ -302,4 +302,25 @@ describe("client portal page", () => {
     expect(getPublicClientPortalReport).toHaveBeenLastCalledWith("other-token", "job-3", { signal: expect.any(AbortSignal) });
     expect(screen.queryByText("Stale Job.")).not.toBeInTheDocument();
   });
+
+  it("invites the owner to keep the portal on the Home Screen, from the second visit", async () => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    const first = renderPage();
+    await screen.findByRole("heading", { name: "Owner Example" });
+    expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save to Home Screen" }));
+    expect(screen.getByRole("dialog", { name: "Keep your portal on your Home Screen" })).toBeInTheDocument();
+    // Link pages have no app manifest, so there is never a one-tap install here.
+    expect(screen.queryByRole("button", { name: "Install now" })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    first.unmount();
+
+    window.sessionStorage.clear();
+    renderPage();
+    const card = await screen.findByTestId("install-invite");
+    expect(card).toHaveTextContent("Come back here in one tap, without looking for this link.");
+    expect(screen.queryByRole("button", { name: "Save to Home Screen" })).not.toBeInTheDocument();
+  });
 });

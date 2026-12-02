@@ -2,6 +2,7 @@ import { lazy, Suspense, useLayoutEffect } from "react";
 import { guardEntryLoad } from "./app/entryLoadRecovery.js";
 import {
   isChecklistPreviewPath,
+  isInstallPreviewPath,
   isCleanerHubPath,
   publicChecklistTokenFromSearch,
   publicClientPortalTokenFromSearch,
@@ -21,6 +22,7 @@ const entryLoaders = {
   clientPortal: () => import("./features/client-portal/PublicClientPortalPage.jsx").then((module) => ({ default: module.PublicClientPortalPage })),
   clientReport: () => import("./features/checklists/PublicClientReportPage.jsx").then((module) => ({ default: module.PublicClientReportPage })),
   checklistPreview: () => import("./features/checklist-preview/CleaningChecklistPreview.jsx").then((module) => ({ default: module.CleaningChecklistPreview })),
+  installPreview: () => import("./features/install/InstallPreview.jsx").then((module) => ({ default: module.InstallPreview })),
   manager: () => import("./features/manager-app/ManagerRoot.jsx").then((module) => ({ default: module.ManagerRoot })),
 };
 
@@ -44,6 +46,7 @@ function currentEntry() {
   const publicClientReportToken = publicClientReportTokenFromSearch();
   if (publicClientReportToken !== null) return { name: "clientReport", token: publicClientReportToken };
   if (isChecklistPreviewPath()) return { name: "checklistPreview" };
+  if (isInstallPreviewPath()) return { name: "installPreview" };
   return { name: "manager" };
 }
 

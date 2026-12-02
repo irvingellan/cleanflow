@@ -25,6 +25,10 @@ export function isCleanerHubPath(pathname = window.location.pathname) {
   return route === "/agenda" || route === "/agenda.html";
 }
 
+export function isInstallPreviewPath(pathname = window.location.pathname) {
+  return pathname.replace(/\/+$/, "") === "/install-preview";
+}
+
 export function isWeeklyClosePreviewPath(pathname = window.location.pathname) {
   return pathname.replace(/\/+$/, "") === "/weekly-close-preview";
 }

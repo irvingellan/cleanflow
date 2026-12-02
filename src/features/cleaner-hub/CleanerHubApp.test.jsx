@@ -369,8 +369,9 @@ describe("CleanerHubApp (live data boundary)", () => {
     render(<CleanerHubApp hubOptions={{ service }} />);
     expect(screen.getByLabelText("Código de acesso (12 letras e números)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Ver como colocar na tela inicial" }));
-    expect(screen.getByRole("heading", { name: "Colocar o CleanFlow na tela inicial" })).toBeInTheDocument();
-    expect(screen.getByText("No Chrome, toque nos três pontos ⋮ no canto de cima.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Coloque sua agenda na tela inicial" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Toque nos três pontos ⋮, no canto de cima.")).toBeInTheDocument();
     expect(service.redeemAccessCode).not.toHaveBeenCalled();
   });
 
@@ -998,3 +999,62 @@ describe("CleanerHubApp agenda return", () => {
     expect(card("future-2-7")).not.toHaveFocus();
   });
 });
+
+describe("CleanerHubApp install invite", () => {
+  const android = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/159.0 Mobile Safari/537.36";
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 Version/27.1 Mobile/15E148 Safari/604.1";
+  beforeEach(() => { window.sessionStorage.clear(); });
+
+  it("shows the invite on the Android agenda from the second visit, and Not now hides it", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(android);
+    window.localStorage.setItem("cleanflow.installInvite.cleaner", JSON.stringify({ visits: 1 }));
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    const card = await screen.findByTestId("install-invite");
+    expect(card).toHaveTextContent("Coloque sua agenda na tela inicial");
+    await userEvent.click(within(card).getByRole("button", { name: "Ver como" }));
+    expect(screen.getByRole("heading", { name: "Coloque sua agenda na tela inicial" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /^Fazer depois/ }));
+    await userEvent.click(within(await screen.findByTestId("install-invite")).getAllByRole("button", { name: "Agora não" })[0]);
+    expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem("cleanflow.installInvite.cleaner")).dismissals).toBe(1);
+  });
+
+  it("never interrupts a signed-in iPhone tab, which would lose its sign-in in the icon", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(iphone);
+    window.localStorage.setItem("cleanflow.installInvite.cleaner", JSON.stringify({ visits: 4 }));
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    await screen.findByRole("button", { name: /^Agendadas/ });
+    expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Conta" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Colocar na tela inicial" })[0]);
+    expect(screen.getByText(/Peça um código novo à gerente para entrar pelo ícone/)).toBeInTheDocument();
+  });
+
+  it("keeps first run short on Android: the install step waits for a later visit", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(android);
+    window.localStorage.removeItem("cleanflow.cleanerHub.onboarded");
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    expect(await screen.findByLabelText("Passo 1 de 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("Abra pelo mesmo link que você recebeu da gerente. Você continua conectada.")).toBeInTheDocument();
+  });
+
+  it("keeps the install step in first run on iPhone", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(iphone);
+    window.localStorage.removeItem("cleanflow.cleanerHub.onboarded");
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    expect(await screen.findByLabelText("Passo 1 de 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("Toque em ⋯ na barra do Safari e depois em Compartilhar.")).toBeInTheDocument();
+  });
+});
+

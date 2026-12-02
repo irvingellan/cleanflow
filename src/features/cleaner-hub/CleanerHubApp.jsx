@@ -9,7 +9,10 @@ import { notificationInboxEnabled } from "../notifications/notificationInboxMode
 import { useCleanerNotificationSettings } from "../notifications/useCleanerNotificationSettings.js";
 import { cleanerPushReceiptText } from "../notifications/cleanerPushReceiptText.js";
 import { cleanerMessagingWorkerPath, cleanerPushOpenInboxEvent } from "../notifications/cleanerPushBinding.js";
-import { InstallGuide } from "./InstallGuide.jsx";
+import { InstallGuide } from "../install/InstallGuide.jsx";
+import { InstallInviteCard, useInstallInvite } from "../install/InstallInvite.jsx";
+import { installText } from "../install/installCopy.js";
+import { detectDisplayMode as detectInstallDisplayMode } from "../install/installEnvironment.js";
 import { JobAccessPhotos } from "./JobAccessPhotos.jsx";
 import {
   addDaysToKey,
@@ -54,12 +57,7 @@ export function detectPlatform(userAgent = navigator.userAgent, touchPoints = na
 }
 
 export function detectDisplayMode() {
-  try {
-    if (window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true) return "standalone";
-    return window.matchMedia ? "browser" : "unknown";
-  } catch {
-    return "unknown";
-  }
+  return detectInstallDisplayMode();
 }
 
 function useTranslator(preferred) {
@@ -100,16 +98,6 @@ function useHubTheme() {
   };
   const theme = preference === "auto" ? (systemDark ? "dark" : "light") : preference;
   return { theme, preference, choose };
-}
-
-function useInstallPrompt() {
-  const [promptEvent, setPromptEvent] = useState(null);
-  useEffect(() => {
-    const capture = (event) => { event.preventDefault(); setPromptEvent(event); };
-    window.addEventListener("beforeinstallprompt", capture);
-    return () => window.removeEventListener("beforeinstallprompt", capture);
-  }, []);
-  return promptEvent;
 }
 
 function dayLabel(t, dateKey, today) {
@@ -304,7 +292,7 @@ function Scheduled({ t, entries, today, live, onOpen, onAnswer, navigation, setN
 
 /* ---------- screens ---------- */
 
-function Agenda({ t, hub, name, segment, setSegment, go, today, scheduledNavigation, setScheduledNavigation }) {
+function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, today, scheduledNavigation, setScheduledNavigation }) {
   const { schedule, freshness } = hub;
   const list = segment === "today" ? schedule.today : segment === "upcoming" ? schedule.upcoming : schedule.completed;
   const pendingOffers = schedule.offers.filter((entry) => entry.offerStatus === "PENDING").length;
@@ -318,6 +306,7 @@ function Agenda({ t, hub, name, segment, setSegment, go, today, scheduledNavigat
         <p className="mw-sec">{t("hb.helloSub", { count: schedule.openCount })}</p>
       </header>
       <ScheduleFeedback t={t} feedback={hub.scheduleFeedback} />
+      {pendingChanges.length === 0 && installCard}
       {pendingChanges.map(entry => (
         <section key={entry.jobId} data-reschedule-banner={entry.jobId}
           aria-label={[inboxMessage(t.lang, "inbox.reschedule.title"), entry.propertyName].filter(Boolean).join(" · ")}>
@@ -735,7 +724,18 @@ function Account({ t, name, setLang, appearance, go, onSignOut, signingOut, push
 
 /* ---------- sign-in and first run ---------- */
 
-function AccessCode({ t, onRedeem, platform, displayMode, installPrompt, initialCode }) {
+const hubIcon = "/agenda-icon-192.png";
+
+/** The shared interactive install guide, in the Hub's language and wording. */
+function HubInstallGuide({ t, install, note, onDone, onSkip }) {
+  return (
+    <InstallGuide language={t.lang} audience="cleaner" install={install} iconSrc={hubIcon} appName={t("hb.brand")}
+      standalone={detectDisplayMode() === "standalone"} note={note} onDone={onDone} onClose={onSkip}
+      closeLabel={onSkip ? installText(t.lang, "laterCleaner") : undefined} />
+  );
+}
+
+function AccessCode({ t, onRedeem, platform, displayMode, install, initialCode }) {
   const [code, setCode] = useState(formatAccessCodeInput(initialCode));
   const [state, setState] = useState("idle");
   const iosTab = platform === "ios" && displayMode !== "standalone";
@@ -755,7 +755,7 @@ function AccessCode({ t, onRedeem, platform, displayMode, installPrompt, initial
   }
 
   if (guide) {
-    return <div className="hb-screen"><InstallGuide t={t} platform={platform} displayMode={displayMode} installPrompt={installPrompt} onSkip={() => setGuide(false)} /></div>;
+    return <div className="hb-screen"><HubInstallGuide t={t} install={install} onSkip={() => setGuide(false)} /></div>;
   }
   return (
     <div className="hb-screen hb-onb">
@@ -804,8 +804,10 @@ function AccessCode({ t, onRedeem, platform, displayMode, installPrompt, initial
   );
 }
 
-function FirstRun({ t, hub, platform, displayMode, installPrompt, onDone }) {
-  const steps = displayMode === "standalone" ? ["schedule", "reopen"] : ["schedule", "install", "reopen"];
+function FirstRun({ t, hub, platform, displayMode, install, onDone }) {
+  // Only iPhone needs the Home Screen app before anything else (its sign-in is separate
+  // from Safari). Android and computers get a gentle invite from the second visit on.
+  const steps = platform === "ios" && displayMode !== "standalone" ? ["schedule", "install", "reopen"] : ["schedule", "reopen"];
   const [step, setStep] = useState(0);
   const [skippedInstall, setSkippedInstall] = useState(false);
   const id = steps[step];
@@ -817,7 +819,7 @@ function FirstRun({ t, hub, platform, displayMode, installPrompt, onDone }) {
     <div className="hb-screen hb-onb">
       <div className="hb-onb-progress" aria-label={t("hb.onb.progress", { n: step + 1, total: steps.length })}>{steps.map((key, index) => <span key={key} className={index <= step ? "is-on" : ""} />)}</div>
       {id === "install"
-        ? <InstallGuide t={t} platform={platform} displayMode={displayMode} installPrompt={installPrompt} onInstalled={next} onSkip={() => { setSkippedInstall(true); next(); }} />
+        ? <HubInstallGuide t={t} install={install} onDone={next} onSkip={() => { setSkippedInstall(true); next(); }} />
         : (
           <>
             <h2 ref={heading} tabIndex={-1}>{t(`hb.onb.${id}.title`)}</h2>
@@ -826,7 +828,7 @@ function FirstRun({ t, hub, platform, displayMode, installPrompt, onDone }) {
               ? <ul className="hb-jobs hb-onb-jobs">{preview.map((entry) => <JobCard key={entry.id} t={t} entry={entry} onOpen={() => {}} />)}</ul>
               : <div className="hb-onb-note tone-info"><HubIcon name="calendar" size={18} /><p>{t("hb.onb.schedule.empty")}</p></div>)}
             {/* One sentence, and the right one: the Home Screen icon only exists if she installed. */}
-            {id === "reopen" && (skippedInstall
+            {id === "reopen" && (!(displayMode === "standalone" || (steps.includes("install") && !skippedInstall))
               ? <div className="hb-onb-note tone-info"><HubIcon name="message" size={18} /><p>{t("hb.onb.reopen.link")}</p></div>
               : <div className="hb-onb-note tone-info"><span className="ig-art-icon">CF</span><p>{t("hb.onb.reopen.body")}</p></div>)}
             <div className="hb-onb-actions">
@@ -863,7 +865,6 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
   const [t, setLang] = useTranslator(hub.membership.preferredLanguage);
   const appearance = useHubTheme();
   const { theme } = appearance;
-  const installPrompt = useInstallPrompt();
   const [platform] = useState(detectPlatform);
   const [displayMode] = useState(detectDisplayMode);
   const [view, setView] = useState(() => ({
@@ -871,6 +872,7 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     tab: "agenda",
   }));
   const [segment, setSegment] = useState("today");
+  const invite = useInstallInvite("cleaner", { busy: view.type !== "tab" || view.tab !== "agenda" });
   const [scheduledNavigation, setScheduledNavigation] = useState({ mode: "all", month: "" });
   const agendaReturn = useRef(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -974,7 +976,7 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     return (
       <Shell t={t} theme={theme} bar={<Brand t={t} />}>
         {session.status === "not-cleaner" && <p className="mw-hint hb-error" role="alert">{t("hb.notCleaner")}</p>}
-        <AccessCode t={t} onRedeem={hub.redeem} platform={platform} displayMode={displayMode} installPrompt={installPrompt} initialCode={initialCode} />
+        <AccessCode t={t} onRedeem={hub.redeem} platform={platform} displayMode={displayMode} install={invite.install} initialCode={initialCode} />
       </Shell>
     );
   }
@@ -987,15 +989,24 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
   if (!onboardingDone && !hub.freshness.lastVerifiedAt) {
     body = <div className="hb-screen"><FreshnessBanner t={t} freshness={hub.freshness} onRetry={hub.retryStartup} online={hub.online} /></div>;
   } else if (!onboardingDone) {
-    body = <FirstRun t={t} hub={hub} platform={platform} displayMode={displayMode} installPrompt={installPrompt} onDone={() => { writeStorage(onboardingStorageKey, session.uid); setOnboarded(session.uid); }} />;
+    body = <FirstRun t={t} hub={hub} platform={platform} displayMode={displayMode} install={invite.install} onDone={() => { writeStorage(onboardingStorageKey, session.uid); setOnboarded(session.uid); }} />;
   } else if (view.type === "job" || view.type === "offer") {
     body = <AgendaDetail key={`${sessionScope}:${view.jobId}`} t={t} hub={hub} view={view} today={today} />;
   } else if (notificationInboxEnabled() && view.type === "inbox") body = <div className="hb-screen"><NotificationInbox inbox={inbox} language={t.lang} onOpen={openInboxTarget} /></div>;
   else if (view.type === "availability") body = <div className="hb-screen"><AvailabilityPanel key={sessionScope} language={t.lang} today={today} service={hub.availabilityService} entries={hub.entries} /></div>;
-  else if (view.type === "install") body = <div className="hb-screen"><InstallGuide t={t} platform={platform} displayMode={displayMode} installPrompt={installPrompt} onSkip={() => go({ type: "tab" })} /></div>;
+  else if (view.type === "install") {
+    body = (
+      <div className="hb-screen">
+        <HubInstallGuide t={t} install={invite.install} onDone={invite.done} onSkip={() => go({ type: "tab" })}
+          note={platform === "ios" ? installText(t.lang, "note.cleanerIosSignedIn") : ""} />
+      </div>
+    );
+  }
   else if (view.tab === "offers") body = <Offers t={t} hub={hub} go={go} />;
   else if (view.tab === "account") body = <Account t={t} name={name} setLang={setLang} appearance={appearance} go={go} onSignOut={signOut} signingOut={signingOut} push={push} installed={displayMode === "standalone"} />;
-  else body = <Agenda t={t} hub={hub} name={name} segment={segment} setSegment={setSegment} go={go} today={today} scheduledNavigation={scheduledNavigation} setScheduledNavigation={setScheduledNavigation} />;
+  else body = <Agenda t={t} hub={hub} name={name} installCard={platform === "ios" ? null : (
+    <InstallInviteCard language={t.lang} audience="cleaner" invite={invite} iconSrc={hubIcon} onOpenGuide={() => go({ type: "install" })} />
+  )} segment={segment} setSegment={setSegment} go={go} today={today} scheduledNavigation={scheduledNavigation} setScheduledNavigation={setScheduledNavigation} />;
 
   const freshChip = hub.freshness.state === "live" ? "live" : hub.freshness.state === "loading" ? "loading" : "stale";
   return (

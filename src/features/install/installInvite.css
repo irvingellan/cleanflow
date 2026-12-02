@@ -1,0 +1,234 @@
+/* Install invite card, sheet and interactive guide. Uses only the product-wide --cf-*
+ * roles, so it follows light and dark themes in the manager app, the cleaner schedule
+ * and the owner portal alike. */
+
+.ixg { display: grid; gap: 16px; color: var(--cf-text); text-align: left; min-width: 0; }
+.ixg :is(h2, h3) { margin: 0; font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.ixg :is(h2, h3):focus { outline: none; }
+.ixg p { margin: 0; }
+.ixg-hero { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; padding-right: 36px; }
+.ixg-hero__icon { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 6px 16px rgb(0 0 0 / 0.16); }
+.ixg-lead { margin-top: 4px !important; color: var(--cf-text-secondary); font-size: 14.5px; line-height: 21px; }
+
+.ixg-benefits { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ixg-benefits li { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--cf-surface-selected); color: var(--cf-brand-text); font-size: 13px; font-weight: 700; }
+.ixg-benefits svg { width: 14px; height: 14px; }
+
+.ixg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ixg-btn:focus-visible { outline: 3px solid var(--cf-focus); outline-offset: 2px; }
+.ixg-btn:disabled { opacity: 0.45; cursor: default; }
+.ixg-btn--primary { background: var(--cf-brand); border-color: var(--cf-brand); color: var(--cf-on-brand); }
+.ixg-btn--primary:hover:not(:disabled) { background: var(--cf-brand-hover); }
+.ixg-btn--secondary { background: var(--cf-surface); border-color: var(--cf-border-input); color: var(--cf-text); }
+.ixg-btn--quiet { background: transparent; color: var(--cf-text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+.ixg-btn--big { width: 100%; min-height: 54px; font-size: 17px; border-radius: 14px; }
+.ixg-btn--big img { width: 28px; height: 28px; border-radius: 7px; }
+.ixg-btn--small { min-height: 40px; padding: 0 12px; font-size: 14px; }
+
+.ixg-onetap { display: grid; gap: 8px; }
+.ixg-hint { color: var(--cf-text-secondary); font-size: 13px; line-height: 19px; }
+.ixg-divider { display: flex; align-items: center; gap: 10px; color: var(--cf-text-muted); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.ixg-divider::before, .ixg-divider::after { content: ""; flex: 1; height: 1px; background: var(--cf-divider); }
+
+.ixg-note { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--cf-info-bg); border: 1px solid var(--cf-info-border); color: var(--cf-info-text); font-size: 14px; line-height: 20px; }
+.ixg-note.is-attention { background: var(--cf-attention-bg); border-color: var(--cf-attention-border); color: var(--cf-attention-text); }
+.ixg-note.is-success { display: flex; align-items: center; background: var(--cf-success-bg); border-color: var(--cf-success-border); color: var(--cf-success-text); }
+.ixg-note.is-success svg { width: 18px; height: 18px; flex: none; }
+.ixg-note strong { display: block; margin-bottom: 2px; }
+
+.ixg-pickers { display: grid; gap: 8px; }
+.ixg-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--cf-surface-sunken); }
+.ixg-seg button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; color: var(--cf-text-secondary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ixg-seg button[aria-pressed="true"] { background: var(--cf-surface); color: var(--cf-text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
+.ixg-seg button:focus-visible { outline: 3px solid var(--cf-focus); outline-offset: 1px; }
+.ixg-seg--small button { min-height: 34px; font-size: 13px; }
+
+.ixg-stage { display: grid; gap: 14px; justify-items: center; padding: 18px 14px 16px; border-radius: 18px; background: linear-gradient(160deg, var(--cf-surface-selected), var(--cf-surface-sunken)); border: 1px solid var(--cf-border); touch-action: pan-y; }
+.ixg-stage:focus-visible { outline: 3px solid var(--cf-focus); outline-offset: 2px; }
+.ixg-caption { display: grid; gap: 4px; width: 100%; max-width: 420px; text-align: center; }
+.ixg-count { color: var(--cf-brand-text); font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+.ixg-text { font-size: 16px; line-height: 23px; font-weight: 700; }
+
+.ixg-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.ixg-dots { display: flex; justify-content: center; gap: 2px; }
+.ixg-dots button { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.ixg-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--cf-border-strong); transition: width 0.2s ease, background 0.2s ease; }
+.ixg-dots button[aria-current="step"]::before { width: 20px; background: var(--cf-brand); }
+.ixg-dots button:focus-visible { outline: 2px solid var(--cf-focus); border-radius: 8px; }
+.ixg-actions { display: grid; gap: 8px; }
+
+.ixg-done { display: grid; gap: 12px; justify-items: center; padding: 20px 12px; text-align: center; font-size: 15.5px; line-height: 22px; }
+.ixg-done__check { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--cf-success-bg); color: var(--cf-success-text); border: 2px solid var(--cf-success-border); animation: ixg-pop 0.45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.ixg-done__check svg { width: 38px; height: 38px; stroke-dasharray: 30; stroke-dashoffset: 30; animation: ixg-draw 0.5s 0.2s ease-out forwards; }
+@keyframes ixg-draw { to { stroke-dashoffset: 0; } }
+@keyframes ixg-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---- Invite card ---- */
+.ixg-invite { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 44px 14px 14px; border-radius: 16px; background: var(--cf-surface); border: 1px solid var(--cf-border-selected); box-shadow: 0 4px 14px rgb(0 0 0 / 0.06); color: var(--cf-text); animation: ixg-rise 0.35s ease-out both; }
+.ixg-invite__icon { width: 44px; height: 44px; border-radius: 11px; }
+.ixg-invite__body { display: grid; gap: 4px; min-width: 0; }
+.ixg-invite__body strong { font-size: 15.5px; line-height: 21px; }
+.ixg-invite__body p { margin: 0; color: var(--cf-text-secondary); font-size: 14px; line-height: 20px; }
+.ixg-invite__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ixg-invite__close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--cf-text-secondary); cursor: pointer; }
+.ixg-invite__close svg { width: 18px; height: 18px; }
+.ixg-invite__close:focus-visible { outline: 3px solid var(--cf-focus); }
+@keyframes ixg-rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---- Sheet ---- */
+.ixg-sheet { position: fixed; inset: 0; z-index: 1200; display: grid; align-items: end; justify-items: center; }
+.ixg-sheet__scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.5); animation: ixg-fade 0.2s ease-out both; }
+.ixg-sheet__panel { position: relative; width: 100%; max-height: 94dvh; overflow: auto; overscroll-behavior: contain; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--cf-surface); box-shadow: 0 -10px 40px rgb(0 0 0 / 0.25); animation: ixg-up 0.3s cubic-bezier(.2, .9, .3, 1) both; }
+.ixg-sheet__close { top: 10px; right: 10px; z-index: 1; }
+@keyframes ixg-fade { from { opacity: 0; } }
+@keyframes ixg-up { from { transform: translateY(40px); opacity: 0; } }
+@media (min-width: 720px) {
+  .ixg-sheet { align-items: center; }
+  .ixg-sheet__panel { width: min(600px, calc(100vw - 48px)); border-radius: 22px; padding: 26px 26px 22px; }
+}
+
+/* ---- Animated scene ---- */
+.isc { --isc-loop: 3.6s; position: relative; flex: none; font-size: 9px; line-height: 1.25; color: #1d2621; user-select: none; }
+.isc--phone { width: 176px; height: 330px; padding: 7px; border-radius: 32px; background: #121614; box-shadow: 0 14px 30px rgb(0 0 0 / 0.22), inset 0 0 0 1.5px #3b423e; }
+.isc--phone::before { content: ""; position: absolute; top: 13px; left: 50%; width: 46px; height: 12px; margin-left: -23px; border-radius: 999px; background: #121614; z-index: 3; }
+.isc--computer { width: 300px; height: 200px; border-radius: 12px; background: linear-gradient(180deg, #cfd8e3, #aab6c4); box-shadow: 0 14px 30px rgb(0 0 0 / 0.2); padding: 0; overflow: hidden; }
+.isc-screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 26px; background: #f4f7f5; display: flex; flex-direction: column; }
+.isc--computer .isc-screen { border-radius: 12px; background: transparent; padding: 14px 16px 12px; }
+.isc-glyph { width: 13px; height: 13px; flex: none; }
+
+.isc-page { flex: 1; display: grid; align-content: start; gap: 6px; padding: 26px 9px 8px; background: #f4f7f5; }
+.isc--computer .isc-page { padding: 8px; }
+.isc-page__head { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #1d3a2d; }
+.isc-page__head img { width: 16px; height: 16px; border-radius: 4px; }
+.isc-page__card { height: 32px; border-radius: 8px; background: #fff; border: 1px solid #dce5e0; }
+.isc-page__card.is-short { height: 22px; width: 70%; }
+
+.isc-url { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 4px 8px; border-radius: 999px; background: #e7ebe9; color: #52645b; font-size: 8.5px; }
+.isc-safari-bar { display: grid; gap: 5px; padding: 6px 8px 12px; background: rgb(250 251 250 / 0.96); border-top: 1px solid #dfe5e2; }
+.isc-bar-row { display: flex; justify-content: space-between; align-items: center; padding: 0 10px; color: #2f6fe0; }
+.isc-chrome-bar { display: flex; align-items: center; gap: 6px; padding: 26px 8px 6px; background: #fff; border-bottom: 1px solid #e2e6e4; color: #3b3f3d; }
+.isc-chrome-bar--inapp { background: #f1f1f1; }
+.isc-x { font-size: 14px; line-height: 1; }
+.isc-samsung-bar { display: flex; justify-content: space-around; align-items: center; padding: 8px 6px 12px; background: #fff; border-top: 1px solid #e2e6e4; color: #3b3f3d; }
+
+.isc-popover { position: absolute; z-index: 2; display: grid; gap: 1px; min-width: 120px; padding: 4px; border-radius: 10px; background: #fff; box-shadow: 0 6px 22px rgb(0 0 0 / 0.22); }
+.isc-popover > span, .isc-sheet > span, .isc-macmenu > span { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border-radius: 6px; white-space: nowrap; }
+.isc-popover--bottom { right: 10px; bottom: 62px; }
+.isc-popover--top { right: 8px; top: 48px; }
+.isc-sheet { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 10px 8px 16px; border-radius: 16px 16px 0 0; background: #f2f2f6; box-shadow: 0 -6px 20px rgb(0 0 0 / 0.16); }
+.isc-sheet > span { background: #fff; }
+.isc-sheet__apps { display: flex; gap: 8px; padding: 2px 4px 8px; }
+.isc-sheet__apps span { width: 26px; height: 26px; border-radius: 7px; background: #dcdfe4; }
+.isc-sheet--full { top: 26px; border-radius: 14px 14px 0 0; align-content: start; gap: 10px; padding: 10px; }
+.isc-sheet__top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 8px; }
+.isc-sheet__top > b { text-align: center; line-height: 1.15; }
+.isc-link { color: #2f6fe0; }
+.isc-confirm { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 10px; background: #fff; }
+.isc-confirm b, .isc-confirm small { display: block; }
+.isc-confirm small { color: #6b7570; font-size: 7.5px; }
+.isc-appicon { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.2); }
+.isc-toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-radius: 10px; background: #fff; }
+.isc-toggle { width: 26px; height: 15px; border-radius: 999px; background: #34c759; position: relative; }
+.isc-toggle::after { content: ""; position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; }
+.isc-indent { padding-left: 14px !important; background: transparent !important; }
+.isc-dialog { position: absolute; z-index: 2; left: 10px; right: 10px; top: 32%; display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / 0.28); }
+.isc-dialog__actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.isc-dialog--desk { left: 50%; right: auto; top: 28%; width: 190px; margin-left: -95px; }
+.isc-dialog--anchored { top: 46px; left: auto; right: 22px; margin-left: 0; }
+.isc-btn { display: inline-block; padding: 4px 10px; border-radius: 6px; background: #2f6fe0; color: #fff; }
+
+.isc-home { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 34px; gap: 12px 10px; padding: 34px 12px 12px; align-content: start; background: linear-gradient(170deg, #9ec5b3, #5d8f7a 60%, #3d6a58); position: relative; }
+.isc-home__app { border-radius: 9px; background: rgb(255 255 255 / 0.55); }
+.isc-home__new { justify-self: center; }
+.isc-home__new .isc-appicon { width: 34px; height: 34px; border-radius: 9px; }
+.isc-home__label { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: #fff; font-weight: 700; font-size: 8.5px; text-shadow: 0 1px 2px rgb(0 0 0 / 0.4); }
+
+.isc-window { position: relative; flex: 1; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.22); }
+.isc-window__chrome { display: flex; align-items: center; gap: 4px; padding: 5px 6px; background: #eceff1; border-bottom: 1px solid #d6dadd; }
+.isc-window__chrome > i { width: 7px; height: 7px; border-radius: 50%; background: #ff5f57; flex: none; }
+.isc-window__chrome > i:nth-child(2) { background: #febc2e; }
+.isc-window__chrome > i:nth-child(3) { background: #28c840; }
+.isc-window__title { margin-left: 6px; font-size: 8.5px; }
+.isc-window__body { flex: 1; display: flex; }
+.isc-window__body .isc-page { flex: 1; }
+.isc-address { flex: 1; display: flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 4px 2px 0; border-radius: 999px; background: #fff; color: #3b3f3d; }
+.isc-address .isc-url { background: transparent; }
+.isc-macbar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 10px; height: 14px; padding: 0 10px; background: rgb(255 255 255 / 0.7); backdrop-filter: blur(4px); font-size: 8px; }
+.isc-macbar .is-open { padding: 0 4px; border-radius: 3px; background: #2f6fe0; color: #fff; }
+.isc-apple { width: 7px; height: 8px; border-radius: 3px 3px 4px 4px; background: #1d2621; }
+.isc-macmenu { position: absolute; z-index: 3; top: 14px; left: 52px; display: grid; gap: 1px; min-width: 112px; padding: 3px; border-radius: 6px; background: rgb(250 250 250 / 0.97); box-shadow: 0 8px 22px rgb(0 0 0 / 0.25); font-size: 8.5px; }
+.isc--computer .isc-macbar ~ .isc-window { margin-top: 6px; }
+.isc-dock { position: absolute; z-index: 2; left: 50%; bottom: 6px; display: flex; gap: 6px; padding: 4px 6px; margin-left: -70px; border-radius: 10px; background: rgb(255 255 255 / 0.5); backdrop-filter: blur(6px); }
+.isc-dock > span:not(.isc-hot) { width: 20px; height: 20px; border-radius: 6px; background: rgb(255 255 255 / 0.8); }
+.isc-dock .isc-appicon { width: 20px; height: 20px; border-radius: 6px; }
+
+/* Hot control + tap marker */
+.isc-hot { position: relative; display: inline-flex; align-items: center; gap: 6px; border-radius: 7px; }
+.isc-popover > .isc-hot, .isc-sheet > .isc-hot, .isc-macmenu > .isc-hot { padding: 6px 7px; font-weight: 800; background: #e6f0ff; color: #1f55c0; }
+.isc-macmenu > .isc-hot { background: #2f6fe0; color: #fff; }
+.isc-hot::after { content: ""; position: absolute; inset: -3px; border-radius: 9px; border: 2px solid #2f6fe0; opacity: 0; animation: isc-glow var(--isc-loop) ease-in-out infinite; pointer-events: none; }
+.isc-hot--second::after { animation-name: isc-glow-second; }
+.isc-tap { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 4; }
+.isc-finger { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / 0.55); border: 2px solid rgb(30 30 30 / 0.55); box-shadow: 0 3px 8px rgb(0 0 0 / 0.3); animation: isc-move var(--isc-loop) ease-in-out infinite; }
+.isc-cursor { position: absolute; left: -3px; top: -2px; width: 16px; height: 16px; fill: #111; stroke: #fff; stroke-width: 1.4; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); animation: isc-move var(--isc-loop) ease-in-out infinite; }
+.isc-ripple { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #2f6fe0; opacity: 0; animation: isc-ripple var(--isc-loop) ease-out infinite; }
+.isc-tap--first .isc-finger, .isc-tap--first .isc-cursor { animation-name: isc-move-first; }
+.isc-tap--first .isc-ripple { animation-name: isc-ripple-first; }
+.isc-hot--first::after { animation-name: isc-glow-first; }
+.isc-tap--second .isc-finger, .isc-tap--second .isc-cursor { animation-name: isc-move-second; }
+.isc-tap--second .isc-ripple { animation-name: isc-ripple-second; }
+
+@keyframes isc-move { 0% { opacity: 0; transform: translate(34px, 40px); } 18% { opacity: 1; } 42% { opacity: 1; transform: translate(0, 0) scale(1); } 50% { transform: scale(0.8); } 58% { transform: scale(1); opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+@keyframes isc-ripple { 0%, 48% { opacity: 0; transform: scale(0.4); } 52% { opacity: 0.9; } 75%, 100% { opacity: 0; transform: scale(1.8); } }
+@keyframes isc-glow { 0%, 40% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes isc-move-first { 0% { opacity: 0; transform: translate(34px, 40px); } 12% { opacity: 1; } 28% { opacity: 1; transform: translate(0, 0) scale(1); } 33% { transform: scale(0.8); } 38% { transform: scale(1); opacity: 1; } 44%, 100% { opacity: 0; } }
+@keyframes isc-ripple-first { 0%, 31% { opacity: 0; transform: scale(0.4); } 34% { opacity: 0.9; } 50%, 100% { opacity: 0; transform: scale(1.8); } }
+@keyframes isc-glow-first { 0%, 24% { opacity: 0; } 30%, 40% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes isc-move-second { 0%, 46% { opacity: 0; transform: translate(30px, 34px); } 54% { opacity: 1; } 72% { opacity: 1; transform: translate(0, 0) scale(1); } 78% { transform: scale(0.8); } 84% { transform: scale(1); opacity: 1; } 95%, 100% { opacity: 0; } }
+@keyframes isc-ripple-second { 0%, 76% { opacity: 0; transform: scale(0.4); } 79% { opacity: 0.9; } 95%, 100% { opacity: 0; transform: scale(1.8); } }
+@keyframes isc-glow-second { 0%, 68% { opacity: 0; } 74%, 94% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Things that appear after the first tap, or slide in when the step starts. */
+.isc-reveal { animation: isc-reveal var(--isc-loop) ease-out infinite; }
+@keyframes isc-reveal { 0%, 36% { opacity: 0; transform: translateY(6px); } 44%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.isc-slide { animation: isc-slide 0.5s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes isc-slide { from { transform: translateY(100%); } }
+.isc-slide-down { animation: isc-slide-down 0.35s ease-out both; }
+@keyframes isc-slide-down { from { opacity: 0; transform: translateY(-8px); } }
+.isc-pop { animation: isc-pop-in 0.6s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes isc-pop-in { from { opacity: 0; transform: scale(0.3); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ixg *, .ixg-invite, .ixg-sheet * { animation: none !important; transition: none !important; }
+  .isc-hot::after { opacity: 1; }
+  .isc-finger, .isc-cursor { opacity: 1; transform: none; }
+  .isc-tap--first .isc-finger, .isc-tap--first .isc-cursor { opacity: 0; }
+  .isc-reveal { opacity: 1; }
+  .ixg-done__check svg { stroke-dashoffset: 0; }
+}
+
+@media (min-width: 560px) {
+  .ixg-stage { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 20px; padding: 20px; }
+  .ixg-caption { text-align: left; }
+}
+.ixg-sheet .ixg-stage, .hb-root .ixg-stage { grid-template-columns: 1fr; justify-items: center; }
+.ixg-sheet .ixg-caption, .hb-root .ixg-caption { text-align: center; }
+@media (min-width: 720px) {
+  .ixg-sheet .ixg-stage { grid-template-columns: auto minmax(0, 1fr); justify-items: start; }
+  .ixg-sheet .ixg-caption { text-align: left; }
+}
+
+/* ---- /install-preview ---- */
+.ixg-preview { min-height: 100dvh; display: grid; gap: 18px; align-content: start; padding: 16px; background: var(--cf-canvas); color: var(--cf-text); font-family: var(--cf-font, system-ui); }
+.ixg-preview__bar { display: grid; gap: 10px; }
+.ixg-preview__bar h1 { margin: 0; font-size: 18px; }
+.ixg-preview__controls { display: grid; gap: 8px; font-size: 14px; }
+.ixg-preview__controls label { display: flex; gap: 8px; align-items: center; }
+.ixg-preview__col { display: grid; gap: 10px; align-content: start; }
+.ixg-preview__label { margin: 0; color: var(--cf-text-muted); font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+.ixg-preview__guide { padding: 18px; border-radius: 20px; background: var(--cf-surface); border: 1px solid var(--cf-border); }
+@media (min-width: 900px) {
+  .ixg-preview { grid-template-columns: 340px minmax(0, 640px); justify-content: center; padding: 28px; }
+  .ixg-preview__bar { grid-column: 1 / -1; }
+}
+.isc-chrome-bar + .isc-page { padding-top: 10px; }

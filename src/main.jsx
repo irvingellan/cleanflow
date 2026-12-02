@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './features/client-portal/clientPortal.css'
 import './features/checklists/checklistPhotoGallery.css'
 import './features/cleaner-hub/cleanerHub.css'
+import './features/install/installInvite.css'
 import './features/jobs/compactServiceLifecycle.css'
 import './features/jobs/serviceLifecycle.css'
 import './features/jobs/CleanerSelectionContext.css'
@@ -27,9 +28,15 @@ import './styles/devcenter.css'
 import { TranslationProvider } from './i18n/translations.js'
 import { EnvironmentBanner } from './components/EnvironmentBanner.jsx'
 import { installGlobalRuntimeErrorCapture, recordRuntimeError } from './features/telemetry/runtimeErrorCapture.js'
+import { captureInstallPrompt } from './features/install/installPrompt.js'
+import { detachManagerManifest } from './features/install/installEnvironment.js'
 
 preloadCurrentEntry()
 installGlobalRuntimeErrorCapture({ getEntry: currentEntryName })
+// The browser may offer its install dialog before the lazy entry mounts; keep it for later.
+captureInstallPrompt()
+// A link page (owner portal, report, checklist, offer) must not install as the manager app.
+detachManagerManifest(currentEntryName())
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -8,6 +8,8 @@ import { ClientReportView } from "../checklists/PublicClientReportPage.jsx";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
 import { getPublicClientPortal, getPublicClientPortalReport, publicClientPortalPhotoUrl } from "./clientPortalService.js";
 import { usePortalRead } from "./usePortalRead.js";
+import { InstallInviteCard, InstallSheet, useInstallInvite } from "../install/InstallInvite.jsx";
+import { installText } from "../install/installCopy.js";
 import "./clientPortal.css";
 
 const dayLocales = { en: "en-US", pt: "pt-BR", es: "es-ES" };
@@ -51,6 +53,10 @@ export function PublicClientPortalPage({ token }) {
 function PortalPage({ token }) {
   const { language, setLanguage, translate } = useTranslation();
   const [openJobId, setOpenJobId] = useState(null);
+  const [installOpen, setInstallOpen] = useState(false);
+  const closeInstall = useCallback(() => setInstallOpen(false), []);
+  // Link pages carry no app manifest, so the one-tap install never applies here.
+  const installInvite = useInstallInvite("client", { busy: Boolean(openJobId) });
   const read = useCallback((signal) => getPublicClientPortal(token, { signal }), [token]);
   const { data: portal, isLoading, errorKind, retry } = usePortalRead(read);
   const closeReport = useCallback(() => setOpenJobId(null), []);
@@ -123,7 +129,22 @@ function PortalPage({ token }) {
             </ul>
           </section>
         )}
+
+        {!installInvite.standalone && (
+          <footer className="client-portal__install">
+            <InstallInviteCard language={language} audience="client" invite={installInvite} iconSrc="/apple-touch-icon.png"
+              allowPrompt={false} onOpenGuide={() => setInstallOpen(true)} />
+            {!installInvite.visible && (
+              <button className="button button--secondary" type="button" onClick={() => setInstallOpen(true)}>
+                <Icon name="phone" size={18} />{installText(language, "menu.client")}
+              </button>
+            )}
+          </footer>
+        )}
       </article>
+      <InstallSheet open={installOpen} onClose={closeInstall} language={language} audience="client"
+        install={{ canPrompt: false, prompt: async () => "unavailable" }} iconSrc="/apple-touch-icon.png" appName="CleanFlow"
+        onDone={installInvite.done} />
     </main>
   );
 }
