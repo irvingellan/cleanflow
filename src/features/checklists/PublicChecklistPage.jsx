@@ -765,7 +765,7 @@ export function PublicChecklistPage({ token }) {
 
         {!isReadOnly && reviewHandoff}
       </section>
-      <ScrollToTopButton />
+      <ScrollToTopButton revealOnScrollUp />
     </main>
   );
 }

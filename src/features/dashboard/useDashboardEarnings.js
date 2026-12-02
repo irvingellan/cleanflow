@@ -10,8 +10,11 @@ export function clearDashboardEarningsCache() {
   cached = null;
 }
 
+/** Services still without an amount, split by why: hours to approve or a missing price. */
 function summary(close) {
-  return { period: close.period, overall: close.overall };
+  const pending = (close.jobs || []).filter((row) => row.clientCharge === null || row.cleanerPayout === null);
+  const hours = pending.filter((row) => row.attentionReasons?.includes("hours_review")).length;
+  return { period: close.period, overall: close.overall, pending: { hours, price: pending.length - hours } };
 }
 
 const systemClock = () => new Date();

@@ -111,8 +111,12 @@ day and a 28-service week both fill the screen evenly. Block order: needs attent
 ready to review, next 48 hours, recently completed, earnings, this week. Earnings and
 the week summary are rendered twice and CSS shows one: after the review queue on
 laptops, last elsewhere. Earnings (week and month) reuse the Weekly close model, so
-Home and Weekly close always show the same totals; unknown amounts read "Incomplete"
-with the known subtotal, never $0.
+Home and Weekly close always show the same totals. While a service has no amount yet
+(hours to approve, missing price) the period shows the known amounts, a "partial" tag
+and one note saying what is missing; unknown is never shown as $0.
+Needs attention covers the next 14 days. Services without a cleaner further out collapse
+into one planning line ("N services without a cleaner after DATE", link to Jobs), and
+the Needs assignment count turns orange only when something falls inside the 14 days.
 Blocks are `position: relative` so screen-reader-only text stays inside them in WebKit.
 
 ## 6. Motion

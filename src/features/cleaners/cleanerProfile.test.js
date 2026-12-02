@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cleanerToForm,
   createEmptyCleanerForm,
+  normalizeCleanerPhone,
   normalizeCleanerPreferredLanguage,
 } from "./cleanerProfile.js";
 
@@ -42,5 +43,15 @@ describe("Cleaner profile normalization", () => {
     ["fr", "en"],
   ])("uses a deterministic English compatibility fallback for %s", (value, expected) => {
     expect(normalizeCleanerPreferredLanguage(value)).toBe(expected);
+  });
+});
+
+describe("normalizeCleanerPhone", () => {
+  it("adds +1 to US numbers so the manager does not have to type it", () => {
+    expect(normalizeCleanerPhone("949 555 1234")).toBe("+19495551234");
+    expect(normalizeCleanerPhone("(949) 555-1234")).toBe("+19495551234");
+    expect(normalizeCleanerPhone("1 949 555 1234")).toBe("+19495551234");
+    expect(normalizeCleanerPhone("+55 84 99999 0000")).toBe("+5584999990000");
+    expect(normalizeCleanerPhone("555-010")).toBe("555010");
   });
 });

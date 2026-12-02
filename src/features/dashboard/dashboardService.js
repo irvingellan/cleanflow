@@ -10,6 +10,9 @@ const issueCandidateJobLimit = 10;
 const next48HoursJobLimit = 20;
 const recentlyCompletedJobLimit = 5;
 
+/** Services without a cleaner further out than this are planning, not today's attention. */
+export const assignmentHorizonDays = 14;
+
 function jobFromSnapshot(snapshot) {
   return normalizeJobRecord(snapshot.data(), snapshot.id);
 }
@@ -76,6 +79,19 @@ export function visibleDashboardCounts({ todayJobs, openJobs, inProgressJobs, co
     inProgress: inProgressJobs.length,
     completedToday: completedTodayJobs.length,
   };
+}
+
+/**
+ * Splits open services by the assignment horizon (today + 14 days, inclusive).
+ * A service with no date stays in view: it needs attention whatever its date.
+ */
+export function splitByAssignmentHorizon(openJobs, horizonEnd) {
+  const soon = [];
+  const later = [];
+  for (const job of openJobs) {
+    (job.scheduledDate && job.scheduledDate > horizonEnd ? later : soon).push(job);
+  }
+  return { soon, later };
 }
 
 export function composeAttentionJobCandidates(attentionJobs, next48HoursJobs) {
@@ -150,6 +166,8 @@ export async function getOperationalDashboard(observation = {}) {
     propertiesById,
   );
   const openJobs = visibleJobs(openJobsSnapshot).sort(sortByScheduledDateTime);
+  const assignmentHorizonEnd = localDateKey(addLocalDays(todayStart, assignmentHorizonDays));
+  const openByHorizon = splitByAssignmentHorizon(openJobs, assignmentHorizonEnd);
   const inProgressJobs = visibleJobs(inProgressSnapshot).sort(sortByScheduledDateTime);
   const recentlyCompletedJobs = visibleJobs(recentlyCompletedSnapshot)
     .slice(0, recentlyCompletedJobLimit);
@@ -218,8 +236,14 @@ export async function getOperationalDashboard(observation = {}) {
         completedTodayJobs,
       }),
       openIssues: issueGroups.flatMap(({ issues }) => issues).length,
+      needsAssignmentSoon: openByHorizon.soon.length,
     },
     attentionJobs,
+    laterAssignment: {
+      count: openByHorizon.later.length,
+      after: assignmentHorizonEnd,
+      firstDate: openByHorizon.later[0]?.scheduledDate ?? null,
+    },
     offersByJob: Object.fromEntries(
       offeredJobOffers.map(({ jobId, interestedOffers }) => [jobId, interestedOffers]),
     ),

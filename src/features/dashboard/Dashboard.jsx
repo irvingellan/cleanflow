@@ -62,6 +62,10 @@ export function Dashboard({
   const next48HoursJobs = dashboardData?.next48HoursJobs || [];
   const recentlyCompletedJobs = dashboardData?.recentlyCompletedJobs || [];
   const weeklySummary = dashboardData?.weeklySummary;
+  // Services without a cleaner beyond the 14-day horizon are planning: one line,
+  // not cards that push today's decisions down (they stay in Jobs and the count).
+  const laterAssignment = dashboardData?.laterAssignment;
+  const withinHorizon = (job) => !laterAssignment?.after || !job.scheduledDate || job.scheduledDate <= laterAssignment.after;
   // FB08/FB09: an interested answer is an open decision only while a spot is
   // free and the manager has not closed that invitation.
   const openInterest = (job) => (offersByJob[job.id] || []).filter(
@@ -80,7 +84,7 @@ export function Dashboard({
       openInterest(job).length === 0 &&
       pendingOffersByJob[job.id],
   );
-  const jobsNeedingAssignment = attentionJobs.filter(
+  const jobsNeedingAssignment = attentionJobs.filter(withinHorizon).filter(
     (job) =>
       job.operationalStatus === "UNASSIGNED" ||
       (job.operationalStatus === "OFFERED" &&
@@ -207,7 +211,7 @@ export function Dashboard({
           label={translate("dashboard.needsAssignment")}
           count={counts.needsAssignment || 0}
           icon="assignment"
-          tone={counts.needsAssignment ? "warning" : undefined}
+          tone={(counts.needsAssignmentSoon ?? counts.needsAssignment) ? "warning" : undefined}
           onClick={() => onShowJobsWithFilter("needs-assignment")}
         />
         <SummaryCard
@@ -277,6 +281,25 @@ export function Dashboard({
                   </button>
                 ))}
               </div>
+            )}
+
+            {laterAssignment?.count > 0 && (
+              <button className="cf-queue-row dashboard-later cf-tone--neutral" type="button"
+                onClick={() => onShowJobsWithFilter("needs-assignment")}>
+                <strong className="cf-queue-row__title">
+                  {translate(laterAssignment.count === 1 ? "dashboard.laterAssignmentOne" : "dashboard.laterAssignment", {
+                    count: laterAssignment.count, date: formatDate(laterAssignment.after, translate, language),
+                  })}
+                </strong>
+                {laterAssignment.firstDate && (
+                  <span className="cf-queue-row__detail">
+                    {translate("dashboard.laterAssignmentNext", { date: formatDate(laterAssignment.firstDate, translate, language) })}
+                  </span>
+                )}
+                <span className="cf-queue-row__action">
+                  {translate("dashboard.laterAssignmentAction")} <Icon name="arrowR" size={16} />
+                </span>
+              </button>
             )}
           </section>
 
