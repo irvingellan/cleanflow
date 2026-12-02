@@ -216,7 +216,7 @@ export function JobsPage({
               {translate("jobs.title")}
             </h2>
             {!isLoading && !hasError && (
-              <p className="cf-page-context">{translate("jobs.results", { count: sortedJobs.length })}</p>
+              <p className="cf-page-context">{translate(sortedJobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: sortedJobs.length })}</p>
             )}
           </div>
           <div className="cf-page-header__actions">
@@ -491,7 +491,7 @@ export function JobsPage({
       {!isLoading && !hasError && sortedJobs.length > 0 && (
         <>
           {!isPane && <p className="job-list__context visually-hidden">
-            {translate("jobs.results", { count: sortedJobs.length })}
+            {translate(sortedJobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: sortedJobs.length })}
           </p>}
           <div className="job-list cf-job-list">
             {sortedJobs.map((job) => (

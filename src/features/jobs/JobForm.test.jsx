@@ -276,6 +276,19 @@ describe("CreateCleaningForm", () => {
     expect(createJob).not.toHaveBeenCalled();
   });
 
+  it("does not create a service without a date", () => {
+    render(
+      <TranslationProvider>
+        <CreateCleaningForm onBack={vi.fn()} onCreated={vi.fn()}
+          properties={[{ id: "property-active", name: "Active House", active: true }]} />
+      </TranslationProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Property"), { target: { value: "property-active" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose the cleaning date.");
+    expect(createJob).not.toHaveBeenCalled();
+  });
+
   it("allows the 11:00 time to be changed or cleared before saving", async () => {
     createJob.mockResolvedValue({ id: "job-no-time" });
     render(
@@ -338,6 +351,7 @@ describe("CreateCleaningForm", () => {
     expect(screen.getByLabelText("Amount per cleaner (USD)")).toHaveValue(28);
     expect(screen.getByLabelText("Client price per hour")).toHaveValue(52.25);
     fireEvent.change(screen.getByLabelText("Cleaner pay method"), { target: { value: "HOURLY" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-09-15" } });
     fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
     await waitFor(() => expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
       // Switching cleaner pay to hourly prefills the standard $25 rate (Gabi, 2026-11-21).

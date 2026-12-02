@@ -513,7 +513,7 @@ body {
 @media (min-width: 2600px) {
   .cf-main__inner { padding-inline: 56px; }
   .cf-main--wide .cf-main__inner { max-width: 1560px; }
-  .cf-main--dashboard .cf-main__inner { max-width: 2240px; }
+  .cf-main--dashboard .cf-main__inner { max-width: 2200px; }
   .cf-main--workspace .cf-main__inner { max-width: 2080px; }
 }
 
@@ -679,7 +679,7 @@ body {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-top: 1px solid var(--cf-border);
   padding: 4px 4px max(6px, env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--cf-surface) 96%, transparent);
+  background: var(--cf-surface); /* solid: lists must not show through the bar */
 }
 
 .cf-tab {

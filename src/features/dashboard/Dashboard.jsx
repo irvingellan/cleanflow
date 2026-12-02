@@ -303,6 +303,9 @@ export function Dashboard({
               </div>
             </section>
           )}
+          {/* The week summary sits where the columns balance best: here on laptops
+              (two columns), last on phones and wide screens (see workspace.css). */}
+          <DashboardWeekSummary summary={weeklySummary} placement="laptop" />
         </div>
 
         <div className="cf-home__secondary">
@@ -382,10 +385,11 @@ export function Dashboard({
               </div>
             )}
           </section>
+
+          <DashboardWeekSummary summary={weeklySummary} placement="end" />
         </div>
       </div>
 
-      <DashboardWeekSummary summary={weeklySummary} />
       <ScrollToTopButton />
     </section>
   );
@@ -445,7 +449,7 @@ function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   );
 }
 
-function DashboardWeekSummary({ summary }) {
+function DashboardWeekSummary({ summary, placement }) {
   const { language, translate } = useTranslation();
 
   if (!summary) {
@@ -465,9 +469,9 @@ function DashboardWeekSummary({ summary }) {
   const maxDailyLoad = Math.max(1, ...summary.dailyLoad.map(({ count }) => count));
 
   return (
-    <section className="dashboard-week" aria-labelledby="this-week-title">
+    <section className={`dashboard-week dashboard-week--${placement}`} aria-labelledby={`this-week-title-${placement}`}>
       <div className="dashboard-week__header">
-        <h3 id="this-week-title">
+        <h3 id={`this-week-title-${placement}`}>
           <OperationalIcon name="calendar" />
           {translate("dashboard.thisWeek")}
         </h3>

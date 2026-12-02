@@ -183,37 +183,76 @@ button.summary-card:hover {
   }
 }
 
-/* ---------- Home grid ---------- */
+/* ---------- Home grid ----------
+   Blocks, in reading order: needs attention, ready to review, next 48 hours,
+   recently completed, this week. The two wrappers only group them in the
+   markup; the page lays the blocks out directly. The week summary is rendered
+   in two places and only one shows: after the review queue on laptops (two
+   columns balance best that way), last everywhere else. */
+.cf-home__primary,
+.cf-home__secondary { display: contents; }
+
+/* Phone and tablet: one column. */
 .cf-home__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 20px;
 }
 
-.cf-home__primary,
-.cf-home__secondary {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
-}
+.cf-home__grid .dashboard-week { margin-top: 0; }
+.cf-home__grid .dashboard-week--laptop { display: none; }
 
-@media (max-width: 1099px) {
+/* Laptop and up: columns that balance themselves by height. A quiet week and a
+   28-service week both fill the screen evenly instead of one long column next
+   to an empty one. A block never splits across columns. */
+@media (min-width: 1100px) {
   .cf-home__grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: block;
+    column-count: 2;
+    column-gap: 20px;
   }
+
+  .cf-home__grid .cf-block,
+  .cf-home__grid .dashboard-week {
+    break-inside: avoid;
+    margin: 0 0 20px;
+  }
+
+  /* position: relative keeps screen-reader-only text (absolutely positioned)
+     inside its block: without it WebKit places that text below the columns
+     and adds about 1,300 px of empty page under the dashboard. */
+  .cf-home__grid .cf-block { display: block; position: relative; }
+  .cf-home__grid .dashboard-week { position: relative; }
+
+  .cf-home__grid .dashboard-week--laptop { display: grid; }
+  .cf-home__grid .dashboard-week--end { display: none; }
+
+  /* Narrow week card: metrics 2 x 2 on top, daily bars below. */
+  .cf-home__grid .dashboard-week { grid-template-columns: minmax(0, 1fr); }
+  .cf-home__grid .dashboard-week__bar { max-width: 40px; }
 }
 
-/* Wide screens: three columns (attention · next 48 hours · recently completed). */
 @media (min-width: 1800px) {
   .cf-home__grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-count: 3;
+    column-gap: 24px;
   }
 
-  .cf-home__secondary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+  .cf-home__grid .dashboard-week--laptop { display: none; }
+  .cf-home__grid .dashboard-week--end { display: grid; }
+
+  .cf-home__grid .cf-block,
+  .cf-home__grid .dashboard-week { margin-bottom: 24px; }
+}
+
+/* Ultrawide desk monitors are read from further away: one step larger text
+   (all type is in rem). The page grows in margin, not in card width. */
+@media (min-width: 2600px) {
+  html:has(.cf-app) { font-size: 18px; }
+  .cf-home__grid { column-gap: 28px; }
+  .cf-home__grid .cf-block,
+  .cf-home__grid .dashboard-week { margin-bottom: 28px; }
 }
 
 /* Short laptop screens: same layout, tighter spacing. */
@@ -259,6 +298,12 @@ button.summary-card:hover {
 
 .cf-home__grid .cf-block__subtitle {
   color: var(--cf-text-secondary);
+}
+
+/* A narrow column wraps the subtitle, never the "View all" button. */
+.cf-home__grid .cf-block__header > .button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .cf-home__grid .cf-empty {

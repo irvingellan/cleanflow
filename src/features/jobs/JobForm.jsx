@@ -106,6 +106,13 @@ export function CreateCleaningForm({
       return;
     }
 
+    // The form is noValidate (own messages), so the date needs its own check:
+    // a service without a date never reaches the agenda.
+    if (!formValues.scheduledDate) {
+      setSaveError(translate("jobs.dateRequired"));
+      return;
+    }
+
     const prices = readJobPriceForm(formValues);
     const notes = formValues.notes.trim();
 

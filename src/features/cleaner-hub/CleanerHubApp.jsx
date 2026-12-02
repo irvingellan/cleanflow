@@ -807,6 +807,7 @@ function AccessCode({ t, onRedeem, platform, displayMode, installPrompt, initial
 function FirstRun({ t, hub, platform, displayMode, installPrompt, onDone }) {
   const steps = displayMode === "standalone" ? ["schedule", "reopen"] : ["schedule", "install", "reopen"];
   const [step, setStep] = useState(0);
+  const [skippedInstall, setSkippedInstall] = useState(false);
   const id = steps[step];
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
@@ -816,15 +817,18 @@ function FirstRun({ t, hub, platform, displayMode, installPrompt, onDone }) {
     <div className="hb-screen hb-onb">
       <div className="hb-onb-progress" aria-label={t("hb.onb.progress", { n: step + 1, total: steps.length })}>{steps.map((key, index) => <span key={key} className={index <= step ? "is-on" : ""} />)}</div>
       {id === "install"
-        ? <InstallGuide t={t} platform={platform} displayMode={displayMode} installPrompt={installPrompt} onInstalled={next} onSkip={next} />
+        ? <InstallGuide t={t} platform={platform} displayMode={displayMode} installPrompt={installPrompt} onInstalled={next} onSkip={() => { setSkippedInstall(true); next(); }} />
         : (
           <>
             <h2 ref={heading} tabIndex={-1}>{t(`hb.onb.${id}.title`)}</h2>
-            <p className="hb-onb-body">{t(`hb.onb.${id}.body`)}</p>
+            {id !== "reopen" && <p className="hb-onb-body">{t(`hb.onb.${id}.body`)}</p>}
             {id === "schedule" && (preview.length
               ? <ul className="hb-jobs hb-onb-jobs">{preview.map((entry) => <JobCard key={entry.id} t={t} entry={entry} onOpen={() => {}} />)}</ul>
               : <div className="hb-onb-note tone-info"><HubIcon name="calendar" size={18} /><p>{t("hb.onb.schedule.empty")}</p></div>)}
-            {id === "reopen" && <div className="hb-onb-note tone-info"><span className="ig-art-icon">CF</span><p>{t("hb.onb.reopen.body")}</p></div>}
+            {/* One sentence, and the right one: the Home Screen icon only exists if she installed. */}
+            {id === "reopen" && (skippedInstall
+              ? <div className="hb-onb-note tone-info"><HubIcon name="message" size={18} /><p>{t("hb.onb.reopen.link")}</p></div>
+              : <div className="hb-onb-note tone-info"><span className="ig-art-icon">CF</span><p>{t("hb.onb.reopen.body")}</p></div>)}
             <div className="hb-onb-actions">
               <button type="button" className="cfv2-button cfv2-button-primary mw-btn mw-btn-block" onClick={next}>{t(step === steps.length - 1 ? "hb.onb.finish" : "hb.onb.continue")}</button>
             </div>
@@ -1008,7 +1012,7 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
             <NotificationInboxBadge inbox={inbox} language={t.lang} className="mw-badge" />
           </button>
         )}
-        <span className={`hb-barchip hb-fresh is-${freshChip}`} role="status"><HubIcon name={freshChip === "live" ? "checkCircle" : freshChip === "loading" ? "refresh" : "alert"} size={14} />{t(`hb.fresh.chip.${freshChip}`)}</span>
+        <span className={`hb-barchip hb-fresh is-${freshChip}`} role="status"><HubIcon name={freshChip === "live" ? "checkCircle" : freshChip === "loading" ? "refresh" : "alert"} size={14} /><span className="hb-fresh__label">{t(`hb.fresh.chip.${freshChip}`)}</span></span>
       </>}
       tabs={onboardingDone && (
         <nav className="hb-tabs" aria-label={t("hb.tabs")}>

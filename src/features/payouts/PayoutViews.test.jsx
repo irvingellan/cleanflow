@@ -64,3 +64,17 @@ it("shows missing agreement amounts for review without offering a payment action
   expect(screen.getByText("Example Missing Terms")).toBeInTheDocument();
   expect(screen.queryByRole("checkbox")).toBeNull();
 });
+
+it("clears the select-a-service error once a service is picked and dates by service day", () => {
+  localStorage.setItem("cleanflow-language", "en");
+  render(<TranslationProvider><PayoutReview cleaner={{ id: "first", name: "Example First" }}
+    jobs={[{ id: "one", propertyName: "Example Property", cleanerPayout: 110, scheduledDate: "2026-12-04",
+      completedAt: "done-earlier" }]}
+    formatPrice={value => value.toFixed(2)} formatDate={value => `day ${value}`} formatCreatedAt={String} /></TranslationProvider>);
+  expect(screen.getByText("day 2026-12-04")).toBeInTheDocument();
+  expect(screen.getByText("Selected total")).toBeInTheDocument();
+  fireEvent.submit(screen.getByRole("checkbox", { name: /Example Property/ }).form);
+  expect(screen.getByText("Select at least one service.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Example Property/ }));
+  expect(screen.queryByText("Select at least one service.")).not.toBeInTheDocument();
+});
