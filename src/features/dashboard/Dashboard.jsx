@@ -19,6 +19,7 @@ import {
   formatShortWeekday,
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
+import { DashboardEarnings } from "./DashboardEarnings.jsx";
 
 export function Dashboard({
   dashboardData,
@@ -32,6 +33,8 @@ export function Dashboard({
   notices,
   onOpenNotice,
   onShowInbox,
+  earnings,
+  onOpenEarnings,
 }) {
   const { language } = useTranslation();
 
@@ -303,8 +306,9 @@ export function Dashboard({
               </div>
             </section>
           )}
-          {/* The week summary sits where the columns balance best: here on laptops
-              (two columns), last on phones and wide screens (see workspace.css). */}
+          {/* Earnings and the week summary sit where the columns balance best: here on
+              laptops (two columns), last on phones and wide screens (see workspace.css). */}
+          <DashboardEarnings earnings={earnings} placement="laptop" onOpen={onOpenEarnings} />
           <DashboardWeekSummary summary={weeklySummary} placement="laptop" />
         </div>
 
@@ -386,6 +390,7 @@ export function Dashboard({
             )}
           </section>
 
+          <DashboardEarnings earnings={earnings} placement="end" onOpen={onOpenEarnings} />
           <DashboardWeekSummary summary={weeklySummary} placement="end" />
         </div>
       </div>

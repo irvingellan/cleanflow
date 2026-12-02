@@ -201,7 +201,7 @@ button.summary-card:hover {
 }
 
 .cf-home__grid .dashboard-week { margin-top: 0; }
-.cf-home__grid .dashboard-week--laptop { display: none; }
+.cf-home__grid :is(.dashboard-week--laptop, .dashboard-earnings--laptop) { display: none; }
 
 /* Laptop and up: columns that balance themselves by height. A quiet week and a
    28-service week both fill the screen evenly instead of one long column next
@@ -214,7 +214,8 @@ button.summary-card:hover {
   }
 
   .cf-home__grid .cf-block,
-  .cf-home__grid .dashboard-week {
+  .cf-home__grid .dashboard-week,
+  .cf-home__grid .dashboard-earnings {
     break-inside: avoid;
     margin: 0 0 20px;
   }
@@ -223,10 +224,11 @@ button.summary-card:hover {
      inside its block: without it WebKit places that text below the columns
      and adds about 1,300 px of empty page under the dashboard. */
   .cf-home__grid .cf-block { display: block; position: relative; }
-  .cf-home__grid .dashboard-week { position: relative; }
+  .cf-home__grid :is(.dashboard-week, .dashboard-earnings) { position: relative; }
 
   .cf-home__grid .dashboard-week--laptop { display: grid; }
-  .cf-home__grid .dashboard-week--end { display: none; }
+  .cf-home__grid .dashboard-earnings--laptop { display: block; }
+  .cf-home__grid :is(.dashboard-week--end, .dashboard-earnings--end) { display: none; }
 
   /* Narrow week card: metrics 2 x 2 on top, daily bars below. */
   .cf-home__grid .dashboard-week { grid-template-columns: minmax(0, 1fr); }
@@ -239,11 +241,13 @@ button.summary-card:hover {
     column-gap: 24px;
   }
 
-  .cf-home__grid .dashboard-week--laptop { display: none; }
+  .cf-home__grid :is(.dashboard-week--laptop, .dashboard-earnings--laptop) { display: none; }
   .cf-home__grid .dashboard-week--end { display: grid; }
+  .cf-home__grid .dashboard-earnings--end { display: block; }
 
   .cf-home__grid .cf-block,
-  .cf-home__grid .dashboard-week { margin-bottom: 24px; }
+  .cf-home__grid .dashboard-week,
+  .cf-home__grid .dashboard-earnings { margin-bottom: 24px; }
 }
 
 /* Ultrawide desk monitors are read from further away: one step larger text
@@ -252,7 +256,8 @@ button.summary-card:hover {
   html:has(.cf-app) { font-size: 18px; }
   .cf-home__grid { column-gap: 28px; }
   .cf-home__grid .cf-block,
-  .cf-home__grid .dashboard-week { margin-bottom: 28px; }
+  .cf-home__grid .dashboard-week,
+  .cf-home__grid .dashboard-earnings { margin-bottom: 28px; }
 }
 
 /* Short laptop screens: same layout, tighter spacing. */
@@ -592,6 +597,141 @@ button.summary-card:hover {
 .cf-compact-row > span:nth-of-type(1) { grid-area: date; color: var(--cf-text-muted); font-size: var(--cf-text-sm); }
 .cf-compact-row > span:nth-of-type(2) { grid-area: cleaner; color: var(--cf-text-secondary); font-size: var(--cf-text-sm); }
 .cf-compact-row small { grid-area: time; color: var(--cf-text-muted); font-size: var(--cf-text-xs); text-align: right; }
+
+/* ---------- Earnings (week and month) ----------
+   Same card as the week summary. The two periods sit side by side when the card
+   is wide enough, stacked otherwise. Gross margin leads; unknown amounts read
+   "Incomplete" with the known subtotal, never $0. */
+.dashboard-earnings {
+  container-type: inline-size;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-xl);
+  padding: 16px 18px;
+  background: var(--cf-surface);
+}
+
+.dashboard-earnings__header { margin-bottom: 12px; }
+
+.dashboard-earnings__header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.dashboard-earnings__header h3 .mw-icon,
+.dashboard-earnings__header h3 svg { color: var(--cf-text-muted); }
+
+.dashboard-earnings__periods {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+@container (min-width: 520px) {
+  .dashboard-earnings__periods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.dashboard-earnings__period {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--cf-surface-subtle);
+}
+
+.dashboard-earnings__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.dashboard-earnings__head strong { font-size: 0.9375rem; }
+
+.dashboard-earnings__head span {
+  color: var(--cf-text-muted);
+  font-size: var(--cf-text-sm);
+}
+
+.dashboard-earnings__figures {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.dashboard-earnings__figures > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dashboard-earnings__figures dt {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.dashboard-earnings__figures dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.dashboard-earnings__margin {
+  border-bottom: 1px solid var(--cf-divider);
+  padding-bottom: 8px;
+}
+
+.dashboard-earnings__margin dt {
+  color: var(--cf-text);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.dashboard-earnings__margin dd {
+  color: var(--cf-success-text);
+  font-size: 1.375rem;
+  font-weight: 760;
+  letter-spacing: -0.01em;
+}
+
+.dashboard-earnings__incomplete {
+  display: grid;
+  justify-items: end;
+  color: var(--cf-warning-text);
+}
+
+.dashboard-earnings__margin .dashboard-earnings__incomplete { font-size: 1rem; }
+
+.dashboard-earnings__incomplete small {
+  color: var(--cf-text-muted);
+  font-size: var(--cf-text-xs);
+  font-weight: 600;
+}
+
+.dashboard-earnings__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.dashboard-earnings__foot small { color: var(--cf-text-muted); font-size: var(--cf-text-xs); }
+
+.dashboard-earnings__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--cf-text-secondary);
+}
 
 /* ---------- Week summary ---------- */
 .dashboard-week {

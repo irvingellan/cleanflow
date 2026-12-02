@@ -42,7 +42,8 @@ export function shiftServiceWeek(start, delta) {
   return serviceWeekForDate(dateString(dateNumber(week.start) + delta * 7 * dayMilliseconds));
 }
 
-export function previousServiceWeek(now = new Date()) {
+/** Today's service date (YYYY-MM-DD) on the business's clock (Pacific time). */
+export function serviceToday(now = new Date()) {
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
     throw new RangeError("A valid clock is required.");
   }
@@ -50,7 +51,24 @@ export function previousServiceWeek(now = new Date()) {
     timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(now);
   const part = (type) => parts.find((entry) => entry.type === type).value;
-  return shiftServiceWeek(`${part("year")}-${part("month")}-${part("day")}`, -1);
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+export function previousServiceWeek(now = new Date()) {
+  return shiftServiceWeek(serviceToday(now), -1);
+}
+
+/** Monday to Sunday of the current service week. */
+export function currentServiceWeek(now = new Date()) {
+  return serviceWeekForDate(serviceToday(now));
+}
+
+/** First to last day of the current service month (always within the 31-day limit). */
+export function currentServiceMonth(now = new Date()) {
+  const [year, month] = serviceToday(now).split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pad = (value) => String(value).padStart(2, "0");
+  return servicePeriod({ start: `${year}-${pad(month)}-01`, end: `${year}-${pad(month)}-${pad(lastDay)}` });
 }
 
 function money(value) {

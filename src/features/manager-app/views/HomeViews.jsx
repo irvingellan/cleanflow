@@ -1,6 +1,7 @@
 import { NotificationInbox } from "../../notifications/NotificationInbox.jsx";
 import { notificationInboxEnabled } from "../../notifications/notificationInboxMode.js";
 import { Dashboard } from "../../dashboard/Dashboard.jsx";
+import { useDashboardEarnings } from "../../dashboard/useDashboardEarnings.js";
 
 /** The home screens of the manager application: the Inbox and the Dashboard. */
 export function HomeViews({
@@ -22,7 +23,13 @@ export function HomeViews({
   showJobsWithFilter,
   openInboxItemFromHome,
   setView,
+  showWeeklyCloseFor,
 }) {
+  const earnings = useDashboardEarnings({ enabled: view === "dashboard" });
+  const refreshHome = () => {
+    refreshDashboard();
+    earnings.reload();
+  };
   return (
     <>
       {notificationInboxEnabled() && view === "notification-inbox" && (
@@ -36,13 +43,15 @@ export function HomeViews({
           isLoading={isLoadingDashboard}
           hasError={hasDashboardError}
           translate={translate}
-          onRefresh={refreshDashboard}
+          onRefresh={refreshHome}
           onOpenJob={openDashboardJob}
           onShowJobs={showJobs}
           onShowJobsWithFilter={showJobsWithFilter}
           notices={notificationInboxEnabled() && inbox.state === "ready" ? inbox.items : []}
           onOpenNotice={openInboxItemFromHome}
           onShowInbox={notificationInboxEnabled() ? () => setView("notification-inbox") : null}
+          earnings={earnings}
+          onOpenEarnings={showWeeklyCloseFor}
         />
       )}
     </>
