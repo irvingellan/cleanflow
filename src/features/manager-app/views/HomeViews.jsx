@@ -25,7 +25,9 @@ export function HomeViews({
   setView,
   showWeeklyCloseFor,
 }) {
-  const earnings = useDashboardEarnings({ enabled: view === "dashboard" });
+  // Earnings read only after the dashboard's own read has landed, so the queue
+  // a manager acts on always loads first.
+  const earnings = useDashboardEarnings({ enabled: view === "dashboard" && Boolean(dashboardData) });
   const refreshHome = () => {
     refreshDashboard();
     earnings.reload();
