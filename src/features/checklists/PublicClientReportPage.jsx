@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Icon } from "../../components/Icon.jsx";
 import { PhotoLightbox } from "../../components/PhotoLightbox.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
-import { languageOptions, useTranslation } from "../../i18n/translations.js";
+import { useTranslation } from "../../i18n/translations.js";
 import { formatChecklistInventoryAnswer, withChecklistInventoryMessages } from "../../i18n/checklistInventoryMessages.js";
 import { formatDate } from "../../lib/presentation.js";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
 import { checklistDefinitionText, withServiceTypeChecklistMessages } from "./serviceTypeChecklistMessages.js";
 import { getPublicClientReport, publicClientReportPhotoUrl } from "./clientReportService.js";
+import { LanguagePicker } from "./LanguagePicker.jsx";
 
 function textFor(entry, translate) {
   return checklistDefinitionText(translate, entry?.labelKey || "clientReport.checklistItem", entry?.label);
@@ -114,39 +116,34 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
     <main className="public-offer-page checklist-public-page client-report-page">
       <article className="panel public-checklist client-report" aria-labelledby="client-report-title">
         <header className="public-checklist__header client-report__header">
-          <div>
-            {onBack && <button className="button button--text client-report__back" type="button" onClick={onBack}>‹ {translate("clientPortal.backToList")}</button>}
-            <p className="client-report__badge">{translate("clientReport.completedBadge")}</p>
-            <h1 id="client-report-title" className="panel__title">{translate(report.titleKey || "clientReport.title")}</h1>
-            {report.propertyName && <p className="client-report__property">{report.propertyName}</p>}
-            <p className="public-checklist__context">{serviceTypeLabel(language, report.serviceType)}</p>
-            {report.serviceDate && <p className="public-checklist__context">{formatDate(report.serviceDate, translate, language)}</p>}
+          {onBack && <button className="button client-report__back" type="button" onClick={onBack}><Icon name="chevronL" size={18} />{translate("clientPortal.backToList")}</button>}
+          <div className="public-checklist__topline">
+            <p className="client-report__badge"><Icon name="checkCircle" size={16} /><span>{translate("clientReport.completedBadge")}</span></p>
+            <LanguagePicker language={language} setLanguage={setLanguage} translate={translate} />
           </div>
-          <div className="client-report__header-actions">
-            <label className="public-checklist__language">
-              <span>{translate("common.language")}</span>
-              <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-                {languageOptions.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
-              </select>
-            </label>
-            <button className="button client-report__print" type="button" onClick={() => window.print()}>
-              {translate("clientReport.print")}
-            </button>
-          </div>
+          <h1 id="client-report-title" className="panel__title">{translate(report.titleKey || "clientReport.title")}</h1>
+          {report.propertyName && <p className="client-report__property public-checklist__property">{report.propertyName}</p>}
+          <ul className="public-checklist__facts">
+            {report.serviceDate && <li className="public-checklist__context"><Icon name="calendar" size={16} /><span>{formatDate(report.serviceDate, translate, language)}</span></li>}
+            <li className="public-checklist__context"><Icon name="spark" size={16} /><span>{serviceTypeLabel(language, report.serviceType)}</span></li>
+          </ul>
+          <button className="button client-report__print" type="button" onClick={() => window.print()}>
+            <Icon name="printer" size={18} />{translate("clientReport.print")}
+          </button>
         </header>
 
         {summary && (
           <dl className="client-report__summary" aria-label={translate("clientReport.summaryLabel")}>
             <div>
-              <dt>{translate("clientReport.summaryTasks")}</dt>
+              <dt><span className="client-report__summary-icon" aria-hidden="true"><Icon name="clipCheck" size={18} /></span>{translate("clientReport.summaryTasks")}</dt>
               <dd>{jump("client-report-tasks", translate("clientReport.summaryTasksValue", { done: summary.tasksDone, total: summary.tasksTotal - summary.tasksNotApplicable }), report.sections?.length > 0 || report.inventoryItems?.length > 0, true)}</dd>
             </div>
             <div>
-              <dt>{translate("clientReport.summaryPhotos")}</dt>
+              <dt><span className="client-report__summary-icon" aria-hidden="true"><Icon name="camera" size={18} /></span>{translate("clientReport.summaryPhotos")}</dt>
               <dd>{jump("client-report-photos", summary.photoCount, photos.length > 0)}</dd>
             </div>
             <div className={summary.restockCount > 0 ? "is-attention" : ""}>
-              <dt>{translate("clientReport.summaryRestock")}</dt>
+              <dt><span className="client-report__summary-icon" aria-hidden="true"><Icon name="package" size={18} /></span>{translate("clientReport.summaryRestock")}</dt>
               <dd>{jump("client-report-attention", summary.restockCount, restock.length > 0)}</dd>
             </div>
           </dl>
@@ -154,21 +151,21 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
 
         {report.managerNote && (
           <section className="client-report__note" aria-labelledby="client-report-note-title">
-            <h2 id="client-report-note-title">{translate("clientReport.managerNoteTitle")}</h2>
+            <h2 id="client-report-note-title"><Icon name="message" size={18} />{translate("clientReport.managerNoteTitle")}</h2>
             <p>{report.managerNote}</p>
           </section>
         )}
 
         {(report.issueNotes || restock.length > 0) && (
           <section className="client-report__section client-report__attention" id="client-report-attention" tabIndex={-1}>
-            <h2>{translate("clientReport.attentionTitle")}</h2>
+            <h2><Icon name="alert" size={18} />{translate("clientReport.attentionTitle")}</h2>
             {report.issueNotes && <p>{report.issueNotes}</p>}
             {restock.length > 0 && (
               <>
                 <h3>{translate("clientReport.restockTitle")}</h3>
                 <ul>
                   {restock.map((item, index) => (
-                    <li key={textFor(item, translate) + index}>
+                    <li key={textFor(item, translate) + index} data-restock="true">
                       <span>{textFor(item, translate)}</span>
                       <strong>{formatChecklistInventoryAnswer(translate, item.answer, item.quantity)}</strong>
                     </li>
@@ -181,7 +178,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
 
         {photos.length > 0 && (
           <section className="client-report__section" id="client-report-photos" tabIndex={-1}>
-            <h2>{translate("clientReport.photosTitle", { count: photos.length })}</h2>
+            <h2><Icon name="camera" size={18} />{translate("clientReport.photosTitle", { count: photos.length })}</h2>
             <ul className="client-report__gallery">
               {photos.map((item, index) => (
                 <li key={item.evidenceId || "single"}>
@@ -197,7 +194,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
 
         {report.generalNotes && (
           <section className="client-report__section">
-            <h2>{translate("clientReport.notes")}</h2>
+            <h2><Icon name="message" size={18} />{translate("clientReport.notes")}</h2>
             <p>{report.generalNotes}</p>
           </section>
         )}
@@ -205,7 +202,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
         {(report.sections?.length > 0 || report.inventoryItems?.length > 0) && (
           <section className="client-report__section" id="client-report-tasks" tabIndex={-1}>
             <div className="client-report__tasks-header">
-              <h2>{translate("clientReport.allTasksTitle")}</h2>
+              <h2><Icon name="list" size={18} />{translate("clientReport.allTasksTitle")}</h2>
               <button className="button button--text client-report__toggle" type="button" aria-expanded={showAllTasks}
                 onClick={() => setShowAllTasks((value) => !value)}>
                 {translate(showAllTasks ? "clientReport.hideTasks" : "clientReport.showTasks")}
@@ -218,7 +215,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
                   <h3>{checklistDefinitionText(translate, section.titleKey || "clientReport.checklistSection", section.title)}</h3>
                   <ul>
                     {section.items?.map((item, itemIndex) => (
-                      <li key={textFor(item, translate) + itemIndex}>
+                      <li key={textFor(item, translate) + itemIndex} data-answer={item.answer}>
                         <span>{textFor(item, translate)}</span>
                         <strong>{translate("checklists.answer" + item.answer)}</strong>
                       </li>
@@ -231,7 +228,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
                   <h3>{translate("clientReport.inventory")}</h3>
                   <ul>
                     {report.inventoryItems.map((item, index) => (
-                      <li key={textFor(item, translate) + index}>
+                      <li key={textFor(item, translate) + index} data-answer={item.answer} data-restock={restockAnswers.has(item.answer) || undefined}>
                         <span>{textFor(item, translate)}</span>
                         <strong>{formatChecklistInventoryAnswer(translate, item.answer, item.quantity)}</strong>
                       </li>

@@ -8,13 +8,14 @@ import {
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { withChecklistInventoryMessages } from "../../i18n/checklistInventoryMessages.js";
-import { languageOptions, usePublicTranslation } from "../../i18n/translations.js";
+import { usePublicTranslation } from "../../i18n/translations.js";
 import { formatDate } from "../../lib/presentation.js";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
 import { checklistDefinitionText, withServiceTypeChecklistMessages } from "./serviceTypeChecklistMessages.js";
 import { checklistSaveStates, usePublicChecklistDraft } from "./usePublicChecklistDraft.js";
 import { useChecklistPhotoGallery } from "./useChecklistPhotoGallery.js";
 import { ChecklistPhotoGallery } from "./ChecklistPhotoGallery.jsx";
+import { LanguagePicker } from "./LanguagePicker.jsx";
 import {
   publicChecklistEvidenceUrl,
   uploadPublicChecklistEvidence,
@@ -42,6 +43,16 @@ const saveStateKeys = {
   [checklistSaveStates.READY_FOR_REVIEW]: "checklists.readyForReview",
 };
 
+const saveStateIcons = {
+  [checklistSaveStates.SAVED]: "check",
+  [checklistSaveStates.SAVING]: "refresh",
+  [checklistSaveStates.OFFLINE_PENDING]: "alert",
+  [checklistSaveStates.CONFLICT]: "alert",
+  [checklistSaveStates.UNAVAILABLE]: "alert",
+  [checklistSaveStates.RETRY]: "alert",
+  [checklistSaveStates.READY_FOR_REVIEW]: "checkCircle",
+};
+
 // Phase 5D.1 intentionally supports one frozen pilot evidence requirement only.
 const pilotPhotoRequirementId = "living-belongings";
 
@@ -49,7 +60,7 @@ const pilotPhotoRequirementId = "living-belongings";
 function SectionCount({ done, total, translate }) {
   if (!total) return null;
   return <span className={`public-checklist__count${done === total ? " is-complete" : ""}`}>
-    {done === total && <span aria-hidden="true">✓ </span>}{translate("checklists.sectionProgress", { done, total })}
+    {done === total && <Icon name="check" size={14} />}{translate("checklists.sectionProgress", { done, total })}
   </span>;
 }
 
@@ -238,6 +249,7 @@ function ReviewHandoff({ checklist, saveState, isSubmittingReview, reviewError, 
   if (isReady) {
     return (
       <section className="public-checklist__review-state" aria-live="polite">
+        <span className="public-checklist__review-mark" aria-hidden="true"><Icon name="check" size={26} /></span>
         <h2>{translate("checklists.readyForReview")}</h2>
         <p className="public-checklist__receipt">{translate("checklists.submissionReceipt")}</p>
         <p>{translate("checklists.readyForReviewReadOnly")}</p>
@@ -258,7 +270,7 @@ function ReviewHandoff({ checklist, saveState, isSubmittingReview, reviewError, 
           {!canSubmit && <p className="public-checklist__review-help">{translate("checklists.readyForReviewSaveFirst")}</p>}
           {showReviewError && <p className="form-error" role="alert">{reviewErrorMessage(reviewError, translate)}</p>}
           <div className={highlightSend ? "public-checklist__send-emphasis" : "public-checklist__send-slot"}>
-            <button className="button" type="button" disabled={!canSubmit} onClick={() => {
+            <button className="button button--primary" type="button" disabled={!canSubmit} onClick={() => {
               check(() => {
                 setIsConfirming(true);
                 if (highlightSend) requestAnimationFrame(() => {
@@ -278,7 +290,7 @@ function ReviewHandoff({ checklist, saveState, isSubmittingReview, reviewError, 
           <p>{translate("checklists.readyForReviewConfirmBody")}</p>
           {showReviewError && <p className="form-error" role="alert">{reviewErrorMessage(reviewError, translate)}</p>}
           <div className="public-checklist__review-actions">
-            <button className="button" type="button" disabled={isSubmittingReview} onClick={() => {
+            <button className="button button--primary" type="button" disabled={isSubmittingReview} onClick={() => {
               check(onSubmit);
             }}>
               {isSubmittingReview ? translate("checklists.sendForReviewSending") : translate("checklists.sendForReview")}
@@ -302,7 +314,8 @@ function SaveStatus({ saveState, hasRecoveryWarning, isResolvingConflict, onSave
   return (
     <aside className={`public-checklist__save-status public-checklist__save-status--${saveState.toLowerCase()}`} aria-live="polite">
       <p role={isUnavailable || isConflict ? "alert" : "status"}>
-        {translate(saveStateKeys[saveState] || "checklists.saveStateSaving")}
+        <Icon name={saveStateIcons[saveState] || "refresh"} size={16} />
+        <span>{translate(saveStateKeys[saveState] || "checklists.saveStateSaving")}</span>
       </p>
       {isConflict && <p className="public-checklist__conflict-help">{translate("checklists.conflictLocalPreserved")}</p>}
       <div className="public-checklist__save-actions">
@@ -502,32 +515,20 @@ export function PublicChecklistPage({ token }) {
     <main className="public-offer-page checklist-public-page">
       <section className="panel public-checklist" aria-labelledby="public-checklist-title">
         <header className="public-checklist__header">
-          <div>
-            <p className="public-checklist__brand"><span className="public-checklist__mark" aria-hidden="true"><Icon name="broom" size={14} /></span>CleanFlow</p>
-            <h1 id="public-checklist-title" className="panel__title">{translate("checklists.publicTitle")}</h1>
-            {checklist.propertyName && <p className="public-checklist__context">{checklist.propertyName}</p>}
-            <p className="public-checklist__context">{serviceTypeLabel(language, checklist.serviceType)}</p>
-            {checklist.scheduledDate && <p className="public-checklist__context">{formatDate(checklist.scheduledDate, translate, language)}{checklist.scheduledStart ? ` · ${checklist.scheduledStart}` : ""}</p>}
-            {checklist.assignedCleanerName && <p className="public-checklist__context">{translate("jobs.assignedCleaner")}: {checklist.assignedCleanerName}</p>}
+          <div className="public-checklist__topline">
+            <p className="public-checklist__brand"><span className="public-checklist__mark" aria-hidden="true"><Icon name="broom" size={16} /></span>CleanFlow</p>
+            <LanguagePicker language={language} setLanguage={setLanguage} translate={translate} />
           </div>
-          <label className="public-checklist__language">
-            <span>{translate("common.language")}</span>
-            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-              {languageOptions.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
-            </select>
-          </label>
+          <h1 id="public-checklist-title" className="panel__title">{translate("checklists.publicTitle")}</h1>
+          {checklist.propertyName && <p className="public-checklist__context public-checklist__property">{checklist.propertyName}</p>}
+          <ul className="public-checklist__facts">
+            {checklist.scheduledDate && <li className="public-checklist__context"><Icon name="calendar" size={16} /><span>{formatDate(checklist.scheduledDate, translate, language)}{checklist.scheduledStart ? ` · ${checklist.scheduledStart}` : ""}</span></li>}
+            <li className="public-checklist__context"><Icon name="spark" size={16} /><span>{serviceTypeLabel(language, checklist.serviceType)}</span></li>
+            {checklist.assignedCleanerName && <li className="public-checklist__context"><Icon name="user" size={16} /><span>{translate("jobs.assignedCleaner")}: {checklist.assignedCleanerName}</span></li>}
+          </ul>
         </header>
 
-        <SaveStatus
-          saveState={saveState}
-          hasRecoveryWarning={hasRecoveryWarning}
-          isResolvingConflict={isResolvingConflict}
-          onSaveNow={saveNow}
-          onDiscard={discardLocalChanges}
-          onReapply={reapplyLocalChanges}
-          translate={translate}
-        />
-
+        <div className="public-checklist__bar">
         {!isReadOnly && (() => {
           const tasks = checklist.sections.flatMap((section) => section.items);
           const inventory = checklist.inventoryItems || [];
@@ -540,11 +541,23 @@ export function PublicChecklistPage({ token }) {
             <progress max={total} value={done} aria-label={translate("checklists.overallProgress", { done, total })} />
           </div>;
         })()}
+        <SaveStatus
+          saveState={saveState}
+          hasRecoveryWarning={hasRecoveryWarning}
+          isResolvingConflict={isResolvingConflict}
+          onSaveNow={saveNow}
+          onDiscard={discardLocalChanges}
+          onReapply={reapplyLocalChanges}
+          translate={translate}
+        />
+        </div>
 
         {isReadOnly && reviewHandoff}
 
         {!isReadOnly && (
-          <section className="public-checklist__completion" aria-labelledby="checklist-completion-title" aria-live="polite">
+          <section className="public-checklist__completion" aria-labelledby="checklist-completion-title" aria-live="polite"
+            data-tone={isSubmittingReview ? "pending" : missingItems.length > 0 ? "todo" : failedPhotos > 0 ? "attention"
+              : saveState === checklistSaveStates.SAVED && sendingPhotos === 0 && !(isV2 && (gallery.pendingCount > 0 || gallery.refreshing)) ? "ready" : "pending"}>
             <h2 id="checklist-completion-title">{translate(isSubmittingReview ? "checklists.sendForReviewSending" : missingItems.length > 0
               ? "checklists.completionIncomplete"
               : failedPhotos > 0 ? "checklists.completionPhotosFailed"
@@ -570,14 +583,14 @@ export function PublicChecklistPage({ token }) {
 
         {checklist.cleanerInstructions && (
           <section className="public-checklist__instructions" aria-labelledby="public-checklist-instructions-title">
-            <h2 id="public-checklist-instructions-title">{translate("checklists.cleanerInstructions")}</h2>
+            <h2 id="public-checklist-instructions-title"><Icon name="info" size={18} />{translate("checklists.cleanerInstructions")}</h2>
             <p>{checklist.cleanerInstructions}</p>
           </section>
         )}
 
         {!isReadOnly && hasAttemptedValidation && (
           <section className="public-checklist__validation-summary" aria-labelledby="public-checklist-validation-title" role="status">
-            <h2 id="public-checklist-validation-title">{translate("checklists.reviewValidationTitle")}</h2>
+            <h2 id="public-checklist-validation-title"><Icon name="alert" size={18} />{translate("checklists.reviewValidationTitle")}</h2>
             {missingItems.length > 0 ? (
               <>
                 <p>{translate("checklists.reviewValidationSummary", {
