@@ -1,0 +1,107 @@
+{
+  "functions": {
+    "source": "functions"
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "hosting": {
+    "public": "dist-demo",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      ".DS_Store",
+      "**/.DS_Store"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/public-offer",
+        "function": {
+          "functionId": "publicOffer",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/public-checklist",
+        "function": {
+          "functionId": "publicChecklist",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/client-report",
+        "function": {
+          "functionId": "publicClientReport",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/client-portal",
+        "function": {
+          "functionId": "publicClientPortal",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/agenda",
+        "destination": "/agenda.html"
+      },
+      {
+        "source": "/agenda/",
+        "destination": "/agenda.html"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "emulators": {
+    "functions": {
+      "host": "127.0.0.1",
+      "port": 22381
+    },
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 22382,
+      "websocketPort": 22383
+    },
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 22384
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 22385
+    },
+    "hosting": {
+      "host": "127.0.0.1",
+      "port": 22386
+    },
+    "hub": {
+      "host": "127.0.0.1",
+      "port": 22387
+    },
+    "logging": {
+      "host": "127.0.0.1",
+      "port": 22388
+    },
+    "eventarc": {
+      "host": "127.0.0.1",
+      "port": 22389
+    },
+    "tasks": {
+      "host": "127.0.0.1",
+      "port": 22390
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}

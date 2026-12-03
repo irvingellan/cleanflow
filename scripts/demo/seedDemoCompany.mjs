@@ -84,6 +84,7 @@ export function demoDocuments(company) {
   return documents;
 }
 
+/** Whether the demo company already exists. Anything there without the demo marker is refused. */
 async function assertDemoOrganization(db, org) {
   const snapshot = await db.doc(`organizations/${org}`).get();
   if (snapshot.exists && snapshot.get("demo") !== true) fail(`organizations/${org} exists and is not a demo company. Nothing was changed.`);
@@ -91,6 +92,7 @@ async function assertDemoOrganization(db, org) {
     const children = await db.doc(`organizations/${org}`).listCollections();
     if (children.length > 0) fail(`organizations/${org} has data but no demo marker. Nothing was changed.`);
   }
+  return snapshot.exists;
 }
 
 async function demoManagerAccount(auth, password) {
@@ -108,14 +110,21 @@ async function demoManagerAccount(auth, password) {
 /** Removes the previous demo company (only a company marked as demo) and writes a fresh one. */
 export async function seedDemoCompany({ db, auth }, command, { password } = {}) {
   const { org, today, project } = command;
-  await assertDemoOrganization(db, org);
+  const exists = await assertDemoOrganization(db, org);
   const company = buildDemoCompany({ organizationId: org, today });
   const documents = demoDocuments(company);
   if (!command.apply) return { company, documents, written: 0 };
 
-  await db.recursiveDelete(db.doc(`organizations/${org}`));
+  // A reset keeps the company document and its managers, and removes everything else.
+  // The company is never deleted as a whole: with Functions running, schedule triggers
+  // may write into it again while it is being removed.
+  for (const child of await db.doc(`organizations/${org}`).listCollections()) {
+    if (child.id !== "members") await db.recursiveDelete(child);
+  }
   const uid = await demoManagerAccount(auth, password);
-  await provisionOrganization({ db, auth }, { project, action: "create", org, uid, name: demoCompanyName, apply: true });
+  await provisionOrganization({ db, auth }, exists
+    ? { project, action: "add-manager", org, uid, apply: true }
+    : { project, action: "create", org, uid, name: demoCompanyName, apply: true });
   await db.doc(`organizations/${org}`).set({ demo: true }, { merge: true });
 
   let written = 0;

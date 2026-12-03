@@ -145,11 +145,12 @@ export function buildDemoCompany({ organizationId = demoOrganizationId, today, h
   for (let day = -historyDays; day <= futureDays; day += 1) {
     const dateKey = dateKeyPlus(today, day);
     const weekday = new Date(`${dateKey}T12:00:00Z`).getUTCDay();
-    for (const [propertyId, propertyName, clientId, serviceType, clientPrice, cleanerPay, perWeek] of properties) {
+    for (const [index, [propertyId, propertyName, clientId, serviceType, clientPrice, cleanerPay, perWeek]] of properties.entries()) {
       // Short-term rentals turn over on weekends too; offices only on weekdays.
       const weekend = weekday === 0 || weekday === 6;
       if (propertyId.startsWith("oakline") && weekend) continue;
-      if (random() >= perWeek / 7) continue;
+      // Today always has work on the board: the first homes are always scheduled.
+      if (!(day === 0 && index < 4) && random() >= perWeek / 7) continue;
       const cleaner = pick(cleanerRecords);
       const id = `${propertyId}-${dateKey}`;
       const job = {

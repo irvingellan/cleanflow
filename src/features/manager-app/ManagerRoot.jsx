@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ManagerAccessBoundary } from "../auth/ManagerAccessBoundary.jsx";
+import { DemoCompanyBanner } from "../demo/DemoAccess.jsx";
+import { isDemoOrganization } from "../demo/demoAccess.js";
 import { AuthenticationLoading, ManagerLogin } from "../auth/ManagerSignIn.jsx";
 import { signOutManager } from "../auth/authService.js";
 import { useOrganizationScope } from "../auth/useOrganizationScope.js";
@@ -60,6 +62,7 @@ export function ManagerRoot() {
 
   return (
     <ThemeProvider>
+      <DemoCompanyBanner visible={isDemoOrganization(currentOrganizationId())} />
       <ManagerAccessBoundary
         key={`${authUser.uid}:${currentOrganizationId()}`}
         user={authUser}

@@ -1,3 +1,4 @@
 .environment-banner { position: sticky; top: 0; z-index: 100; padding: 12px 16px; text-align: center; background: #582f00; color: #fff6dc; font-weight: 800; letter-spacing: 0.06em; }
+.environment-banner--demo { position: static; background: #1f3b5c; color: #eef5ff; }
 .developer-environment { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 .developer-environment small { overflow-wrap: anywhere; }
