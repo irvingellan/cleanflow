@@ -818,6 +818,14 @@ test("the demo Functions serve only the configured demo company, and only when i
     await expectEnding("startDemoCleanerSession", managerRequest("org-b", {}, { claim: "org-a" }), "permission-denied", "org-b manager with a forged org-a claim");
     await expectEnding("startDemoCleanerSession", managerRequest(defaultOrganization, {}), "failed-precondition", "default company manager");
     await expectEnding("startDemoCleanerSession", cleanerRequest("org-a", {}), "permission-denied", "org-a cleaner");
+
+    // The hourly cap: once it is reached, no new visitor account is made.
+    const { demoVisitsPerHour } = await import("../functions/src/demoCompany.js");
+    const hour = new Date().toISOString().slice(0, 13).replace(/[^0-9]/g, "");
+    await admin.doc(`organizations/org-a/demoVisits/${hour}`).set({ count: demoVisitsPerHour });
+    const members = (await admin.collection("organizations/org-a/members").get()).size;
+    await expectEnding("startDemoVisit", { data: {} }, "resource-exhausted", "over the hourly cap");
+    assert.equal((await admin.collection("organizations/org-a/members").get()).size, members, "no account past the cap");
     assert.deepEqual(await everything({ except: "org-a" }), outside, "the demo Functions change nothing outside the demo company");
   } finally {
     if (previous === undefined) delete process.env.DEMO_ORGANIZATION_ID;

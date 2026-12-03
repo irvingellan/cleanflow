@@ -74,6 +74,7 @@ describe("demo phone", () => {
   it("is the demo phone only as the named frame of a same-origin page in a demo build", () => {
     expect(isDemoPhoneFrame(frame(), access)).toBe(true);
     expect(isDemoPhoneFrame(frame(), null)).toBe(false);
+    expect(isDemoPhoneFrame(frame(), demoAccess({}))).toBe(false);
     expect(isDemoPhoneFrame(frame({ name: "other" }), access)).toBe(false);
     const top = frame();
     top.parent = top;

@@ -72,7 +72,7 @@ async function signIn({ email, password: secret }) {
   clients.push({ app, firestore });
   const { user } = await signInWithEmailAndPassword(clientAuth, email, secret);
   const { claims } = await user.getIdTokenResult(true);
-  return { firestore, org: organizationIdFromClaims(claims) };
+  return { firestore, uid: user.uid, org: organizationIdFromClaims(claims) };
 }
 
 before(async () => {
@@ -164,6 +164,16 @@ test("each company's manager sees only her own company, under the real Rules", a
     { organizationId: defaultOrganizationId, name: "Planted", active: true }), { code: "permission-denied" });
   await assert.rejects(setDoc(doc(current.firestore, "organizations", demoOrganizationId, "properties", "planted"),
     { organizationId: demoOrganizationId, name: "Planted", active: true }), { code: "permission-denied" });
+
+  // A demo manager (as every visitor is) cannot touch the visit counter, her own membership or
+  // the company document that marks the demo and names its phone cleaner.
+  const hour = "2026120212";
+  await assert.rejects(getDocFromServer(doc(demo.firestore, "organizations", demoOrganizationId, "demoVisits", hour)), { code: "permission-denied" });
+  await assert.rejects(setDoc(doc(demo.firestore, "organizations", demoOrganizationId, "demoVisits", hour), { count: 0 }), { code: "permission-denied" });
+  await assert.rejects(setDoc(doc(demo.firestore, "organizations", demoOrganizationId, "members", demo.uid),
+    { role: "MANAGER", active: true, organizationId: defaultOrganizationId }), { code: "permission-denied" });
+  await assert.rejects(setDoc(doc(demo.firestore, "organizations", demoOrganizationId),
+    { demo: true, demoPhoneCleanerId: "another-cleaner" }, { merge: true }), { code: "permission-denied" });
 });
 
 test("the demo data is fictional: reserved phone numbers, example e-mails and an invented city", () => {

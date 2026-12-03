@@ -165,7 +165,7 @@
 }
 
 /* Wide screens: the phone sits beside the manager screen. */
-@media (min-width: 1200px) {
+@media (min-width: 1400px) {
   body.has-demo-phone { padding-right: 380px; }
 
   .demo-phone__launcher { display: none; }
@@ -186,12 +186,12 @@
 
 /* With the phone beside it, the manager screen is 380 px narrower than the window, so the
    layouts the app keys to a window under 1100 px apply up to a 1480 px window. */
-@media (min-width: 1200px) and (max-width: 1479.98px) {
+@media (min-width: 1400px) and (max-width: 1479.98px) {
   body.has-demo-phone .cf-pulse { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 
 /* Narrow screens: a button opens the phone full screen. */
-@media (max-width: 1199.98px) {
+@media (max-width: 1399.98px) {
   .demo-phone__launcher {
     position: fixed;
     right: 16px;

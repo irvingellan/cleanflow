@@ -31,11 +31,14 @@ npm run demo:reset
 A reset signs everyone out of the demo company and removes every visitor account. Stop with
 Ctrl+C. Stopping also discards everything.
 
+A reset rewrites about 1,450 documents, and the Functions then work through their triggers for a
+few minutes. Until they finish, the phone can be slow to sign in and its notifications can lag.
+
 ## The cleaner's phone
 
 Only for the demo company, a phone is drawn beside the manager screen. It is the real cleaner
 app, in a frame, signed in as the demo cleaner. A switch shows the property owner's portal.
-Below 1200 px wide the phone becomes a "See the cleaner's phone" button that opens it full screen.
+Below 1400 px wide (where the manager screen would get too narrow) the phone becomes a "See the cleaner's phone" button that opens it full screen.
 
 - **Separate sign-ins.** The manager page uses the default Firebase app; the phone uses its own
   named app (`demo-cleaner-phone`) with session-only storage. A real cleaner session in the
