@@ -49,28 +49,15 @@ export function CleanerProfileForm({
     const internalNotes = formValues.internalNotes.trim();
     const paymentContact = formValues.paymentContact.trim();
 
-    if (!name) {
-      setFormError(translate("cleaners.nameRequired"));
-      return;
-    }
-
-    if (!phone) {
-      setFormError(translate("cleaners.phoneRequired"));
-      return;
-    }
-
-    if (phone && !/^\+\d{7,15}$/.test(phone)) {
-      setFormError(translate("cleaners.phoneInvalid"));
-      return;
-    }
-
-    if (!supportedCleanerLanguages.includes(formValues.preferredLanguage)) {
-      setFormError(translate("cleaners.preferredLanguageRequired"));
-      return;
-    }
-
-    if (!supportedCleanerTeamTypes.includes(formValues.teamType)) {
-      setFormError(translate("cleaners.teamTypeInvalid"));
+    // Every problem is listed at once, so the form is fixed in one pass.
+    const errors = [];
+    if (!name) errors.push(translate("cleaners.nameRequired"));
+    if (!phone) errors.push(translate("cleaners.phoneRequired"));
+    else if (!/^\+\d{7,15}$/.test(phone)) errors.push(translate("cleaners.phoneInvalid"));
+    if (!supportedCleanerLanguages.includes(formValues.preferredLanguage)) errors.push(translate("cleaners.preferredLanguageRequired"));
+    if (!supportedCleanerTeamTypes.includes(formValues.teamType)) errors.push(translate("cleaners.teamTypeInvalid"));
+    if (errors.length) {
+      setFormError(errors.join(" "));
       return;
     }
 

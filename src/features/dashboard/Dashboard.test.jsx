@@ -193,3 +193,28 @@ describe("Dashboard near-term cleaner attention", () => {
     expect(screen.getByRole("button", { name: "Back to top" })).toBeVisible();
   });
 });
+
+describe("assignment horizon", () => {
+  it("keeps far services out of Needs attention, sums them in one planning line and keeps the count calm", () => {
+    const onShowJobsWithFilter = vi.fn();
+    const far = { id: "far", propertyName: "Far house", scheduledDate: "2027-05-16", operationalStatus: "UNASSIGNED" };
+    function Harness() {
+      const { translate } = useTranslation();
+      return (
+        <Dashboard translate={translate} onShowJobsWithFilter={onShowJobsWithFilter} onRefresh={vi.fn()} onOpenJob={vi.fn()} onShowJobs={vi.fn()}
+          dashboardData={{
+            counts: { needsAssignment: 9, needsAssignmentSoon: 0 },
+            attentionJobs: [far],
+            laterAssignment: { count: 9, after: "2026-12-16", firstDate: "2027-05-16" },
+          }} />
+      );
+    }
+    localStorage.setItem("cleanflow-language", "en");
+    render(<TranslationProvider><Harness /></TranslationProvider>);
+    expect(screen.queryByText("Far house")).not.toBeInTheDocument();
+    const line = screen.getByRole("button", { name: /9 services without a cleaner after/ });
+    fireEvent.click(line);
+    expect(onShowJobsWithFilter).toHaveBeenCalledWith("needs-assignment");
+    expect(document.querySelector(".summary-card--warning")).toBeNull();
+  });
+});

@@ -11,7 +11,7 @@ const overall = (values = {}) => ({
 const week = { period: { start: "2026-11-30", end: "2026-12-06" }, overall: overall() };
 const month = { period: { start: "2026-12-01", end: "2026-12-31" }, overall: overall({
   completedServiceCount: 1, grossOperationalMargin: null, clientCharges: null, knownGrossOperationalMargin: 75, knownClientCharges: 185,
-}) };
+}), pending: { hours: 1, price: 0 } };
 
 beforeEach(() => {
   localStorage.setItem("cleanflow-language", "en");
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 describe("DashboardEarnings", () => {
-  it("shows week and month margin, charges and cleaner pay, and never turns unknown into $0", () => {
+  it("shows week and month totals; a service without an amount yields the known amount, a partial tag and one note", () => {
     const onOpen = vi.fn();
     render(<TranslationProvider><DashboardEarnings placement="end" onOpen={onOpen}
       earnings={{ status: "ready", week, month, reload: vi.fn() }} /></TranslationProvider>);
@@ -28,8 +28,9 @@ describe("DashboardEarnings", () => {
     expect(screen.getByText("$555.00")).toBeInTheDocument();
     expect(screen.getByText("3 completed services")).toBeInTheDocument();
     expect(screen.getByText("1 completed service")).toBeInTheDocument();
-    expect(screen.getAllByText("Incomplete")).toHaveLength(2);
-    expect(screen.getByText("Known so far: $75.00")).toBeInTheDocument();
+    expect(screen.getByText("$75.00")).toBeInTheDocument();
+    expect(screen.getAllByText("partial")).toHaveLength(1);
+    expect(screen.getByText("1 service still without an amount: hours to approve")).toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /See details for This month/ }));
     expect(onOpen).toHaveBeenCalledWith(month.period);

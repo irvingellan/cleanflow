@@ -124,4 +124,19 @@ describe("ScrollToTopButton", () => {
     rerender(<TranslationProvider><ScrollToTopButton threshold={700} /></TranslationProvider>);
     expect(screen.queryByRole("button", { name: "Back to top" })).not.toBeInTheDocument();
   });
+
+  it("with revealOnScrollUp shows only while scrolling back up past the threshold", () => {
+    let scrollY = 0;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => scrollY });
+    render(<TranslationProvider><ScrollToTopButton threshold={100} revealOnScrollUp /></TranslationProvider>);
+    const button = () => screen.queryByRole("button", { name: /back to top/i });
+    scrollY = 900; fireEvent.scroll(window);
+    expect(button()).not.toBeInTheDocument();
+    scrollY = 700; fireEvent.scroll(window);
+    expect(button()).toBeInTheDocument();
+    scrollY = 1200; fireEvent.scroll(window);
+    expect(button()).not.toBeInTheDocument();
+    scrollY = 50; fireEvent.scroll(window);
+    expect(button()).not.toBeInTheDocument();
+  });
 });
