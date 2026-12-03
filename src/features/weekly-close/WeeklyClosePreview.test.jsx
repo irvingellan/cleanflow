@@ -45,7 +45,9 @@ describe("Weekly Close manager preview", () => {
     };
     const model = buildWeeklyClose({ weekStart, jobs: [
       { ...base, id: "missing-charge" },
-      { ...base, id: "unknown-payment", schemaVersion: 2, assignedCleanerIds: ["cleaner"], clientPrice: 200 },
+      // A legacy "paid" mark on a team Job without a recorded payout keeps its payment unknown.
+      { ...base, id: "unknown-payment", schemaVersion: 2, assignedCleanerIds: ["cleaner"], clientPrice: 200,
+        payoutPaidAt: new Date("2026-09-23T12:00:00Z") },
     ], cleanerNamesById: { cleaner: "Example Cleaner" } });
     expect(model.overall).toMatchObject({ attentionCount: 2, missingGrossMarginCount: 1 });
     loadWeeklyClose.mockResolvedValueOnce(model);

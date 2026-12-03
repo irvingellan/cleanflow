@@ -53,7 +53,8 @@ describe("Weekly Close read-only service boundary", () => {
     const result = await loadWeeklyClose(period);
     expect(getPayoutEvidenceForJobs).toHaveBeenCalledExactlyOnceWith([job, team]);
     expect(getServerRecordsById).toHaveBeenCalledExactlyOnceWith("cleanflow-demo", "cleaners", ["cleaner", "a", "b"]);
-    expect(result.jobs.find((row) => row.id === "team").payoutStatus).toBe("UNKNOWN");
+    // No payment recorded for the team yet: its known shares are outstanding (never "paid").
+    expect(result.jobs.find((row) => row.id === "team").payoutStatus).toBe("OUTSTANDING");
     expect(result.overall.completedServiceCount).toBe(2);
   });
 

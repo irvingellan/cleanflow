@@ -26,8 +26,16 @@ function normalizedCleanerProfileOption(value, supportedValues) {
   return supportedValues.includes(value) ? value : "";
 }
 
+/**
+ * Gabi's cleaners mostly have US numbers: a 10-digit number (or 11 digits
+ * starting with 1) gets +1 automatically, so nobody has to type the +.
+ * Anything else keeps what was typed and must start with + to be valid.
+ */
 export function normalizeCleanerPhone(phone) {
-  return phone.trim().replace(/[\s()-]/g, "");
+  const compact = phone.trim().replace(/[\s().-]/g, "");
+  if (/^\d{10}$/.test(compact)) return `+1${compact}`;
+  if (/^1\d{10}$/.test(compact)) return `+${compact}`;
+  return compact;
 }
 
 export function createEmptyCleanerForm() {

@@ -31,10 +31,25 @@ import { filterArchivedRecords } from "../../lib/archiveState.js";
 import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
 import {
   composeAttentionJobCandidates,
+  splitByAssignmentHorizon,
   filterVisibleActiveJobs,
   getOperationalDashboard,
   visibleDashboardCounts,
 } from "./dashboardService.js";
+
+describe("splitByAssignmentHorizon", () => {
+  it("keeps services up to the horizon (and undated ones) in view and sets later ones aside", () => {
+    const jobs = [
+      { id: "past", scheduledDate: "2026-11-20" },
+      { id: "edge", scheduledDate: "2026-12-16" },
+      { id: "undated" },
+      { id: "later", scheduledDate: "2027-05-16" },
+    ];
+    const { soon, later } = splitByAssignmentHorizon(jobs, "2026-12-16");
+    expect(soon.map((job) => job.id)).toEqual(["past", "edge", "undated"]);
+    expect(later.map((job) => job.id)).toEqual(["later"]);
+  });
+});
 
 describe("composeAttentionJobCandidates", () => {
   it("keeps bounded stale attention work while adding current assignment candidates", () => {

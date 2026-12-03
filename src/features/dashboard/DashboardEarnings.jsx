@@ -12,40 +12,51 @@ function periodLabel({ start, end }, language) {
   return `${format.format(new Date(`${start}T00:00:00Z`))} – ${format.format(new Date(`${end}T00:00:00Z`))}`;
 }
 
-function Amount({ value, known, language, translate }) {
-  if (value !== null && value !== undefined) return <dd data-numeric>{money(value, language)}</dd>;
-  return (
-    <dd className="dashboard-earnings__incomplete">
-      {translate("dashboard.earnings.incomplete")}
-      {known !== null && known !== undefined && <small>{translate("dashboard.earnings.known", { amount: money(known, language) })}</small>}
-    </dd>
-  );
+/** The confirmed total, or the amount known so far (the period is tagged "partial"); never $0 for unknown. */
+function Amount({ value, known, language }) {
+  return <dd data-numeric>{money(value ?? known ?? 0, language)}</dd>;
+}
+
+function pendingNotes(summary, translate) {
+  const { overall, pending = { hours: 0, price: 0 } } = summary;
+  const complete = [overall.grossOperationalMargin, overall.clientCharges, overall.cleanerPayoutTotal]
+    .every((value) => value !== null && value !== undefined);
+  if (complete) return [];
+  const notes = [];
+  if (pending.hours) notes.push(translate(pending.hours === 1 ? "dashboard.earnings.pendingHoursOne" : "dashboard.earnings.pendingHours", { count: pending.hours }));
+  if (pending.price) notes.push(translate(pending.price === 1 ? "dashboard.earnings.pendingPriceOne" : "dashboard.earnings.pendingPrice", { count: pending.price }));
+  return notes.length ? notes : [translate("dashboard.earnings.pendingOther")];
 }
 
 function EarningsPeriod({ titleKey, summary, onOpen, language, translate }) {
   const { overall, period } = summary;
   const range = periodLabel(period, language);
   const count = overall.completedServiceCount;
+  const notes = pendingNotes(summary, translate);
   return (
     <div className="dashboard-earnings__period">
       <div className="dashboard-earnings__head">
-        <strong>{translate(titleKey)}</strong>
+        <strong>
+          {translate(titleKey)}
+          {notes.length > 0 && <span className="dashboard-earnings__tag">{translate("dashboard.earnings.partial")}</span>}
+        </strong>
         <span>{range}</span>
       </div>
       <dl className="dashboard-earnings__figures">
         <div className="dashboard-earnings__margin">
           <dt>{translate("dashboard.earnings.margin")}</dt>
-          <Amount value={overall.grossOperationalMargin} known={overall.knownGrossOperationalMargin} language={language} translate={translate} />
+          <Amount value={overall.grossOperationalMargin} known={overall.knownGrossOperationalMargin} language={language} />
         </div>
         <div>
           <dt>{translate("dashboard.earnings.charges")}</dt>
-          <Amount value={overall.clientCharges} known={overall.knownClientCharges} language={language} translate={translate} />
+          <Amount value={overall.clientCharges} known={overall.knownClientCharges} language={language} />
         </div>
         <div>
           <dt>{translate("dashboard.earnings.payout")}</dt>
-          <Amount value={overall.cleanerPayoutTotal} known={overall.knownCleanerPayoutTotal} language={language} translate={translate} />
+          <Amount value={overall.cleanerPayoutTotal} known={overall.knownCleanerPayoutTotal} language={language} />
         </div>
       </dl>
+      {notes.map((note) => <p key={note} className="dashboard-earnings__note"><Icon name="clock" size={14} />{note}</p>)}
       <div className="dashboard-earnings__foot">
         <small>{translate(count === 1 ? "dashboard.earnings.servicesOne" : "dashboard.earnings.services", { count })}</small>
         {onOpen && (
@@ -62,8 +73,9 @@ function EarningsPeriod({ titleKey, summary, onOpen, language, translate }) {
 /**
  * Week and month earnings on Home: gross margin, client charges and cleaner pay
  * for completed services, taken from the Weekly close model so both screens
- * always agree. Unknown amounts say "Incomplete" with the known subtotal; they
- * are never shown as zero.
+ * always agree. While a service has no amount yet (hours to approve, missing
+ * price), the card shows the amount known so far, marked "so far", and one note
+ * saying what is missing.
  */
 export function DashboardEarnings({ earnings, placement, onOpen }) {
   const { language, translate } = useTranslation();

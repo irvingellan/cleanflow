@@ -30,14 +30,14 @@ beforeEach(() => {
   window.localStorage.setItem("cleanflow-language", "en");
 });
 
-it("shows one team quote and leaves its actual payment unknown", async () => {
+it("shows one team quote and, with no payment recorded, its shares as outstanding", async () => {
   const { metric } = await openWeek([job("Example shared property", 110, 90, {
     schemaVersion: 2, assignedCleanerIds: ["one", "two"],
   })], { cleanerNamesById: { one: "Example one", two: "Example two" } });
   expect(metric("Cleaner payout quotes").querySelector("dd")).toHaveTextContent("$90.00");
   expect(metric("Gross operational margin").querySelector("dd")).toHaveTextContent("$20.00");
   expect(document.querySelector(".weekly-close-job")).toHaveTextContent("Example one · Example two");
-  expect(document.querySelector(".weekly-close-status")).toHaveTextContent("Unknown");
+  expect(document.querySelector(".weekly-close-status")).toHaveTextContent("Outstanding");
   expect(screen.queryByRole("button", { name: /Open service/ })).not.toBeInTheDocument();
 });
 

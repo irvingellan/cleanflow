@@ -598,6 +598,13 @@ button.summary-card:hover {
 .cf-compact-row > span:nth-of-type(2) { grid-area: cleaner; color: var(--cf-text-secondary); font-size: var(--cf-text-sm); }
 .cf-compact-row small { grid-area: time; color: var(--cf-text-muted); font-size: var(--cf-text-xs); text-align: right; }
 
+/* Planning line under Needs attention: services without a cleaner beyond 14 days. */
+.dashboard-later {
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+}
+
 /* ---------- Earnings (week and month) ----------
    Same card as the week summary. The two periods sit side by side when the card
    is wide enough, stacked otherwise. Gross margin leads; unknown amounts read
@@ -700,19 +707,35 @@ button.summary-card:hover {
   letter-spacing: -0.01em;
 }
 
-.dashboard-earnings__incomplete {
-  display: grid;
-  justify-items: end;
+.dashboard-earnings__head strong { display: inline-flex; align-items: center; gap: 6px; }
+
+.dashboard-earnings__tag {
+  border: 1px solid var(--cf-warning-border);
+  border-radius: 999px;
+  padding: 1px 7px;
   color: var(--cf-warning-text);
-}
-
-.dashboard-earnings__margin .dashboard-earnings__incomplete { font-size: 1rem; }
-
-.dashboard-earnings__incomplete small {
-  color: var(--cf-text-muted);
+  background: var(--cf-warning-bg);
   font-size: var(--cf-text-xs);
-  font-weight: 600;
+  font-weight: 700;
 }
+
+/* What is still missing, said once per period (solid warning surface). */
+.dashboard-earnings__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  border: 1px solid var(--cf-warning-border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  color: var(--cf-warning-text);
+  background: var(--cf-warning-bg);
+  font-size: var(--cf-text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dashboard-earnings__note svg { flex-shrink: 0; margin-top: 2px; }
 
 .dashboard-earnings__foot {
   display: flex;
