@@ -195,6 +195,23 @@ test("Job price correction records are readable only by active managers of that 
   await assertFails(manager.doc("correction").delete());
 });
 
+test("the background work record is readable only by active managers and written only by the server", async () => {
+  const path = `${root}/jobs/job/workActivity`;
+  await admin.doc(`${path}/cleaner`).set({ cleanerId: "cleaner", firstActionSource: "CHECKLIST_ANSWER" });
+  const manager = account("manager").firestore().collection(path);
+  await assertSucceeds(manager.doc("cleaner").get());
+  await assertSucceeds(manager.get());
+  for (const actor of [account("cleaner"), account("other-manager"), account("inactive")]) {
+    const collection = actor.firestore().collection(path);
+    await assertFails(collection.doc("cleaner").get());
+    await assertFails(collection.get());
+    await assertFails(collection.doc("cleaner").set({ firstActionSource: "CHECKLIST_ANSWER" }));
+  }
+  await assertFails(manager.doc("new").set({ firstActionSource: "CHECKLIST_ANSWER" }));
+  await assertFails(manager.doc("cleaner").update({ firstActionSource: "CHECKLIST_SENT" }));
+  await assertFails(manager.doc("cleaner").delete());
+});
+
 test("the paid Job client price changes through the callable with an auditable history", async () => {
   const path = `${root}/jobs/job`;
   const job = admin.doc(path);

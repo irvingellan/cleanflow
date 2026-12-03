@@ -42,6 +42,8 @@ export function getJobGrossMargin(job) {
 
 /** The history of one cleaner shows that cleaner's share of the fixed Job agreement. */
 export function cleanerHistoryPay(job, cleanerId) {
+  // An adjusted amount is stored with the assignment, so the Job alone would show the earlier one.
+  if (job.hasPayAdjustments === true) return null;
   const team = isAssignmentAwareJob(job) ? getAssignedCleanerIds(job) : [job.assignedCleanerId].filter(Boolean);
   const slot = team.indexOf(cleanerId);
   if (slot < 0) return null;

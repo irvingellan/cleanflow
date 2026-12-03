@@ -575,6 +575,11 @@ are independent of these records.
 An active Assignment can store server-owned `reportedWork` (submitted and
 rounded minutes, optional clock times, and a server timestamp), `approvedWork`
 (rounded minutes, manager UID and server timestamp), and `payoutCents`.
+The cleaner app sends the start and finish she types as `start` and `end`
+("HH:MM", service time); a finish earlier than the start ends the next day.
+Older app versions send a total in `minutes`, which the server still accepts.
+The cleaner agenda copies the clock times as `workedTime.reportedStart` and
+`workedTime.reportedEnd`.
 A cleaner submits once. Repeating the same submission returns the original
 rounded minutes. Reports created before submitted minutes were stored are
 compared by rounded minutes. The manager may adjust the duration during or
@@ -587,6 +592,18 @@ ID. An hourly Job gets `billing.hours` with source `APPROVED_ASSIGNMENTS` when
 all people on its roster have approved time. Its minutes sum each cleaner's
 approved time. The total records the roster and Assignment IDs so it can be
 invalidated when the roster changes. A rounded zero is a valid approval.
+
+Separately, `jobs/{jobId}/workActivity/{cleanerId}` is a background record
+the server writes while that cleaner saves a checklist answer, saves a
+checklist photo, or sends the checklist: `firstActionAt`,
+`firstActionSource` (`CHECKLIST_ANSWER`, `CHECKLIST_PHOTO`, or
+`CHECKLIST_SENT`), `firstPhotoAt` (the first saved photo), `lastActionAt`
+(moved at most every 5 minutes), and `checklistSentAt` (the first send).
+Photo times are when the server saved the photo, not when the camera took it:
+the app removes photo metadata, and an upload can wait for a connection. All times are server time. Only active
+managers can read it, and no client can write it. It is shown next to the
+reported hours for comparison and is not used for pay. It is not an arrival
+time, and no trigger listens to it.
 
 A correction creates a manager-readable, server-written record under
 `jobs/{jobId}/corrections/{correctionId}` in the same transaction. The

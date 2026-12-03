@@ -98,7 +98,11 @@ export async function getPayoutEvidenceForJobs(jobs) {
   return snapshots.flatMap(snapshot => snapshot.docs.map(jobFromSnapshot));
 }
 
-export async function recordPayout({ cleaner, jobIds, paymentMethod, note }) {
+/**
+ * `shownTotalCents` is the total the manager saw. If an amount changed after that, nothing is recorded,
+ * because the manager already paid the total on the screen outside CleanFlow.
+ */
+export async function recordPayout({ cleaner, jobIds, paymentMethod, note, shownTotalCents }) {
   const uniqueJobIds = [...new Set(jobIds.filter(Boolean))];
   const normalizedNote = typeof note === "string" ? note.trim() : "";
 
@@ -127,11 +131,13 @@ export async function recordPayout({ cleaner, jobIds, paymentMethod, note }) {
     doc(db, "organizations", organizationId, "jobs", jobId),
   );
   let recordedAmount = 0;
+  let markersRead = [];
 
   const settle = () => runTransaction(db, async (transaction) => {
     const snapshots = await Promise.all(
       jobReferences.map((jobReference) => transaction.get(jobReference)),
     );
+    markersRead = snapshots.map((snapshot) => snapshot.data()?.hasPayAdjustments === true);
     const jobs = await Promise.all(snapshots.map((snapshot, index) =>
       jobWithPayoutAgreementsInTransaction(transaction, jobReferences[index], jobFromSnapshot(snapshot), cleaner.id)));
 
@@ -142,8 +148,12 @@ export async function recordPayout({ cleaner, jobIds, paymentMethod, note }) {
       }
       return [job.id, share.cents];
     });
+    const totalCents = allocations.reduce((sum, [, cents]) => sum + cents, 0);
+    if (shownTotalCents !== undefined && shownTotalCents !== totalCents) {
+      throw payoutError("job-not-payable", "The total changed after it was shown.");
+    }
     const jobAmountsCents = Object.fromEntries(allocations);
-    const amount = allocations.reduce((sum, [, cents]) => sum + cents, 0) / 100;
+    const amount = totalCents / 100;
     recordedAmount = amount;
     const payout = {
       organizationId,
@@ -168,7 +178,11 @@ export async function recordPayout({ cleaner, jobIds, paymentMethod, note }) {
       const job = jobs[index];
       if (isAssignmentAwareJob(job)) {
         // Add one key so a stale transaction retries instead of failing the Rules' paid-share check.
-        transaction.update(jobReference, new FieldPath("payoutIdsByCleaner", cleaner.id), payoutReference.id);
+        // On an adjusted Job the Rules also require this payment's own key here. Older builds do not
+        // read adjustments and cannot write it, so they cannot record the earlier amount.
+        transaction.update(jobReference, new FieldPath("payoutIdsByCleaner", cleaner.id), payoutReference.id,
+          ...(job.hasPayAdjustments === true
+            ? [new FieldPath("payoutAdjustmentChecks", cleaner.id), payoutReference.id] : []));
         return;
       }
       transaction.update(jobReference, {
@@ -181,12 +195,14 @@ export async function recordPayout({ cleaner, jobIds, paymentMethod, note }) {
   try {
     await settle();
   } catch (error) {
-    // Rules reject a stale write over a paid share before the transaction can retry.
+    // Rules reject a stale write over a paid share, or over a first adjustment, before the
+    // transaction can retry. The manager must review the new amount, so this never retries by itself.
     if (error?.code !== "permission-denied") throw error;
     const current = await runTransaction(db, (transaction) =>
       Promise.all(jobReferences.map((jobReference) => transaction.get(jobReference))));
     if (current.some((snapshot) => snapshot.data()?.payoutIdsByCleaner?.[cleaner.id]
-      || snapshot.data()?.payoutId || snapshot.data()?.payoutPaidAt)) {
+      || snapshot.data()?.payoutId || snapshot.data()?.payoutPaidAt)
+      || current.some((snapshot, index) => (snapshot.data()?.hasPayAdjustments === true) !== markersRead[index])) {
       throw payoutError("job-not-payable", "One or more jobs are no longer payable.");
     }
     throw error;

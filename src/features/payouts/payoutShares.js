@@ -1,3 +1,4 @@
+import { validAdjustedPayCents } from "../../../functions/src/cleanerPayAmount.js";
 import { getAssignedCleanerIds, isAssignmentAwareJob } from "../jobs/jobCompatibility.js";
 import { billableJobMinutes } from "../billing/billingStatementModel.js";
 import { fixedCleanerShares, resolveJobPricing } from "../pricing/pricingModel.js";
@@ -28,9 +29,15 @@ function hourlyAgreement(job, cleanerId) {
     : job.pay?.mode === "HOURLY";
 }
 
+function adjustedCents(job, cleanerId) {
+  const cents = job.payoutAdjustmentsByCleaner?.[cleanerId];
+  return validAdjustedPayCents(cents) ? cents : null;
+}
+
+/** Hourly pay always needs approved work; an adjustment only replaces its amount. */
 function approvedPayoutCents(job, cleanerId) {
   const amount = job.payoutApprovedWorkByCleaner?.[cleanerId]?.payoutCents;
-  return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
+  return Number.isSafeInteger(amount) && amount >= 0 ? adjustedCents(job, cleanerId) ?? amount : null;
 }
 
 function payoutRecordedFor(job, cleanerId) {
@@ -44,7 +51,7 @@ export function payoutNeedsHoursReview(job) {
     : job.pay?.mode === "HOURLY";
 }
 
-/** Fixed terms use the original allocation. Hourly terms use the approved Assignment amount. */
+/** Fixed terms use the original allocation and hourly terms the approved Assignment amount. A manager adjustment replaces either. */
 export function payoutShares(job) {
   const ids = payoutRoster(job);
   const amounts = fixedCleanerShares(resolveJobPricing(job), ids.length);
@@ -56,7 +63,10 @@ export function payoutShares(job) {
     if (hourlyAgreement(job, cleanerId)) {
       cents = approvedPayoutCents(job, cleanerId);
     } else if (!unresolvedClientHours(job)) {
-      if (Object.hasOwn(agreements, cleanerId)) cents = savedFixedCents(agreements[cleanerId]);
+      // Unverified terms (null) never produce an amount, even with an adjustment.
+      const adjusted = agreements[cleanerId] === null ? null : adjustedCents(job, cleanerId);
+      if (adjusted !== null) cents = adjusted;
+      else if (Object.hasOwn(agreements, cleanerId)) cents = savedFixedCents(agreements[cleanerId]);
       else if (amounts) cents = index === 0 ? amounts.firstCents : amounts.otherCents;
     }
     return { cleanerId, cents };

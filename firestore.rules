@@ -258,6 +258,26 @@ service cloud.firestore {
       return data.get('payoutIdsByCleaner', null) is map ? data.payoutIdsByCleaner : {};
     }
 
+    function payoutAdjustmentChecks(data) {
+      return data.get('payoutAdjustmentChecks', null) is map ? data.payoutAdjustmentChecks : {};
+    }
+
+    // Older app builds calculate a payout without the manager's adjustments. Each payment on an
+    // adjusted Job must add its own matching check, which only a build that reads them can do.
+    function browserHonorsPayAdjustments() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let links = jobPayoutIds(after);
+      let checks = payoutAdjustmentChecks(after);
+      return after.get('hasPayAdjustments', null) == before.get('hasPayAdjustments', null)
+        && (before.get('hasPayAdjustments', null) != true
+          || (checks.diff(payoutAdjustmentChecks(before)).addedKeys()
+              .hasAll(links.diff(jobPayoutIds(before)).addedKeys())
+            && checks.diff(links).changedKeys().size() == 0
+            && after.get('payoutId', null) == before.get('payoutId', null)
+            && after.get('payoutPaidAt', null) == before.get('payoutPaidAt', null)));
+    }
+
     function browserKeepsJobApprovalState() {
       let before = resource.data;
       let after = request.resource.data;
@@ -434,7 +454,7 @@ service cloud.firestore {
             && browserJobDoesNotCreateCompletion()
             && !request.resource.data.keys().hasAny([
               'offerDistributionMode', 'offerDistributionByUid', 'firstAcceptClaim', 'offerDistributionClosedAt',
-              'automaticOfferBatch', 'lastAutomaticOfferAcceptance', 'approvedAssignments'
+              'automaticOfferBatch', 'lastAutomaticOfferAcceptance', 'approvedAssignments', 'hasPayAdjustments'
             ])
             && !approvedAssignmentBilling(request.resource.data)
             && !('completedAt' in request.resource.data));
@@ -452,11 +472,18 @@ service cloud.firestore {
             && browserKeepsPausedScheduleRoster()
             && validBrowserBillingHours()
             && browserKeepsJobApprovalState()
+            && browserHonorsPayAdjustments()
             && browserKeepsJobPriceFields()
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['completedAt']));
       }
 
       match /jobs/{jobId}/corrections/{correctionId} {
+        allow read: if activeManager(orgId);
+      }
+
+      // Background record of when each cleaner worked in the app (first checklist
+      // action, last action, checklist sent). Only the server writes it.
+      match /jobs/{jobId}/workActivity/{cleanerId} {
         allow read: if activeManager(orgId);
       }
 
@@ -488,13 +515,13 @@ service cloud.firestore {
         allow create: if activeManager(orgId) && !automaticOfferJob(orgId, jobId)
           && !request.resource.data.keys()
             .hasAny(['cleanerAcknowledgedAt', 'cleanerAcknowledgedOfferId', 'assignmentMethod', 'confirmationChannel',
-              'removalReason', 'removalScheduleRevision', 'replacementOfferId', 'reportedWork', 'approvedWork', 'payoutCents', 'paySnapshot'])
+              'removalReason', 'removalScheduleRevision', 'replacementOfferId', 'reportedWork', 'approvedWork', 'payoutCents', 'paySnapshot', 'payAdjustment'])
           && assignmentParentRevisionAdvanced(orgId, jobId);
         allow update: if activeManager(orgId)
           && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['cleanerAcknowledgedAt', 'cleanerAcknowledgedOfferId', 'assignmentMethod', 'confirmationChannel',
               'removalReason', 'removalScheduleRevision', 'replacementOfferId', 'reportedWork', 'approvedWork', 'payoutCents',
-              'paySnapshot', 'sourceOfferId', 'source'])
+              'paySnapshot', 'payAdjustment', 'sourceOfferId', 'source'])
           && (resource.data.get('approvedWork', null) == null
             || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cleanerId', 'isActive']))
           && (!automaticOfferJob(orgId, jobId)

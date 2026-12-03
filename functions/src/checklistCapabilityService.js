@@ -10,6 +10,7 @@ import {
 import { projectChecklistRunForCleaner } from "./checklistRunDefinition.js";
 import { loadChecklistRunSnapshot } from "./checklistRunService.js";
 import { checklistWorkStarted } from "./checklistWork.js";
+import { recordWorkActivity, workActivityReference, workActivitySources } from "./workActivity.js";
 import {
   applyChecklistDraftMutation,
   checklistDraftReviewRequirements,
@@ -346,7 +347,10 @@ export async function savePublicChecklistDraft(database, {
     const mutation = normalizeChecklistDraftMutation(runSnapshot.data(), request);
     const mutationHash = checklistDraftMutationHash(mutation);
     const receiptRef = mutationReference(database, organizationId, location.jobId, location.runId, mutation.mutationId);
-    const receiptSnapshot = await transaction.get(receiptRef);
+    const activityRef = workActivityReference(database, organizationId, location.jobId, capability.cleanerId);
+    const [receiptSnapshot, activitySnapshot] = await Promise.all([
+      transaction.get(receiptRef), activityRef ? transaction.get(activityRef) : null,
+    ]);
     const resolvedIdentity = {
       cleanerId: capability.cleanerId,
       contextRevision: capability.contextRevision,
@@ -380,6 +384,9 @@ export async function savePublicChecklistDraft(database, {
       capabilityRotation: resolvedIdentity.capabilityRotation,
       revision: draft.revision,
       createdAt: FieldValue.serverTimestamp(),
+    });
+    recordWorkActivity(transaction, activityRef, activitySnapshot, {
+      organizationId, jobId: location.jobId, cleanerId: capability.cleanerId, now, source: workActivitySources.answer,
     });
     return { duplicate: false, revision: draft.revision, draft: projectChecklistDraftForRead(runSnapshot.data(), draft) };
   });
@@ -481,6 +488,8 @@ export async function readyPublicChecklistForReview(database, {
         ...(pendingPhotoCount ? { pendingPhotoCount } : {}),
       });
     }
+    const activityRef = workActivityReference(database, organizationId, location.jobId, identity.cleanerId);
+    const activitySnapshot = activityRef ? await transaction.get(activityRef) : null;
     transaction.update(runRef, {
       status: "READY_FOR_REVIEW",
       readyForReviewAt: FieldValue.serverTimestamp(),
@@ -500,6 +509,9 @@ export async function readyPublicChecklistForReview(database, {
     });
     createManagerInboxItem(transaction, database.doc(`organizations/${organizationId}`), {
       eventId: notificationEventId, jobId: location.jobId, runId: location.runId, type: managerInboxTypes.checklist,
+    });
+    recordWorkActivity(transaction, activityRef, activitySnapshot, {
+      organizationId, jobId: location.jobId, cleanerId: identity.cleanerId, now, source: workActivitySources.sent,
     });
     return {
       duplicate: false,

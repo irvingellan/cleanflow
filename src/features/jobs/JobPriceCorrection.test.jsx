@@ -75,6 +75,33 @@ describe("Job Detail client price corrections", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
+  it("lists pay and hours changes by cleaner, with only the reasons a manager wrote", () => {
+    const { publish } = setup();
+    const at = { toDate: () => new Date(2026, 10, 25, 12) };
+    const row = (id, kind, before, after, reason) => ({ id, kind, at, before: { assignmentId: "old", ...before }, after, reason });
+    publish([
+      row("1", "PAY_ADJUSTMENT", { cleanerId: "unknown-cleaner", payoutCents: 5000 }, { payoutCents: 9000 }, "Much dirtier this week"),
+      row("2", "CLEANER_PAY", { payoutCents: 4000 }, { payoutCents: null }, "Manager updated Job pricing."),
+      row("3", "WORKED_TIME", { minutes: 120 }, { minutes: 125 }, "Manager adjusted worked time."),
+      row("4", "APPROVAL_REMOVED", { minutes: 45 }, { minutes: null }, "Manager removed the worked time approval."),
+      row("5", "PAY_ADJUSTMENT_CLEARED", { cleanerId: "unknown-cleaner", payoutCents: 7000 }, { payoutCents: null },
+        "The worked time approval was removed."),
+      row("6", "SOMETHING_NEWER", {}, {}, "Hidden"),
+    ]);
+    const section = screen.getByText("Corrections").closest("details");
+    section.open = true;
+    expect(section.querySelectorAll("li")).toHaveLength(5);
+    expect(screen.getByText("Adjustment removed with the hours approval · Former cleaner")).toBeVisible();
+    expect(screen.getByText("$70.00")).toBeVisible();
+    expect(screen.getByText("Pay adjusted · Former cleaner")).toBeVisible();
+    expect(screen.getByText("$50.00 → $90.00")).toBeVisible();
+    expect(screen.getByText("Much dirtier this week")).toBeVisible();
+    expect(screen.getByText("$40.00 → Amount not defined")).toBeVisible();
+    expect(screen.getByText("2 h → 2 h 05 min")).toBeVisible();
+    expect(screen.getByText("Hours approval removed · Former cleaner")).toBeVisible();
+    expect(section).not.toHaveTextContent(/Manager (updated|adjusted|removed)|The worked time|Hidden/);
+  });
+
   it("keeps normal editing for unpaid Jobs and hides correction features outside manager Job Detail", () => {
     const unpaid = setup({ paid: false });
     expect(screen.getByRole("button", { name: "Edit prices" })).toBeEnabled();

@@ -100,6 +100,7 @@ function jobFingerprint(job) {
     job.billing?.mode, job.billing?.hourlyRateCents, billableJobMinutes(job),
     job.pay?.mode, job.pay?.rateCents, job.pay?.perCleanerCents, sortedEntries(job.payoutIdsByCleaner),
     sortedEntries(job.payoutAgreementsByCleaner), sortedEntries(job.payoutApprovedWorkByCleaner),
+    sortedEntries(job.payoutAdjustmentsByCleaner),
     Boolean(job.payoutPaidAt), payoutTimestamp(job.payoutPaidAt), job.legacyPayoutEligible === true,
   ]);
 }
@@ -175,6 +176,7 @@ function teamPayoutEvidence(job, shares, index, organizationId, complete) {
     paidCents += recorded;
     const approved = job.payoutApprovedWorkByCleaner?.[cleanerId]?.payoutCents;
     const hasSavedTerms = Object.hasOwn(job.payoutAgreementsByCleaner ?? {}, cleanerId)
+      || Object.hasOwn(job.payoutAdjustmentsByCleaner ?? {}, cleanerId)
       || (Number.isSafeInteger(approved) && approved >= 0);
     if (hasSavedTerms && cents !== null && recorded !== cents) mismatch = true;
   }

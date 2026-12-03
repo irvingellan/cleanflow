@@ -26,6 +26,7 @@ export function JobFinancialSection({
   setIsEditingPrices,
   setPriceSaveError,
   onCorrectPrice,
+  cleanerPay = null,
 }) {
   const { client, cleaner } = resolveJobPricing(job);
   const paid = jobHasRecordedPayout(job);
@@ -80,6 +81,7 @@ export function JobFinancialSection({
         </form>
       )}
     </section>
+    {cleanerPay}
 
     </JobDetailSection>
   );

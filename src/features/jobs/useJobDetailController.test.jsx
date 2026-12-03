@@ -827,4 +827,3 @@ describe("useJobDetailController worked time readback", () => {
     expect(result.current.detail.assignments).toEqual(assignments);
   });
 });
-

@@ -486,7 +486,8 @@
 .cf-job__head .service-cleaner-summary,
 .cf-job__head .service-checklist-summary,
 .cf-job__sections > .job-detail-section,
-.cf-job__sections > .assignment-roster {
+.cf-job__sections > .assignment-roster,
+.cf-job__sections > .worked-time {
   margin: 0;
   border: 1px solid var(--cf-border);
   border-radius: var(--cf-radius-lg);
@@ -887,8 +888,33 @@
   margin-top: 18px;
 }
 
-.cf-job__sections > .assignment-roster {
+.cf-job__sections > .assignment-roster,
+.cf-job__sections > .worked-time {
   padding: 14px 16px;
+}
+
+.cf-job__sections > .worked-time {
+  display: grid;
+  gap: 12px;
+}
+
+.cf-job__sections > .worked-time h3 {
+  margin: 0;
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
+}
+
+.worked-time__cleaner {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--cf-divider);
+  padding-top: 12px;
+}
+
+.worked-time__cleaner h4 {
+  margin: 0;
+  font-size: var(--cf-text-md);
+  font-weight: 700;
 }
 
 @media (max-width: 719px) {

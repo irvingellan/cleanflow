@@ -1,3 +1,4 @@
+import { adjustedPayCents } from "./cleanerPayAmount.js";
 import { appendJobCorrection, cleanerWasPaid, jobHasPayoutMarker, jobPayoutRecords } from "./jobCorrections.js";
 import { normalizeServiceType } from "./serviceTypes.js";
 import { approvedAssignmentBillingUpdate, clearApprovedAssignmentBilling, validApprovedMinutes } from "./approvedAssignmentBilling.js";
@@ -48,6 +49,9 @@ export function cleanerSubmission(input, reportedWork) {
       reason: "worked-time-already-submitted",
     });
   }
+  // 1 or 2 minutes rounds to 0 h, almost always a typo such as 9:00 – 9:02. A retry of an
+  // older report already stored as 0 still matches above.
+  if (!reportedWork && !minutes) throw new HttpsError("invalid-argument", "Enter at least 3 minutes of work.");
   return { minutes, submittedMinutes, ...clockTimes };
 }
 
@@ -143,8 +147,18 @@ export async function recordWorkedTime(database, { organizationId, uid, cleanerI
     if (manager && removeApproval) {
       if (!assignment.approvedWork) return { removed: false };
       delete approvedAssignments[target.id];
-      transaction.update(target.ref, { approvedWork: FieldValue.delete(), payoutCents: FieldValue.delete() });
-      transaction.update(jobRef, { approvedAssignments, ...clearApprovedAssignmentBilling(job) });
+      // An adjustment was decided for these hours, so it must not return with a later approval.
+      const adjustedCents = adjustedPayCents(assignment);
+      const clearsLast = adjustedCents !== null
+        && !active.some(doc => doc.id !== target.id && adjustedPayCents(doc.data()) !== null);
+      transaction.update(target.ref, { approvedWork: FieldValue.delete(), payoutCents: FieldValue.delete(),
+        ...(assignment.payAdjustment !== undefined && { payAdjustment: FieldValue.delete() }) });
+      transaction.update(jobRef, { approvedAssignments, ...clearApprovedAssignmentBilling(job),
+        ...(clearsLast && { hasPayAdjustments: FieldValue.delete() }) });
+      if (adjustedCents !== null) {
+        correction("PAY_ADJUSTMENT_CLEARED", { cleanerId: assignment.cleanerId, payoutCents: adjustedCents },
+          { cleanerId: assignment.cleanerId, payoutCents: null }, "The worked time approval was removed.");
+      }
       correction("APPROVAL_REMOVED", { minutes: assignment.approvedWork.minutes, payoutCents: assignment.payoutCents ?? null },
         { minutes: null, payoutCents: null }, "Manager removed the worked time approval.");
       return { removed: true };

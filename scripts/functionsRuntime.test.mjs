@@ -47,6 +47,7 @@ test("candidate declarations produce explicit20 in actual CLI JSON and update ma
   const expected = [
     // One Function per line, sorted, so parallel PRs merge without conflicts.
     "abandonChecklistRunAndCompleteJob",
+    "adjustCleanerPay",
     "approveChecklistRun",
     "approveWorkedTime",
     "assignCleanerDirectly",

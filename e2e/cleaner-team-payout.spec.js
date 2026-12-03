@@ -106,3 +106,110 @@ test("paying an approved hourly share and correcting the hours agree on one amou
   expect(receipt.jobAmountsCents[job.id]).toBe(cents);
   expect((await job.get()).data().payoutIdsByCleaner).toEqual({ [cleanerId]: outcome.payout.id });
 });
+
+async function fixedTeam(scheduledDate) {
+  const org = getE2eFirestore().collection("organizations").doc(managerOrganizationId);
+  const job = org.collection("jobs").doc("sample-adjusted-" + randomUUID());
+  const [first, second] = ["sample-adjusted-first", "sample-adjusted-second"];
+  await job.set({
+    organizationId: managerOrganizationId, schemaVersion: 2, serviceType: "STANDARD", operationalStatus: "COMPLETED",
+    assignedCleanerIds: [first, second], requiredCleanerCount: 2, cleanerPayout: 100, clientPrice: 180,
+    clientId: "sample-client", clientName: "Sample client", propertyId: "sample-property", propertyName: "Sample house",
+    scheduledDate, dataProvenance: "REAL",
+  });
+  for (const cleanerId of [first, second]) {
+    await job.collection("assignments").doc(cleanerId).set({ jobId: job.id, cleanerId, organizationId: managerOrganizationId,
+      isActive: true, source: "MANAGER_DIRECT", paySnapshot: { offeredCompensation: 50 } });
+  }
+  return { org, job, first, second };
+}
+
+test("an adjusted share is paid at its new amount and the weekly close shows it as paid", async ({ page }) => {
+  const { org, job, first, second } = await fixedTeam("2025-03-12");
+  try {
+    await loginManager(page);
+    const result = await page.evaluate(async ({ jobId, first, second }) => {
+      const { adjustCleanerPay } = await import("/src/features/pricing/cleanerPayService.js");
+      const { recordPayout } = await import("/src/features/payouts/payoutService.js");
+      const { getUnpaidCompletedJobs } = await import("/src/features/payouts/payoutService.js");
+      const { groupUnpaidJobsByCleaner } = await import("/src/features/payouts/payoutGrouping.js");
+      const { loadCleanerAgenda } = await import("/src/features/cleaner-agenda/cleanerAgendaService.js");
+      const { loadWeeklyClose } = await import("/src/features/weekly-close/weeklyCloseService.js");
+      // The manager's payouts list and the agenda's payment tab, before and after paying.
+      const screens = async () => {
+        const groups = groupUnpaidJobsByCleaner((await getUnpaidCompletedJobs()).filter(item => item.id === jobId), []);
+        const agenda = await loadCleanerAgenda({ start: "2025-03-10", end: "2025-03-16" });
+        return { payouts: groups.map(group => [group.cleaner.id, group.total]).sort(),
+          agenda: agenda.completed.flatMap(group => group.rows.filter(item => item.jobId === jobId).map(item => [item.payout, Boolean(item.paid)])) };
+      };
+      const close = async () => {
+        const model = await loadWeeklyClose({ start: "2025-03-10", end: "2025-03-16" });
+        const row = model.jobs.find(item => item.id === jobId);
+        return { shares: row.cleanerShares.map(share => share.amount), status: row.payoutStatus, paid: row.paidAmount,
+          client: row.clientCharge, reasons: row.attentionReasons.filter(reason => /payout|mismatch/.test(reason)) };
+      };
+      const change = amountCents => adjustCleanerPay({ jobId, assignmentId: first, amountCents, reason: "Sample extra work" });
+      const adjusted = await change(8050);
+      const before = await close();
+      const listed = await screens();
+      const pay = (id, shownTotalCents) => recordPayout({ cleaner: { id, name: "Sample cleaner" }, jobIds: [jobId],
+        paymentMethod: "CASH", note: "", shownTotalCents });
+      // The review was opened before the adjustment, so its total is no longer right.
+      const outdated = await pay(first, 5000).then(() => null, error => error.code);
+      const amounts = [(await pay(first, 8050)).amount, (await pay(second)).amount];
+      const refused = await change(9000).then(() => null, error => [error.code, error.details?.reason]);
+      return { adjusted, before, listed, outdated, amounts, refused, after: await close(), settled: await screens() };
+    }, { jobId: job.id, first, second });
+    expect(result.adjusted).toEqual({ unchanged: false });
+    expect(result.before).toMatchObject({ shares: [80.5, 50], client: 180 });
+    expect(result.listed).toEqual({ payouts: [[first, 80.5], [second, 50]],
+      agenda: [[80.5, false], [50, false]] });
+    expect(result.settled).toEqual({ payouts: [], agenda: [[80.5, true], [50, true]] });
+    expect(result.outdated).toBe("job-not-payable");
+    expect(result.amounts).toEqual([80.5, 50]);
+    expect(result.refused).toEqual(["functions/failed-precondition", "cleaner-already-paid"]);
+    expect(result.after).toEqual({ shares: [80.5, 50], status: "PAID", paid: 130.5, client: 180, reasons: [] });
+    expect((await job.collection("assignments").doc(second).get()).data()).not.toHaveProperty("payAdjustment");
+    const stored = (await job.get()).data();
+    expect(stored).toMatchObject({ cleanerPayout: 100, clientPrice: 180, hasPayAdjustments: true });
+    // Every payment carries its own check, which the Rules require on an adjusted Job.
+    expect(stored.payoutAdjustmentChecks).toEqual(stored.payoutIdsByCleaner);
+  } finally {
+    for (const receipt of (await org.collection("payouts").where("jobIds", "array-contains", job.id).get()).docs) await receipt.ref.delete();
+    await getE2eFirestore().recursiveDelete(job);
+  }
+});
+
+test("paying a share and adjusting it at the same time agree on one amount", async ({ page }) => {
+  await loginManager(page);
+  for (let round = 0; round < 4; round += 1) {
+    const { org, job, first } = await fixedTeam("2025-04-09");
+    try {
+      const outcome = await page.evaluate(async ({ jobId, first, adjustFirst }) => {
+        const { adjustCleanerPay } = await import("/src/features/pricing/cleanerPayService.js");
+        const { recordPayout } = await import("/src/features/payouts/payoutService.js");
+        const pay = () => recordPayout({ cleaner: { id: first }, jobIds: [jobId], paymentMethod: "CASH", note: "" });
+        const adjust = () => adjustCleanerPay({ jobId, assignmentId: first, amountCents: 8050, reason: "Sample extra work" });
+        const started = adjustFirst ? [adjust(), pay()].reverse() : [pay(), adjust()];
+        const [paid, adjustment] = await Promise.allSettled(started);
+        return { payoutId: paid.value?.id ?? null, payError: paid.reason?.code ?? null, adjustError: adjustment.reason?.code ?? null };
+      }, { jobId: job.id, first, adjustFirst: round % 2 === 1 });
+      const stored = (await job.collection("assignments").doc(first).get()).data().payAdjustment?.amountCents ?? null;
+      expect(stored).toBe(outcome.adjustError ? null : 8050);
+      if (outcome.adjustError) expect(outcome.adjustError).toBe("functions/failed-precondition");
+      const receipts = (await org.collection("payouts").where("jobIds", "array-contains", job.id).get()).docs;
+      const links = (await job.get()).data().payoutIdsByCleaner ?? {};
+      if (outcome.payError) {
+        // The adjustment landed first: nothing is recorded, and the manager reviews the new amount.
+        expect([outcome.payError, stored, receipts.length, links]).toEqual(["job-not-payable", 8050, 0, {}]);
+      } else {
+        expect(links).toEqual({ [first]: outcome.payoutId });
+        expect(receipts.map(receipt => receipt.data().jobAmountsCents[job.id])).toEqual([stored ?? 5000]);
+      }
+      expect((await job.collection("corrections").get()).size).toBe(stored === null ? 0 : 1);
+    } finally {
+      for (const receipt of (await org.collection("payouts").where("jobIds", "array-contains", job.id).get()).docs) await receipt.ref.delete();
+      await getE2eFirestore().recursiveDelete(job);
+    }
+  }
+});

@@ -566,18 +566,28 @@ test("reports and approves worked time in the signed-in experiences", async ({ p
     await cleaner.getByRole("button", { name: /^Agendadas/ }).click();
     await cleaner.locator(`[data-job-id="${job.id}"]`).click();
     await expect(cleaner.getByRole("heading", { name: "Informar minhas horas" })).toBeVisible();
-    await expect(cleaner.getByLabel("Horas", { exact: true })).toHaveValue("2");
-    await expect(cleaner.getByLabel("Minutos", { exact: true })).toHaveValue("0");
-    const hours = cleaner.locator("section").filter({ has: cleaner.getByRole("heading", { name: "Informar minhas horas" }) }).last();
+    // She types when she started and finished; the app shows the total before she sends.
+    await expect(cleaner.getByLabel("Comecei às", { exact: true })).toHaveValue("");
+    const hours = cleaner.locator("[data-worked-time]");
+    await cleaner.getByLabel("Comecei às", { exact: true }).fill("09:05");
+    await cleaner.getByLabel("Terminei às", { exact: true }).fill("11:03");
+    await expect(hours.getByText("Total: 1 h 58 min")).toBeVisible();
     await evidence(hours, "stage-b-report-light");
-    await cleaner.getByLabel("Horas", { exact: true }).fill("1");
-    await cleaner.getByLabel("Minutos", { exact: true }).fill("58");
-    await cleaner.getByRole("button", { name: "Salvar horas" }).click();
+    // Both time fields stay side by side without widening the page on small phones.
+    for (const width of [390, 320]) {
+      await cleaner.setViewportSize({ width, height: 812 });
+      expect(await cleaner.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await evidence(hours, `stage-b-report-${width}`);
+    }
+    await cleaner.setViewportSize({ width: 375, height: 812 });
+    await cleaner.getByRole("button", { name: "Enviar horas", exact: true }).click();
     // Single submission: the cleaner confirms before sending, then sees a read-only summary.
-    await expect(cleaner.getByText("Depois que você enviar, só a gerência poderá alterar essas horas.")).toBeVisible();
-    await cleaner.getByRole("button", { name: "Enviar horas" }).click();
-    await expect(cleaner.getByText("Aguardando aprovação · 2 h")).toBeVisible();
-    await expect(cleaner.getByRole("button", { name: "Salvar horas" })).toHaveCount(0);
+    await expect(cleaner.getByText("Depois que você enviar, só a gerente poderá mudar essas horas.")).toBeVisible();
+    await evidence(hours, "stage-b-confirm-light");
+    await cleaner.getByRole("button", { name: "Sim, enviar", exact: true }).click();
+    await expect(cleaner.getByText("Aguardando aprovação · 9:05 – 11:03 · 2 h")).toBeVisible();
+    await expect(cleaner.getByRole("heading", { name: "Minhas horas" })).toBeVisible();
+    await expect(hours.getByRole("button")).toHaveCount(0);
     await cleaner.getByRole("button", { name: "Conta", exact: true }).click();
     await cleaner.getByRole("button", { name: "Escuro", exact: true }).click();
     await expect(cleaner.locator(".hb-root")).toHaveAttribute("data-theme", "dark");
@@ -591,6 +601,14 @@ test("reports and approves worked time in the signed-in experiences", async ({ p
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Jobs" }).click();
     await page.getByText(fixture.cedarName, { exact: true }).first().click();
     await expect(page.getByRole("heading", { name: "Hours to approve" })).toBeVisible();
+    await expect(page.getByText("Waiting for approval · 9:05 AM – 11:03 AM · 2 h")).toBeVisible();
+    // The background record is readable by the manager; this cleaner never opened the checklist.
+    await expect(page.getByText("App record: No checklist activity yet")).toBeVisible();
+    // A stored record (written here as the server would) appears live under her hours: 9:12 and 11:12 Pacific.
+    await job.collection("workActivity").doc(fixture.cleanerAId).set({ organizationId: orgRef.id, jobId: job.id,
+      cleanerId: fixture.cleanerAId, firstActionSource: "CHECKLIST_ANSWER", firstActionAt: new Date("2026-12-03T17:12:00Z"),
+      lastActionAt: new Date("2026-12-03T19:12:00Z"), checklistSentAt: new Date("2026-12-03T19:12:00Z") });
+    await expect(page.getByText("App record: first checklist action 9:12 AM · checklist sent 11:12 AM (≈ 2 h)")).toBeVisible();
     await page.getByLabel("Hours", { exact: true }).fill("1");
     await page.getByLabel("Minutes", { exact: true }).fill("55");
     await page.getByRole("heading", { name: "Hours to approve" }).scrollIntoViewIfNeeded();
@@ -607,6 +625,29 @@ test("reports and approves worked time in the signed-in experiences", async ({ p
     await expect(page.getByText(/Approved · 2 h 10 min/)).toBeVisible();
     await expect(cleaner.getByText(/Aprovadas · 2 h 10 min/)).toBeVisible();
     await evidence(hours, "stage-b-approved-dark");
+
+    // The manager changes only this cleaner's amount. The cleaner's app updates without a notice.
+    const notices = () => orgRef.collection("cleanerNotificationInboxes").doc(fixture.cleanerAId).collection("items").get().then(({ size }) => size);
+    const noticesBefore = await notices();
+    await page.getByText("Financial", { exact: true }).click();
+    const pay = page.getByRole("region", { name: "Each cleaner's pay" });
+    await expect(pay.getByText("$47.88")).toBeVisible();
+    await pay.getByRole("button", { name: /^Adjust amount/ }).click();
+    await pay.getByLabel("New amount (US$)").fill("60");
+    await pay.getByLabel("Reason").fill("Synthetic extra work");
+    await evidence(pay, "stage-b-adjust-form");
+    await pay.getByRole("button", { name: "Save amount" }).click();
+    await expect(pay.getByText("Amount saved.")).toBeVisible();
+    await expect(pay.getByText("$60.00")).toBeVisible();
+    await expect(pay.getByText("Calculated: $47.88")).toBeVisible();
+    await expect(page.getByText(/Approved · 2 h 10 min · \$60\.00/)).toBeVisible();
+    await expect(cleaner.getByText(/Aprovadas · 2 h 10 min · US\$\s60,00/)).toBeVisible();
+    await expect(cleaner.locator("body")).not.toContainText("Synthetic extra work");
+    await page.getByText("Corrections", { exact: true }).click();
+    await expect(page.getByText("Synthetic extra work")).toBeVisible();
+    await expect(page.getByText("$47.88 → $60.00")).toBeVisible();
+    await evidence(pay, "stage-b-adjusted");
+    expect(await notices()).toBe(noticesBefore);
   } finally {
     await context.close();
   }

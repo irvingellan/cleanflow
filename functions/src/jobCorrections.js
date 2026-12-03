@@ -1,4 +1,13 @@
 import { FieldValue } from "firebase-admin/firestore";
+import { HttpsError } from "firebase-functions/v2/https";
+
+export function correctionReason(reason) {
+  const note = typeof reason === "string" ? reason.trim() : "";
+  if (note.length < 3 || note.length > 200 || /[\p{Cc}\p{Cs}]/u.test(note)) {
+    throw new HttpsError("invalid-argument", "A plain-text reason of 3 to 200 characters is required.");
+  }
+  return note;
+}
 
 export function appendJobCorrection(transaction, jobRef, correction) {
   transaction.create(jobRef.collection("corrections").doc(), {

@@ -28,6 +28,12 @@ describe("worked time", () => {
     expect(cleanerSubmission({ minutes: 2 }, { minutes: 0 }).minutes).toBe(0);
   });
 
+  it("refuses a new report that rounds to zero, such as 9:00 to 9:02", () => {
+    expect(() => cleanerSubmission({ start: "09:00", end: "09:02" })).toThrow("at least 3 minutes");
+    expect(() => cleanerSubmission({ minutes: 2 })).toThrow("at least 3 minutes");
+    expect(cleanerSubmission({ start: "09:00", end: "09:03" })).toMatchObject({ minutes: 5, submittedMinutes: 3 });
+  });
+
   it("rounds pay in cents and accepts an explicitly approved zero", () => {
     expect(hourlyAmountCents(2201, 125)).toBe(4585);
     expect(hourlyAmountCents(2201, 0)).toBe(0);

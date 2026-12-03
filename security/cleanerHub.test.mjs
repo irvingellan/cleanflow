@@ -2298,7 +2298,7 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   assert.equal((await job.get()).data().billing.hours, undefined);
   const manager = environment.authenticatedContext("manager").firestore();
   const assignmentPath = job.collection("assignments").doc("cleaner-a").path;
-  for (const field of ["approvedWork", "reportedWork", "payoutCents", "paySnapshot"]) {
+  for (const field of ["approvedWork", "reportedWork", "payoutCents", "paySnapshot", "payAdjustment"]) {
     await assertFails(manager.doc(assignmentPath).update({ [field]: null }));
     await assertFails(cleanerDb(uidA).doc(assignmentPath).update({ [field]: null }));
   }
@@ -2359,6 +2359,152 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   assert.equal(ownEntry.billing, undefined);
   assert.equal(ownEntry.approvedByUid, undefined);
   await assertFails(cleanerDb(uidB).doc(`${root}/cleanerAgenda/cleaner-a__${jobId}`).get());
+});
+
+test("a pay adjustment is server-owned, stays private and never reaches a paid cleaner, an offer or a teammate", async () => {
+  const { adjustCleanerPay } = functionsIndex;
+  const jobId = "pay-adjustment-job";
+  await link("cleaner-a");
+  await link("cleaner-b");
+  await createJob(jobId, { operationalStatus: "COMPLETED", assignedCleanerIds: ["cleaner-a", "cleaner-b"], cleanerPayout: 120 });
+  const job = admin.doc(`${root}/jobs/${jobId}`);
+  const offer = job.collection("offers").doc("cleaner-a");
+  const own = job.collection("assignments").doc("cleaner-a");
+  const teammate = job.collection("assignments").doc("cleaner-b");
+  await offer.set({ jobId, organizationId: org, cleanerId: "cleaner-a", status: "ACCEPTED", offeredCompensation: 60 });
+  await own.set({ jobId, organizationId: org, cleanerId: "cleaner-a", isActive: true, source: "OFFER", sourceOfferId: "cleaner-a" });
+  await teammate.set({ jobId, organizationId: org, cleanerId: "cleaner-b", isActive: true, source: "MANAGER_DIRECT",
+    paySnapshot: { offeredCompensation: 60 } });
+  const unchanged = async () => {
+    const { hasPayAdjustments: _marker, ...jobFields } = (await job.get()).data();
+    return [(await offer.get()).data(), (await teammate.get()).data(), jobFields];
+  };
+  const before = await unchanged();
+  const inboxes = async () => (await admin.collectionGroup("items").get()).size;
+  const notices = await inboxes();
+  const data = { jobId, assignmentId: "cleaner-a", amountCents: 8500, reason: "Synthetic extra work" };
+
+  for (const uid of [uidA, uidB]) {
+    await assert.rejects(adjustCleanerPay.run(cleanerRequest(uid, data)), { code: "permission-denied" });
+  }
+  await assert.rejects(adjustCleanerPay.run({ auth: { uid: "other-manager" }, data }), { code: "permission-denied" });
+  await assert.rejects(adjustCleanerPay.run({ data }), { code: "unauthenticated" });
+  assert.equal((await own.get()).get("payAdjustment"), undefined);
+
+  assert.deepEqual(await adjustCleanerPay.run(managerRequest(data)), { unchanged: false });
+  assert.deepEqual(await adjustCleanerPay.run(managerRequest(data)), { unchanged: true });
+  assert.equal((await own.get()).get("payAdjustment.amountCents"), 8500);
+  assert.deepEqual(await unchanged(), before);
+  assert.equal(await inboxes(), notices);
+
+  // Neither browser can write the adjustment, and only the manager can read its history.
+  const manager = environment.authenticatedContext("manager").firestore();
+  const managerJob = manager.doc(job.path);
+  assert.equal((await job.get()).get("hasPayAdjustments"), true);
+  for (const value of [false, null]) await assertFails(managerJob.update({ hasPayAdjustments: value }));
+  const { hasPayAdjustments: _removed, ...withoutMarker } = (await managerJob.get()).data();
+  await assertFails(managerJob.set(withoutMarker));
+  await assertFails(manager.doc(`${root}/jobs/forged-marker`).set({ ...(await job.get()).data(), hasPayAdjustments: true }));
+  for (const database of [manager, cleanerDb(uidA)]) {
+    await assertFails(database.doc(own.path).update({ payAdjustment: { amountCents: 99999 } }));
+    await assertFails(database.doc(own.path).update({ "payAdjustment.amountCents": 99999 }));
+  }
+  const created = manager.batch();
+  created.set(manager.doc(`${job.path}/assignments/new-one`), { jobId, organizationId: org, cleanerId: "cleaner-c", isActive: true,
+    payAdjustment: { amountCents: 99999 } });
+  created.update(manager.doc(job.path), { assignedCleanerIds: ["cleaner-a", "cleaner-b", "cleaner-c"], checklistContextRevision: 1 });
+  await assertFails(created.commit());
+  const history = await job.collection("corrections").get();
+  assert.equal(history.size, 1);
+  assert.deepEqual([history.docs[0].get("kind"), history.docs[0].get("before.payoutCents"), history.docs[0].get("after.payoutCents"),
+    history.docs[0].get("reason"), history.docs[0].get("byUid")], ["PAY_ADJUSTMENT", 6000, 8500, "Synthetic extra work", "manager"]);
+  await assertSucceeds(manager.doc(history.docs[0].ref.path).get());
+  await assertFails(manager.doc(history.docs[0].ref.path).update({ reason: "Changed" }));
+  await assertFails(manager.doc(`${job.path}/corrections/forged`).set({ kind: "PAY_ADJUSTMENT" }));
+  for (const uid of [uidA, uidB]) await assertFails(cleanerDb(uid).doc(history.docs[0].ref.path).get());
+
+  // The cleaner sees only the new amount. The teammate's entry does not change.
+  await sync(jobId);
+  const entry = id => admin.doc(`${root}/cleanerAgenda/${id}__${jobId}`).get();
+  const ownEntry = (await entry("cleaner-a")).data();
+  assert.equal(ownEntry.offeredCompensation, 85);
+  assert.equal(ownEntry.payAdjusted, true);
+  assert.doesNotMatch(JSON.stringify(ownEntry), /Synthetic extra work|byUid|payAdjustment|8500/);
+  assert.equal((await entry("cleaner-b")).get("offeredCompensation"), 60);
+
+  // An older app build links a payout without reading adjustments. It is refused for the whole team,
+  // and a payment by a current build never opens the way for a later one.
+  const oldPayment = (cleanerId, id) => managerJob.update({ [`payoutIdsByCleaner.${cleanerId}`]: id });
+  const payment = (cleanerId, id, check = id) => managerJob.update({
+    [`payoutIdsByCleaner.${cleanerId}`]: id, [`payoutAdjustmentChecks.${cleanerId}`]: check,
+  });
+  for (const cleanerId of ["cleaner-a", "cleaner-b"]) await assertFails(oldPayment(cleanerId, "old-receipt"));
+  await assertFails(payment("cleaner-b", "receipt-b", "another-receipt"));
+  await assertFails(managerJob.update({ payoutId: "whole-job", payoutPaidAt: new Date() }));
+  await assertFails(managerJob.update({ "payoutIdsByCleaner.cleaner-a": "old", "payoutAdjustmentChecks.cleaner-b": "old" }));
+  await assertSucceeds(payment("cleaner-b", "receipt-b"));
+  await assertFails(oldPayment("cleaner-a", "old-receipt"));
+  await assertSucceeds(managerJob.update({ notes: "Synthetic note" }));
+  await job.update({ payoutIdsByCleaner: FieldValue.delete(), payoutAdjustmentChecks: FieldValue.delete(), notes: before[2].notes });
+
+  assert.deepEqual(await adjustCleanerPay.run(managerRequest({ ...data, amountCents: null, reason: "Synthetic undo" })), { unchanged: false });
+  assert.equal((await own.get()).get("payAdjustment"), undefined);
+  assert.equal((await job.get()).get("hasPayAdjustments"), undefined);
+  // Without an adjustment, older builds keep working.
+  await assertSucceeds(oldPayment("cleaner-b", "receipt-b"));
+  await job.update({ payoutIdsByCleaner: FieldValue.delete() });
+  await admin.doc(`${root}/payouts/pay-adjustment-receipt`).set({ organizationId: org, jobIds: [jobId], cleanerId: "cleaner-a" });
+  await assert.rejects(adjustCleanerPay.run(managerRequest(data)), { code: "failed-precondition" });
+  assert.equal((await job.collection("corrections").get()).size, 2);
+});
+
+test("an adjustment stays through hour and price corrections and never returns with a new approval", async () => {
+  const { adjustCleanerPay, approveWorkedTime, removeWorkedTimeApproval, updateJobPricing } = functionsIndex;
+  const jobId = "pay-adjustment-orders";
+  await createJob(jobId, { operationalStatus: "IN_PROGRESS", assignedCleanerIds: ["cleaner-a", "cleaner-b"],
+    pay: { mode: "HOURLY", rateCents: 2100 } });
+  const job = admin.doc(`${root}/jobs/${jobId}`);
+  const at = id => job.collection("assignments").doc(id);
+  for (const cleanerId of ["cleaner-a", "cleaner-b"]) {
+    await at(cleanerId).set({ jobId, organizationId: org, cleanerId, isActive: true, source: "MANAGER_DIRECT" });
+  }
+  const approve = (assignmentId, minutes) => approveWorkedTime.run(managerRequest({ jobId, assignmentId, minutes }));
+  const adjust = (assignmentId, amountCents) => adjustCleanerPay.run(managerRequest({ jobId, assignmentId, amountCents, reason: "Synthetic reason" }));
+  const state = async id => {
+    const { payoutCents, payAdjustment } = (await at(id).get()).data();
+    return [payoutCents, payAdjustment?.amountCents, (await job.get()).get("hasPayAdjustments")];
+  };
+  await assert.rejects(adjust("cleaner-a", 5000), { code: "failed-precondition" });
+  await approve("cleaner-a", 60);
+  await approve("cleaner-b", 60);
+  await adjust("cleaner-a", 5000);
+  await adjust("cleaner-b", 4000);
+  assert.deepEqual(await state("cleaner-a"), [2100, 5000, true]);
+
+  // Corrected hours and a new Job rate change only the calculated amount.
+  await approve("cleaner-a", 120);
+  assert.deepEqual(await state("cleaner-a"), [4200, 5000, true]);
+  await updateJobPricing.run(managerRequest({ jobId, cleanerOnly: true, prices: { pay: { mode: "HOURLY", rateCents: 3000 } } }));
+  assert.deepEqual(await state("cleaner-a"), [6000, 5000, true]);
+
+  // Returning to the calculated amount uses the current one. A teammate's adjustment keeps the marker.
+  await adjust("cleaner-a", null);
+  assert.deepEqual(await state("cleaner-a"), [6000, undefined, true]);
+  await adjust("cleaner-a", 7000);
+
+  const remove = assignmentId => removeWorkedTimeApproval.run(managerRequest({ jobId, assignmentId }));
+  await remove("cleaner-a");
+  assert.deepEqual(await state("cleaner-a"), [undefined, undefined, true]);
+  await approve("cleaner-a", 60);
+  assert.deepEqual(await state("cleaner-a"), [3000, undefined, true]);
+  await remove("cleaner-b");
+  assert.deepEqual(await state("cleaner-b"), [undefined, undefined, undefined]);
+  const cleared = (await job.collection("corrections").where("kind", "==", "PAY_ADJUSTMENT_CLEARED").get()).docs;
+  assert.deepEqual(cleared.map(doc => [doc.get("before.cleanerId"), doc.get("before.payoutCents")]).sort(),
+    [["cleaner-a", 7000], ["cleaner-b", 4000]]);
+  const changes = (await job.collection("corrections").where("kind", "==", "PAY_ADJUSTMENT").get()).docs
+    .map(doc => [doc.get("before.payoutCents"), doc.get("after.payoutCents")]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  assert.deepEqual(changes, [[2100, 4000], [2100, 5000], [5000, 6000], [6000, 7000]]);
 });
 
 test("worked time uses the corrected job rate and clears incomplete crew totals", async () => {

@@ -114,6 +114,7 @@ export const createAutomaticJobOffers = onCall(
 export const setJobCleanerSpots = onCall({ region: "us-central1" }, lazyHandler(assignments, "setJobCleanerSpots"));
 export const updateJobPricing = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "updateJobPricing"));
 export const correctJobPrices = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "correctJobPrices"));
+export const adjustCleanerPay = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "adjustCleanerPay"));
 
 export const assignCleanerDirectly = onCall(
   { region: "us-central1" },

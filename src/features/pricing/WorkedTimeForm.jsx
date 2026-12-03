@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { workedTimeMessages } from "./workedTimeMessages.js";
+import { clockDuration, endsNextDay, formatClockRange } from "./workClock.js";
+import "./workedTime.css";
+
+const managerButtons = { primary: "button button--primary", secondary: "button button--secondary" };
 
 /** 125 → "2 h 05 min", 45 → "45 min", 120 → "2 h". */
 export function formatWorkedMinutes(total) {
@@ -15,7 +19,8 @@ function split(total) {
     : { hours: "", minutes: "" };
 }
 
-export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, allowSave = true, manager = false, touchUp = false, paid = false }) {
+/** `detail` goes right under the reported hours, e.g. the manager's view of the app's own record. */
+export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detail = null, allowSave = true, manager = false, touchUp = false, paid = false, buttons = managerButtons }) {
   const [draft, setDraft] = useState(null);
   const [result, setResult] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -25,6 +30,11 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, allow
   const t = workedTimeMessages(language);
   const approvedMinutes = manager ? result?.minutes ?? work?.approvedMinutes : work?.approvedMinutes;
   const reportedMinutes = manager ? work?.reportedMinutes : result?.minutes ?? work?.reportedMinutes;
+  const reportedStart = manager ? work?.reportedStart : result?.start ?? work?.reportedStart;
+  const reportedEnd = manager ? work?.reportedEnd : result?.end ?? work?.reportedEnd;
+  // "9:05 AM – 12:20 PM · 3 h 15 min" when she sent clock times; older reports only have the total.
+  const reported = minutes => [formatClockRange(reportedStart, reportedEnd, language, t.nextDay), formatWorkedMinutes(minutes)]
+    .filter(Boolean).join(" · ");
   const canEdit = allowSave && !paid && (manager || reportedMinutes == null);
 
   async function removeApproval() {
@@ -46,21 +56,27 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, allow
       style: "currency", currency: "USD",
     }).format(payoutCents / 100);
     return <>
-      {!manager && reportedMinutes != null && <p>{t.submitted} · {formatWorkedMinutes(reportedMinutes)}</p>}
-      <p role="status">{t.approved} · {formatWorkedMinutes(approvedMinutes)}{money && ` · ${money}`}</p>
-      {manager && canEdit && <button type="button" className="button button--secondary" disabled={saving}
-        onClick={() => { setError(false); setDraft(split(approvedMinutes)); setCorrecting(true); }}>{t.correct}</button>}
-      {manager && !paid && onRemoveApproval && <button type="button" className="button button--secondary"
-        disabled={saving} onClick={removeApproval}>{t.removeApproval}</button>}
+      {reportedMinutes != null && <p className="worked-time__note">{manager ? t.reportedByCleaner : t.submitted} · {reported(reportedMinutes)}</p>}
+      {detail}
+      <p role="status" className="worked-time__note">{t.approved} · {formatWorkedMinutes(approvedMinutes)}{money && ` · ${money}`}{money && work?.adjusted && ` (${t.adjusted})`}</p>
+      {manager && !paid && (canEdit || onRemoveApproval) && <div className="worked-time__actions">
+        {canEdit && <button type="button" className={buttons.secondary} disabled={saving}
+          onClick={() => { setError(false); setDraft(split(approvedMinutes)); setCorrecting(true); }}>{t.correct}</button>}
+        {onRemoveApproval && <button type="button" className={buttons.secondary}
+          disabled={saving} onClick={removeApproval}>{t.removeApproval}</button>}
+      </div>}
       {error && <p role="alert">{error === "submitted" ? t.alreadySubmitted : t.failed}</p>}
     </>;
   }
 
-  const value = draft ?? split(reportedMinutes ?? (touchUp ? 120 : null));
-  const total = (Number(value.hours) || 0) * 60 + (Number(value.minutes) || 0);
-  const empty = value.hours === "" && value.minutes === "";
-  const invalid = empty || total > 1440 || (!manager && total < 1);
-  const change = field => event => setDraft({ ...value, [field]: event.target.value });
+  // The manager approves or corrects a total; the cleaner types when she started and finished.
+  const value = draft ?? (manager ? split(reportedMinutes ?? (touchUp ? 120 : null)) : { start: "", end: "" });
+  const total = manager ? (Number(value.hours) || 0) * 60 + (Number(value.minutes) || 0) : clockDuration(value.start, value.end);
+  const empty = manager ? value.hours === "" && value.minutes === "" : !value.start || !value.end;
+  // The server rounds to 5 minutes, so a cleaner's 1 or 2 minutes would become 0 h.
+  const tooShort = !manager && !empty && total !== null && total < 3;
+  const invalid = empty || total === null || total > 1440 || tooShort;
+  const change = field => event => setDraft({ ...value, [field]: manager ? event.target.value : event.target.value.slice(0, 5) });
 
   async function submit(event) {
     event.preventDefault();
@@ -73,7 +89,8 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, allow
     setSaving(true);
     setError(false);
     try {
-      setResult(await onSave(total));
+      const times = manager ? null : { start: value.start, end: value.end };
+      setResult({ ...await onSave(manager ? total : times), ...times });
       setDraft(null);
       setConfirming(false);
       setCorrecting(false);
@@ -85,24 +102,31 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, allow
   }
 
   return <>
-    <p role="status">{reportedMinutes == null ? t.unreported : `${t.waiting} · ${formatWorkedMinutes(reportedMinutes)}`}</p>
+    <p role="status" className="worked-time__note">{reportedMinutes == null ? t.unreported : `${t.waiting} · ${reported(reportedMinutes)}`}</p>
+    {detail}
     {canEdit && <form onSubmit={submit} className="worked-time-form">
-      <div className="worked-time-form__fields">
+      {manager ? <div className="worked-time-form__fields">
         <label>{t.hours}<input type="number" inputMode="numeric" min="0" max="24" step="1"
           value={value.hours} onChange={change("hours")} disabled={saving || confirming} /></label>
         <label>{t.minutes}<input type="number" inputMode="numeric" min="0" max="59" step="1"
           value={value.minutes} onChange={change("minutes")} disabled={saving || confirming} /></label>
-      </div>
-      {!empty && <p>{t.total}: {formatWorkedMinutes(total)}</p>}
+      </div> : <div className="worked-time-form__fields">
+        <label>{t.startedAt}<input type="time" step="60" value={value.start} onChange={change("start")} disabled={saving || confirming} /></label>
+        <label>{t.endedAt}<input type="time" step="60" value={value.end} onChange={change("end")} disabled={saving || confirming} /></label>
+      </div>}
+      {!empty && !tooShort && total > 0 && <p>{t.total}: {formatWorkedMinutes(total)}{!manager && endsNextDay(value.start, value.end) && ` (${t.nextDay})`}</p>}
+      {tooShort && <p role="alert">{t.sameTime}</p>}
       <p>{touchUp && manager ? t.touchUp : t.rounding}</p>
       {confirming && <p role="status">{t.confirmSubmission}</p>}
-      <button type="submit" className="button" disabled={saving || invalid}>
-        {saving ? t.saving : manager ? t.approve : confirming ? t.send : t.save}
-      </button>
-      {confirming && <button type="button" className="button button--secondary" disabled={saving}
-        onClick={() => { setConfirming(false); setError(false); }}>{t.cancel}</button>}
-      {correcting && <button type="button" className="button button--secondary" disabled={saving}
-        onClick={() => { setDraft(null); setCorrecting(false); }}>{t.cancel}</button>}
+      <div className="worked-time__actions">
+        <button type="submit" className={buttons.primary} disabled={saving || invalid}>
+          {saving ? t.saving : manager ? t.approve : confirming ? t.send : t.save}
+        </button>
+        {confirming && <button type="button" className={buttons.secondary} disabled={saving}
+          onClick={() => { setConfirming(false); setError(false); }}>{t.cancel}</button>}
+        {correcting && <button type="button" className={buttons.secondary} disabled={saving}
+          onClick={() => { setDraft(null); setCorrecting(false); }}>{t.cancel}</button>}
+      </div>
       {error && <p role="alert">{error === "submitted" ? t.alreadySubmitted : t.failed}</p>}
     </form>}
   </>;

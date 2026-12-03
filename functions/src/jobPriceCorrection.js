@@ -2,7 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { requireOrganizationManager } from "./managerAuthorization.js";
 import { activeApprovedAssignments, approvedAssignmentBillingUpdate } from "./approvedAssignmentBilling.js";
-import { appendJobCorrection, jobHasPayoutMarker } from "./jobCorrections.js";
+import { appendJobCorrection, correctionReason, jobHasPayoutMarker } from "./jobCorrections.js";
 import { resolveJobPricing } from "./pricingModel.js";
 
 function clientPriceSnapshot(job) {
@@ -52,10 +52,7 @@ export async function correctJobPricesForManager(database, request, organization
       || jobId === "." || jobId === ".." || /^__.*__$/.test(jobId)) {
       throw new HttpsError("invalid-argument", "A valid Job ID is required.");
     }
-    const note = typeof reason === "string" ? reason.trim() : "";
-    if (note.length < 3 || note.length > 200 || /[\p{Cc}\p{Cs}]/u.test(note)) {
-      throw new HttpsError("invalid-argument", "A plain-text reason of 3 to 200 characters is required.");
-    }
+    const note = correctionReason(reason);
     const after = correctionPricing(clientPricing);
 
     const org = database.doc(`organizations/${organizationId}`);

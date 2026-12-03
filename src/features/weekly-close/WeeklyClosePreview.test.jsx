@@ -59,6 +59,20 @@ describe("Weekly Close manager preview", () => {
     expect(document.querySelector(".weekly-close-client summary")).toHaveTextContent("1 service missing data");
     expect(document.querySelector(".weekly-close-attention")).toHaveTextContent("2 services need attention");
   });
+  it("lists a service with pending hours once, in the card that opens it", async () => {
+    const model = buildWeeklyClose({ weekStart, cleanerNamesById: { cleaner: "Example Cleaner" }, jobs: [{
+      id: "hours", dataProvenance: "REAL", operationalStatus: "COMPLETED", scheduledDate: "2026-09-22",
+      clientId: "client", clientName: "Example Client", propertyName: "Example House", schemaVersion: 2,
+      assignedCleanerIds: ["cleaner"], clientPrice: 200, pay: { mode: "HOURLY", rateCents: 2500 },
+    }] });
+    loadWeeklyClose.mockResolvedValueOnce(model);
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    const review = document.querySelector(".weekly-money-review");
+    expect(within(review).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(review).getByRole("button", { name: /Example House/ })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Hours to approve" })).not.toBeInTheDocument();
+  });
+
   it("shows known client subtotals without presenting incomplete totals as complete", async () => {
     const model = result();
     model.clients[0].clientCharges = null;
