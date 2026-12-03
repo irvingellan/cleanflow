@@ -2290,7 +2290,8 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   await assert.rejects(reportMyWorkedTime.run(request(uidA, 124)), { code: "failed-precondition" });
   await assert.rejects(reportMyWorkedTime.run(request(uidA, 122)), { code: "failed-precondition" });
   assert.deepEqual((await job.collection("assignments").doc("cleaner-a").get()).data().reportedWork, firstReport);
-  assert.deepEqual(await reportMyWorkedTime.run(request(uidB, 2)), { minutes: 0 });
+  // 2 minutes rounds to 0 h, so a new report is refused; the manager can still approve 0 explicitly.
+  await assert.rejects(reportMyWorkedTime.run(request(uidB, 2)), { code: "invalid-argument" });
   const approval = { jobId, assignmentId: "cleaner-a", minutes: 118 };
   await assert.rejects(approveWorkedTime.run(cleanerRequest(uidA, approval)), { code: "permission-denied" });
   await assert.rejects(approveWorkedTime.run({ auth: { uid: "other-manager" }, data: approval }), { code: "permission-denied" });
@@ -2330,7 +2331,7 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   await assertFails(cleanerDb(uidB).doc(assignmentPath).get());
   await assertFails(environment.authenticatedContext("other-manager").firestore().doc(assignmentPath).get());
   await assert.rejects(reportMyWorkedTime.run(request(uidA, 60)), { code: "failed-precondition" });
-  const approvalB = { jobId, assignmentId: "cleaner-b" };
+  const approvalB = { jobId, assignmentId: "cleaner-b", minutes: 0 };
   await job.update({ payoutIdsByCleaner: { "cleaner-b": "synthetic-existing-receipt" } });
   await assert.rejects(approveWorkedTime.run(managerRequest(approvalB)), { code: "failed-precondition" });
   await job.update({ payoutIdsByCleaner: {} });
@@ -2355,7 +2356,7 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   const ownEntry = (await agendaFor("cleaner-a")).find(item => item.kind === "ASSIGNED");
   const teammate = (await agendaFor("cleaner-b")).find(item => item.kind === "ASSIGNED");
   assert.deepEqual(ownEntry.workedTime, { reportedMinutes: 125, approvedMinutes: 120, payoutCents: 4802 });
-  assert.deepEqual(teammate.workedTime, { reportedMinutes: 0, approvedMinutes: 0, payoutCents: 0 });
+  assert.deepEqual(teammate.workedTime, { reportedMinutes: null, approvedMinutes: 0, payoutCents: 0 });
   assert.equal(ownEntry.billing, undefined);
   assert.equal(ownEntry.approvedByUid, undefined);
   await assertFails(cleanerDb(uidB).doc(`${root}/cleanerAgenda/cleaner-a__${jobId}`).get());
