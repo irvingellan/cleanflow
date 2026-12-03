@@ -6,8 +6,8 @@ import { getClientSummariesById } from "../clients/clientService.js";
 import { getPropertySummariesById } from "../properties/propertyService.js";
 import { getServerRecordsById, withReadDeadline } from "../../services/firebase/serverReads.js";
 import { buildWeeklyClose, servicePeriod } from "./weeklyCloseModel.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 
-const organizationId = "cleanflow-demo";
 const contextBatchSize = 30;
 
 // A reload can drop a Firestore Lite request before it receives an HTTP
@@ -44,6 +44,7 @@ export function loadWeeklyCloseJob(id) {
 /** Read-only adapter; existing manager rules protect every source collection. */
 export async function loadWeeklyClose(period, { signal } = {}) {
   const dates = servicePeriod(period);
+  const organizationId = currentOrganizationId();
   const { jobs, coverage } = await readWeeklySource(() => getServicePeriodJobs(dates, { signal }), signal);
   signal?.throwIfAborted();
   const completedJobs = jobs.filter((job) => job.operationalStatus === "COMPLETED"

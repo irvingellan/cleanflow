@@ -31,6 +31,8 @@ import { AvailabilityPanel } from "../availability/AvailabilityPanel.jsx";
 import { availabilityMessage } from "../availability/availabilityMessages.js";
 import { RescheduleResponse } from "./RescheduleResponse.jsx";
 import { useCleanerHub } from "./useCleanerHub.js";
+import { isDemoPhoneFrame } from "../demo/demoAccess.js";
+import { DemoPhoneConnect, useDemoPhoneNotices } from "../demo/DemoPhoneHub.jsx";
 import "./cleanerHub.css";
 
 // Cleaner Hub V1 — "Minha agenda", connected to real CleanFlow Assignments.
@@ -872,7 +874,8 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     tab: "agenda",
   }));
   const [segment, setSegment] = useState("today");
-  const invite = useInstallInvite("cleaner", { busy: view.type !== "tab" || view.tab !== "agenda" });
+  const [demoPhone] = useState(isDemoPhoneFrame);
+  const invite = useInstallInvite("cleaner", { busy: demoPhone || view.type !== "tab" || view.tab !== "agenda" });
   const [scheduledNavigation, setScheduledNavigation] = useState({ mode: "all", month: "" });
   const agendaReturn = useRef(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -885,6 +888,7 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     agendaReturn.current = null;
   }, [sessionScope]);
   const active = session.status === "signed-in" && hub.membership.state === "active" && !hub.revoked;
+  useDemoPhoneNotices({ enabled: demoPhone, active, entries: hub.entries, verifiedAt: hub.freshness.lastVerifiedAt });
   const inbox = useNotificationInbox({
     role: "CLEANER", sessionKey: active ? sessionScope : null, service: hubOptions?.inboxService,
     scheduleResponses: hub.scheduleResponses,
@@ -951,6 +955,9 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     return true;
   }
 
+  if (demoPhone && (hub.revoked || !["loading", "unverified", "signed-in"].includes(session.status))) {
+    return <Shell t={t} theme={theme} bar={<Brand t={t} />}><DemoPhoneConnect t={t} reloadAfter={hub.revoked} /></Shell>;
+  }
   if (hub.revoked) {
     return (
       <Shell t={t} theme={theme} bar={<Brand t={t} />}>
@@ -982,7 +989,7 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
   }
 
   const name = hub.membership.displayName;
-  const onboardingDone = onboarded === session.uid;
+  const onboardingDone = demoPhone || onboarded === session.uid;
   const pendingOffers = hub.schedule.offers.filter((entry) => entry.offerStatus === "PENDING").length;
   const sub = view.type !== "tab";
   let body;

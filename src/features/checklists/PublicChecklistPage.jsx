@@ -15,6 +15,7 @@ import { checklistDefinitionText, withServiceTypeChecklistMessages } from "./ser
 import { checklistSaveStates, usePublicChecklistDraft } from "./usePublicChecklistDraft.js";
 import { useChecklistPhotoGallery } from "./useChecklistPhotoGallery.js";
 import { ChecklistPhotoGallery } from "./ChecklistPhotoGallery.jsx";
+import { DemoSamplePhotoButton } from "../demo/DemoSamplePhoto.jsx";
 import { LanguagePicker } from "./LanguagePicker.jsx";
 import {
   publicChecklistEvidenceUrl,
@@ -141,6 +142,7 @@ function ChecklistPhoto({ item, token, evidence, disabled, missing, onEvidenceSa
           <button className="button button--small button--secondary" type="button" onClick={() => libraryInputRef.current?.click()}>
             {translate("checklists.choosePhoto")}
           </button>
+          <DemoSamplePhotoButton translate={translate} onPick={upload} />
         </div>
       )}
       {state === "UPLOADING" && <p className="public-checklist__photo-status">{translate("checklists.photoUploading")}</p>}

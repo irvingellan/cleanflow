@@ -1,5 +1,6 @@
 import { normalizeDataProvenance } from "../../lib/dataProvenance.js";
 import { getAssignedCleanerIds, isAssignmentAwareJob } from "../jobs/jobCompatibility.js";
+import { defaultOrganizationId } from "../../services/organization/currentOrganization.js";
 
 import { billableMinutes, hourlyAmountCents, PRICING_HOURLY } from "../billing/billingStatementModel.js";
 import { payoutTimestamp, recordedShareCents } from "../payouts/payoutReceipt.js";
@@ -253,7 +254,7 @@ function publicRow(row) {
 /** A read-only, allowlisted reconciliation view; it never infers client payments. */
 export function buildWeeklyClose({
   weekStart, period = serviceWeekForDate(weekStart), jobs = [], payouts = [], clients, properties = [], cleanerNamesById = {},
-  organizationId = "cleanflow-demo", payoutLookupComplete = true, coverage,
+  organizationId = defaultOrganizationId, payoutLookupComplete = true, coverage,
 }) {
   const dates = servicePeriod(period);
   const clientsById = new Map((clients || []).map((client) => [client.id, client]));

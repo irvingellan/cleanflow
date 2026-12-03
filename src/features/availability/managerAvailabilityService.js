@@ -2,7 +2,7 @@ import { collection, getDocs, limit, query, where } from "firebase/firestore/lit
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../services/firebase/client.js";
 import { serverFirestore, withReadDeadline } from "../../services/firebase/serverReads.js";
-import { managerOrganizationId } from "../../services/firebase/config.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { unavailabilityPeriodError } from "../../../functions/src/unavailabilityPeriod.js";
 
@@ -14,11 +14,11 @@ function periodFields(data) {
 }
 
 function blockCollection() {
-  return collection(serverFirestore(), "organizations", managerOrganizationId, "cleanerUnavailability");
+  return collection(serverFirestore(), "organizations", currentOrganizationId(), "cleanerUnavailability");
 }
 
 function scopedBlock(data, date) {
-  return data.organizationId === managerOrganizationId && typeof data.cleanerId === "string" && data.cleanerId.length > 0
+  return data.organizationId === currentOrganizationId() && typeof data.cleanerId === "string" && data.cleanerId.length > 0
     && ["CLEANER", "MANAGER"].includes(data.createdBy) && !unavailabilityPeriodError(data, date);
 }
 
@@ -37,7 +37,7 @@ export function managerAvailabilityForCleaner(cleanerId) {
     async list() {
       const today = localDateKey();
       const snapshot = await withReadDeadline(getDocs(query(blockCollection(),
-        where("organizationId", "==", managerOrganizationId), where("cleanerId", "==", cleanerId),
+        where("organizationId", "==", currentOrganizationId()), where("cleanerId", "==", cleanerId),
         where("endDate", ">=", today), limit(30))));
       return { blocks: snapshot.docs.flatMap(doc => {
         const data = doc.data();

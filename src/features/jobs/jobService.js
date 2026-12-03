@@ -1,4 +1,3 @@
-import { managerOrganizationId as organizationId } from "../../services/firebase/config.js";
 import {
   addDoc,
   collection,
@@ -39,6 +38,7 @@ import {
   cleanerSelectionHistoryLimit, cleanerSelectionScheduleLimit, committedCleanerStatuses,
   projectCleanerSelectionContext,
 } from "./cleanerSelectionContext.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 
 const jobWorklistLimit = 100;
 // Deleted services keep their open status, so one page can be mostly records
@@ -59,10 +59,12 @@ const activeOperationalStatuses = [
 ];
 
 function jobsCollection() {
+  const organizationId = currentOrganizationId();
   return collection(db, "organizations", organizationId, "jobs");
 }
 
 function jobDocument(jobId) {
+  const organizationId = currentOrganizationId();
   return doc(db, "organizations", organizationId, "jobs", jobId);
 }
 
@@ -94,6 +96,7 @@ const maxServicePeriodJobs = 200;
 
 /** Read each source once per picker. A failed source keeps the other facts usable. */
 export async function getCleanerSelectionContext(target, { signal } = {}) {
+  const organizationId = currentOrganizationId();
   signal?.throwIfAborted();
   const records = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const { propertyId, scheduledDate } = target;
@@ -124,6 +127,7 @@ export async function getCleanerSelectionContext(target, { signal } = {}) {
 
 /** Cursor includes the document ID, so jobs on the same date cannot be skipped. */
 export async function getServicePeriodJobs({ start, end }, { signal } = {}) {
+  const organizationId = currentOrganizationId();
   const records = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const jobs = [];
   let cursor;
@@ -287,6 +291,7 @@ function completedAtConstraints(datePreset) {
 // One-shot server reads with a deadline: a full-SDK read on a stalled realtime
 // channel (seen on iPhone Safari) could hold the Jobs list for 30 s or more.
 function pagedJobQuery(constraints, cursor) {
+  const organizationId = currentOrganizationId();
   return serverQuery(
     serverCollection(serverFirestore(), "organizations", organizationId, "jobs"),
     ...constraints,
@@ -409,6 +414,7 @@ export async function getJobs(
  * Deleted Jobs keep their open status, so they must not use up the visible rows.
  */
 async function readUpcomingJobs(constraints, visibleLimit) {
+  const organizationId = currentOrganizationId();
   const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const docs = [];
   let visibleCount = 0;
@@ -445,6 +451,7 @@ function upcomingSummary(reads, visibleLimit) {
 
 // The history summaries below are one-shot server reads with a deadline, like the Jobs list.
 export async function getPropertyJobHistory(propertyId) {
+  const organizationId = currentOrganizationId();
   const today = currentLocalDate();
   const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const [upcomingSnapshot, scheduledHistorySnapshot, completedHistorySnapshot] = await withReadDeadline(Promise.all([
@@ -484,6 +491,7 @@ export async function getPropertyJobHistory(propertyId) {
 }
 
 export async function getCleanerJobHistory(cleanerId) {
+  const organizationId = currentOrganizationId();
   const today = currentLocalDate();
   const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const snapshots = await withReadDeadline(Promise.all([
@@ -543,6 +551,7 @@ export async function getCleanerJobHistory(cleanerId) {
 }
 
 export async function getClientJobHistory(clientId, propertyIds) {
+  const organizationId = currentOrganizationId();
   const today = currentLocalDate();
   const jobs = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const propertyIdGroups = propertyIdsInGroups(propertyIds);
@@ -720,6 +729,7 @@ export async function createJob({
   serviceType,
   requiredCleanerCount,
 }) {
+  const organizationId = currentOrganizationId();
   const job = buildCurrentJobCreateData({
     organizationId,
     propertyId,
@@ -790,6 +800,7 @@ export async function updateJobPrices(jobId, { clientPrice, cleanerPayout, billi
 }
 
 export async function updateJobDetails(jobId, details) {
+  const organizationId = currentOrganizationId();
   const { guestName, notes, ...updates } = buildJobDetailsUpdate(details);
   const reference = jobDocument(jobId);
 

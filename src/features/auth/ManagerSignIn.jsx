@@ -4,7 +4,10 @@ import { content } from "../../app/content.js";
 import { Icon } from "../../components/Icon.jsx";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
+import { DemoEntry } from "../demo/DemoAccess.jsx";
+import { demoAccess, isDemoEntryPath } from "../demo/demoAccess.js";
 import { signInWithEmail } from "./authService.js";
+import { signInAsDemoVisitor } from "../demo/demoVisit.js";
 import { recordManagerAccessDiagnostic } from "./managerAccessDiagnostics.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { useTheme } from "../../theme/theme.js";
@@ -29,7 +32,7 @@ export function AuthenticationLoading({ status, onRetry }) {
   );
 }
 
-export function ManagerLogin() {
+export function ManagerLogin({ demo = isDemoEntryPath() ? demoAccess() : null }) {
   const { language, setLanguage, translate } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -84,6 +87,8 @@ export function ManagerLogin() {
         <h2 id="login-title" className="panel__title">
           {translate("auth.signIn")}
         </h2>
+
+        <DemoEntry access={demo} onEnter={signInAsDemoVisitor} />
 
         <form className="cleaning-form" noValidate onSubmit={handleSubmit}>
           <label>

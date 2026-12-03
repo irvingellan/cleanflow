@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { publicChecklistEvidenceUrl } from "./checklistCapabilityService.js";
 import "./checklistPhotoGallery.css";
+import { DemoSamplePhotoButton } from "../demo/DemoSamplePhoto.jsx";
 
 const errorKeys = {
   checklist_photo_invalid_type: "photoUnsupportedType", checklist_photo_source_too_large: "photoSourceTooLarge",
@@ -91,6 +92,7 @@ export function ChecklistPhotoGallery({ gallery, token, disabled, missing, targe
         <input id={`${id}-camera`} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={select} />
         <label className="button button--secondary" htmlFor={`${id}-library`}><Icon name="image" size={18} />{translate("checklists.choosePhotos")}</label>
         <input id={`${id}-library`} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={select} />
+        <DemoSamplePhotoButton translate={translate} onPick={(file) => gallery.append([file])} />
       </div>
       <p className="checklist-photo-gallery__formats">{translate("checklists.galleryFormats")}</p>
       <button className="button button--secondary checklist-photo-gallery__refresh" type="button" disabled={gallery.refreshing} onClick={() => gallery.refreshSaved()}><Icon name="refresh" size={16} />{translate("checklists.refreshPhotos")}</button>

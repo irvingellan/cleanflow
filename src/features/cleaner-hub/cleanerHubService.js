@@ -4,6 +4,7 @@ import { httpsCallable } from "firebase/functions";
 import { prepareCleanerPushAccountSwitch, prepareCleanerPushSignOut } from "../notifications/cleanerPushService.js";
 export { loadAgendaReschedules, respondToAgendaReschedule } from "../notifications/notificationInboxService.js";
 import { cleanerHubFirebase } from "./cleanerHubFirebase.js";
+import { requestDemoPhoneSession } from "../demo/demoPhoneBridge.js";
 
 /**
  * Cleaner Hub service boundary. UI code never touches Firebase directly.
@@ -49,6 +50,12 @@ export async function redeemAccessCode(code) {
   const { data } = await redeem({ code });
   await prepareCleanerPushAccountSwitch();
   await signInWithCustomToken(auth, data.token);
+}
+
+/** Demo phone only: the demo manager page hands over a session for its demo cleaner. */
+export async function signInDemoPhone() {
+  const { auth } = cleanerHubFirebase();
+  await signInWithCustomToken(auth, await requestDemoPhoneSession());
 }
 
 function activeMembership(data, { cleanerId, sessionId }) {
