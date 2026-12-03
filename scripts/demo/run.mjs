@@ -34,7 +34,7 @@ const password = () => process.env.CLEANFLOW_DEMO_MANAGER_PASSWORD || localDemoP
 function run(command, args, env) {
   const result = spawnSync(command, args, { stdio: "inherit", env: { ...process.env, ...env } });
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) throw new Error(`${command} stopped (${result.signal || `exit ${result.status}`}).`);
 }
 
 /** Builds the app against the demo ports, with the demo login on /demo. */
@@ -118,6 +118,8 @@ async function serve() {
 }
 
 async function start() {
+  // Ctrl+C reaches the emulators directly; this process waits for them and then cleans up.
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {});
   try {
     writeFileSync(secretFile, secrets, { flag: "wx", mode: 0o600 });
   } catch (error) {

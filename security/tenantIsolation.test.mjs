@@ -55,6 +55,9 @@ function records(org) {
     { collection: "offers", path: "jobs/job-1/offers/offer-1", data: { ...stamp, cleanerId: "cleaner-1", status: "PENDING" } },
     { collection: "assignments", path: "jobs/job-1/assignments/assignment-1", data: { ...stamp, cleanerId: "cleaner-1", isActive: true } },
     { collection: "issues", path: "jobs/job-1/issues/issue-1", data: { ...stamp, status: "OPEN" } },
+    { collection: "corrections", path: "jobs/job-1/corrections/correction-1", data: { ...stamp, kind: "PRICE" } },
+    { collection: "cleanerUnavailability", path: "cleanerUnavailability/block-1",
+      data: { ...stamp, cleanerId: "cleaner-1", startDate: "2026-12-10", endDate: "2026-12-11" } },
   ];
 }
 

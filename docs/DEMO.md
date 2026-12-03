@@ -61,9 +61,14 @@ explicit go-ahead:
 The hosted build then needs `VITE_DEMO_LOGIN_EMAIL`, `VITE_DEMO_LOGIN_PASSWORD` and
 `VITE_DEMO_ORGANIZATION_ID`. Without all three, `/demo` shows the normal sign-in.
 
-Before that: a seed writes about 1,450 documents and runs the schedule triggers for each
-service; visitors share the project's free quota with the existing company; and anyone with
-the login can change the demo company until the next reset. There are no visitor limits yet.
+Before that, these are still open:
+
+- A seed writes about 1,450 documents and runs the schedule triggers for each service.
+- Visitors share the project's free quota with the existing company. There are no visitor limits yet.
+- Anyone with the login can change the demo company until the next reset.
+- Anyone with the login can also change the shared account's password or e-mail, or delete it,
+  from the browser. A reset restores the password but not a changed e-mail or a deleted account.
+- A visitor has no fixed cleaner login: a Hub access code works once.
 
 ## Isolation
 
