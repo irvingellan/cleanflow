@@ -213,13 +213,24 @@ describe("weekly close payout evidence", () => {
     expect(close([job({ payoutPaidAt: new Date() })]).jobs[0].attentionReasons).toContain("payout_link_missing");
   });
 
-  it("leaves v2 Job totals explicitly UNKNOWN and never splits them among cleaners", () => {
+  it("marks a team Job with no recorded payment as outstanding for its known shares, never paid", () => {
     const result = close([job({ schemaVersion: 2, assignedCleanerIds: ["cleaner-1", "cleaner-2"], cleanerPayout: 300 })], {
       cleanerNamesById: { "cleaner-1": "Demo cleaner one", "cleaner-2": "Demo cleaner two" },
     });
-    expect(result.jobs[0]).toMatchObject({ cleanerPayout: 300, payoutStatus: "UNKNOWN", cleanerNames: ["Demo cleaner one", "Demo cleaner two"] });
-    expect(result.jobs[0].attentionReasons).toContain("v2_payout_untracked");
-    expect(result.overall).toMatchObject({ cleanerPaidTotal: null, cleanerOutstandingTotal: null, knownCleanerPayoutTotal: 300 });
+    expect(result.jobs[0]).toMatchObject({ cleanerPayout: 300, payoutStatus: "OUTSTANDING", paidAmount: 0, outstandingAmount: 300,
+      cleanerNames: ["Demo cleaner one", "Demo cleaner two"] });
+    expect(result.jobs[0].attentionReasons).not.toContain("v2_payout_untracked");
+    expect(result.overall).toMatchObject({ cleanerPaidTotal: 0, cleanerOutstandingTotal: 300, knownCleanerPayoutTotal: 300 });
+  });
+
+  it("keeps a team Job UNKNOWN when a cleaner share is not known yet or a legacy payment mark exists", () => {
+    const team = { schemaVersion: 2, assignedCleanerIds: ["cleaner-1", "cleaner-2"], cleanerPayout: 300 };
+    const missingShare = close([job({ ...team, payoutAgreementsByCleaner: { "cleaner-1": null } })]).jobs[0];
+    expect(missingShare).toMatchObject({ payoutStatus: "UNKNOWN" });
+    expect(missingShare.attentionReasons).toContain("v2_payout_untracked");
+    const legacyMark = close([job({ ...team, payoutPaidAt: new Date("2026-09-24T12:00:00Z") })]).jobs[0];
+    expect(legacyMark).toMatchObject({ payoutStatus: "UNKNOWN" });
+    expect(legacyMark.attentionReasons).toContain("payout_link_missing");
   });
 
   it("does not allocate a grouped payout or double-count its amount", () => {
@@ -320,7 +331,7 @@ describe("fixed team payout evidence", () => {
 
   it("keeps the house and client totals and reports the actual cents for every cleaner in roster order", () => {
     const result = close([team], { cleanerNamesById: names });
-    expect(result.jobs[0]).toMatchObject({ cleanerPayout: 100, clientCharge: 200, payoutStatus: "UNKNOWN", cleanerShares: [
+    expect(result.jobs[0]).toMatchObject({ cleanerPayout: 100, clientCharge: 200, payoutStatus: "OUTSTANDING", cleanerShares: [
       { name: "Example Z", amount: 33.34, paidAmount: null }, { name: "Example A", amount: 33.33, paidAmount: null },
       { name: "Example B", amount: 33.33, paidAmount: null },
     ] });
