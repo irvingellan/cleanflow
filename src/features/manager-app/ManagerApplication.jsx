@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { appVersion } from "../../appVersion.js";
 import { content } from "../../app/content.js";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
@@ -40,11 +40,16 @@ import { CleanerViews } from "./views/CleanerViews.jsx";
 import { PayoutViews } from "./views/PayoutViews.jsx";
 import { ClientViews } from "./views/ClientViews.jsx";
 import { HomeViews } from "./views/HomeViews.jsx";
+import { InstallInviteCard, InstallSheet, useInstallInvite } from "../install/InstallInvite.jsx";
+import { installText } from "../install/installCopy.js";
+import { detectPlatform } from "../install/installEnvironment.js";
 import { DeveloperViews } from "./views/DeveloperViews.jsx";
 import { JobViews } from "./views/JobViews.jsx";
 
 export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, onSignOut }) {
   const { language, setLanguage, translate } = useTranslation();
+  const [installSheetOpen, setInstallSheetOpen] = useState(false);
+  const closeInstallSheet = useCallback(() => setInstallSheetOpen(false), []);
   const isWideWorkspace = useMediaQuery("(min-width: 1280px)");
   useOneSignalIdentity(authUser?.uid);
   useEffect(() => startManagerFunctionWarmup(), []);
@@ -691,6 +696,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         "property-create", "property-edit", "create-cleaning"].includes(view) ? "wide"
         : "standard";
   const isInboxView = view === "notification-inbox";
+  const installInvite = useInstallInvite("manager", { busy: view !== "dashboard" });
+  const installPlatform = detectPlatform();
   // Wide screens keep the Services list beside the open Job, so search, filters
   // and position survive switching between services.
   const navigationItems = [
@@ -748,6 +755,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
             <p className="cf-account-panel__label">{translate("shell.notifications")}</p>
             <NotificationControl userId={authUser.uid} />
           </div>
+          {!installInvite.standalone && (
+            <div className="cf-account-panel__group">
+              <button className="button button--small" type="button" data-testid="install-menu" onClick={() => setInstallSheetOpen(true)}>
+                <Icon name="phone" /> {installText(language, "menu.manager")}
+              </button>
+            </div>
+          )}
           <div className="cf-account-panel__group cf-account-panel__tools">
             <FeedbackPanel screen={view} />
             <WhatsNewPanel />
@@ -778,6 +792,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           </p>
         )}
         <PwaUpdatePrompt />
+        {view === "dashboard" && (
+          <InstallInviteCard language={language} audience="manager" invite={installInvite} iconSrc="/icon-192.png"
+            onOpenGuide={() => setInstallSheetOpen(true)} />
+        )}
+        <InstallSheet open={installSheetOpen} onClose={closeInstallSheet} language={language} audience="manager"
+          install={installInvite.install} iconSrc="/icon-192.png" appName="CleanFlow" onDone={installInvite.done}
+          note={["ios", "mac"].includes(installPlatform) ? installText(language, "note.managerSignIn") : ""} />
         <DeveloperViews
           view={view}
           canPreviewLifecycle={canPreviewLifecycle}

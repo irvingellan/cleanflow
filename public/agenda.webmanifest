@@ -20,5 +20,21 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "description": "Your cleaning schedule, offers and checklists, with alerts on your phone.",
+  "screenshots": [
+    {
+      "src": "/screenshots/agenda-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "My schedule"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/agenda.webmanifest"
+    }
   ]
 }

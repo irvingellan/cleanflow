@@ -373,47 +373,17 @@
 .hb-onb-note .mw-icon { flex: none; margin-top: 2px; }
 
 
-/* Install guide */
-.ig { display: grid; gap: 12px; }
-.ig h3 { font-size: 18px; font-weight: 800; }
-.ig-context { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--t-bg); color: var(--t-fg); font-size: 13.5px; }
-.ig-steps { display: grid; gap: 10px; }
-.ig-steps li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: var(--v2-color-surface); border: 1px solid var(--v2-color-divider); }
-.ig-steps li > div { display: grid; gap: 4px; font-size: 14.5px; line-height: 21px; }
-.ig-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--v2-color-brand); color: var(--v2-color-surface); font-weight: 800; font-size: 12px; }
-.ig-art { width: 96px; height: 120px; border-radius: 14px; border: 4px solid var(--v2-color-text-primary); background: var(--v2-color-canvas); overflow: hidden; position: relative; }
-.ig-art-screen { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.ig-art-bar { display: flex; justify-content: space-around; align-items: center; height: 26px; background: var(--v2-color-surface-internal); color: var(--v2-color-text-secondary); }
-.ig-art-bar span { width: 10px; height: 4px; border-radius: 2px; background: var(--v2-color-border-input); display: inline-grid; place-items: center; }
-.ig-art-bar span.is-hot { width: auto; height: auto; background: transparent; color: var(--v2-color-info-text); animation: ig-pulse 1.6s ease-in-out infinite; }
-.ig-art-sheet { display: grid; gap: 4px; padding: 6px; background: var(--v2-color-surface-elevated); border-top-left-radius: 10px; border-top-right-radius: 10px; font-size: 8px; }
-.ig-art-sheet span { display: flex; align-items: center; gap: 3px; padding: 4px 5px; border-radius: 5px; background: var(--v2-color-surface-internal); color: var(--v2-color-text-secondary); }
-.ig-art-sheet span.is-hot { background: var(--v2-color-info-bg); color: var(--v2-color-info-text); font-weight: 800; outline: 2px solid var(--v2-color-info-border); }
-.ig-art-sheet .ig-art-icon { width: 24px; height: 24px; justify-content: center; background: var(--v2-color-brand); color: var(--v2-color-surface); }
-.ig-art-home { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px; align-content: center; }
-.ig-art-home span { aspect-ratio: 1; border-radius: 6px; background: var(--v2-color-surface-sunken); display: grid; place-items: center; font-size: 8px; font-weight: 800; }
-.ig-art-home span.is-hot { background: var(--v2-color-brand); color: var(--v2-color-surface); animation: ig-pulse 1.6s ease-in-out infinite; }
-.ig-art-top { position: absolute; top: 4px; right: 4px; color: var(--v2-color-info-text); }
-.ig-art-top .is-hot { animation: ig-pulse 1.6s ease-in-out infinite; display: inline-block; }
-@keyframes ig-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
-.ig-prompt { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--v2-color-success-bg); }
-.ig-actions { display: grid; gap: 6px; }
-.ig-why { display: flex; gap: 6px; align-items: flex-start; }
-.ig { position: relative; }
 
 
 @media (max-width: 719px) {
   .hb-stage { padding: 0; }
   .hb-app { width: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
-  .ig-steps li { grid-template-columns: 72px minmax(0, 1fr); }
-  .ig-art { width: 72px; height: 96px; }
 }
 @media (prefers-reduced-motion: reduce) { .hb-root *, .hb-root { animation: none !important; transition: none !important; } }
 .hb-screen > * { min-width: 0; }
 .hb-root .mw-seg-control { display: flex; width: 100%; flex-wrap: nowrap; }
 .hb-root .mw-seg-control button { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: 13.5px; white-space: normal; line-height: 16px; min-height: 40px; }
 .hb-main { overflow-x: hidden; }
-.ig-art { contain: paint; }
 
 /* ---- Live Hub adjustments (no simulation panel; three tabs; real states) ---- */
 .hb-root .hb-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
