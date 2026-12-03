@@ -4,7 +4,7 @@ import { getCleanerSelectionContext } from "../jobs/jobService.js";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), call: vi.fn() }));
 vi.mock("../../services/firebase/client.js", () => ({ db: {}, functions: {} }));
-vi.mock("../../services/firebase/config.js", () => ({ managerOrganizationId: "sample" }));
+vi.mock("../../services/organization/currentOrganization.js", () => ({ currentOrganizationId: () => "sample" }));
 vi.mock("../../services/firebase/serverReads.js", async importActual => ({
   ...await importActual(), serverFirestore: () => ({}),
 }));

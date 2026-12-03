@@ -14,13 +14,14 @@ import { isAssignmentAwareJob } from "../jobs/jobCompatibility.js";
 
 import { enrichPayoutAgreements, jobWithPayoutAgreementsInTransaction } from "./payoutAgreements.js";
 import { missingAgreementReview, payoutNeedsHoursReview, payoutSettledOnJobRecord, unpaidPayoutShares } from "./payoutShares.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 
-const organizationId = "cleanflow-demo";
 const allowedPaymentMethods = ["ZELLE", "VENMO", "CASH", "CHECK", "OTHER"];
 const maximumJobsPerPayout = 100;
 const maximumPayoutNoteLength = 500;
 
 function payoutsCollection() {
+  const organizationId = currentOrganizationId();
   return collection(db, "organizations", organizationId, "payouts");
 }
 
@@ -53,6 +54,7 @@ function payoutError(code, message) {
 // One-shot server read with a deadline: a full-SDK read on a stalled realtime
 // channel (seen on iPhone Safari) could hold the screen for 30 s or more.
 export async function getUnpaidCompletedJobs({ includePendingHours = false } = {}) {
+  const organizationId = currentOrganizationId();
   const snapshot = await withReadDeadline(getServerDocs(serverQuery(
     serverCollection(serverFirestore(), "organizations", organizationId, "jobs"),
     serverWhere("operationalStatus", "==", "COMPLETED"),
@@ -70,6 +72,7 @@ export async function getUnpaidCompletedJobs({ includePendingHours = false } = {
 }
 
 export async function getRecentPayouts() {
+  const organizationId = currentOrganizationId();
   const snapshot = await withReadDeadline(getServerDocs(serverQuery(
     serverCollection(serverFirestore(), "organizations", organizationId, "payouts"),
     serverOrderBy("paidAt", "desc"),
@@ -81,6 +84,7 @@ export async function getRecentPayouts() {
 
 /** Read all reciprocal payment proof, without the recent-payments directory cap. */
 export async function getPayoutEvidenceForJobs(jobs) {
+  const organizationId = currentOrganizationId();
   const jobIds = [...new Set(jobs.map(job => job.id).filter(Boolean))];
   const payoutIds = [...new Set(jobs.flatMap(job => [job.payoutId, ...Object.values(job.payoutIdsByCleaner ?? {})]).filter(id => typeof id === "string" && id.trim()))];
   if (jobIds.length === 0 && payoutIds.length === 0) return [];
@@ -98,6 +102,7 @@ export async function getPayoutEvidenceForJobs(jobs) {
 }
 
 export async function recordPayout({ cleaner, jobIds, paymentMethod, note }) {
+  const organizationId = currentOrganizationId();
   const uniqueJobIds = [...new Set(jobIds.filter(Boolean))];
   const normalizedNote = typeof note === "string" ? note.trim() : "";
 

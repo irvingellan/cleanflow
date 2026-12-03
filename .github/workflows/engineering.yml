@@ -166,6 +166,7 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ runner.arch }}-${{ steps.firebase_version.outputs.version }}-firestore-storage
       - run: npm run test:security
+      - run: npm run test:tenant-isolation
   hub_security:
     name: Cleaner Hub security rules
     needs: scope

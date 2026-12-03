@@ -1,6 +1,7 @@
 import { correctJobPricesForManager } from "../jobPriceCorrection.js";
-import { db, organizationId } from "../runtime/firebase.js";
+import { db } from "../runtime/firebase.js";
+import { organizationIdForRequest } from "../runtime/organization.js";
 
 export function correctJobPrices(request) {
-  return correctJobPricesForManager(db, request, organizationId);
+  return correctJobPricesForManager(db, request, organizationIdForRequest(request));
 }
