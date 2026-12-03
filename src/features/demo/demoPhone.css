@@ -1,0 +1,244 @@
+/* The demo cleaner phone. Rendered only for the demonstration company. */
+.demo-phone__panel {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+}
+
+.demo-phone__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.demo-phone__views {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--cf-border);
+  border-radius: 999px;
+  background: var(--cf-surface-sunken, var(--cf-surface));
+}
+
+.demo-phone__views button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cf-text-secondary, var(--cf-text));
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.demo-phone__views button[aria-pressed="true"] {
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  box-shadow: var(--cf-shadow-raise, 0 1px 2px rgb(0 0 0 / 0.12));
+}
+
+.demo-phone__views button:focus-visible,
+.demo-phone__close:focus-visible,
+.demo-phone__notice button:focus-visible {
+  outline: 2px solid var(--cf-focus, #2f6fdf);
+  outline-offset: 2px;
+}
+
+.demo-phone__close {
+  display: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--cf-border-strong, var(--cf-border));
+  border-radius: 10px;
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.demo-phone__device {
+  position: relative;
+  width: 340px;
+  height: min(740px, calc(100dvh - 150px));
+  min-height: 520px;
+  padding: 40px 10px 12px;
+  border-radius: 44px;
+  background: #0d0f12;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.28), inset 0 0 0 2px #2a2d33;
+}
+
+.demo-phone__speaker {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 2;
+  width: 96px;
+  height: 18px;
+  border-radius: 999px;
+  background: #000;
+  transform: translateX(-50%);
+}
+
+.demo-phone__screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 8px 8px 34px 34px;
+  background: #fff;
+}
+
+.demo-phone__screen[hidden] { display: none; }
+
+.demo-phone__message {
+  position: absolute;
+  inset: 40% 24px auto;
+  margin: 0;
+  color: #fff;
+  text-align: center;
+}
+
+.demo-phone__notices {
+  position: absolute;
+  top: 48px;
+  right: 18px;
+  left: 18px;
+  /* Below the drawn bezel, over the top of the app. */
+  z-index: 3;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-phone__notice button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(245 246 248 / 0.96);
+  color: #14171c;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: demo-phone-notice-in 220ms ease-out;
+}
+
+.demo-phone__notice-label {
+  color: #545b66;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.demo-phone__notice-text {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+@keyframes demo-phone-notice-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-phone__notice button { animation: none; }
+}
+
+.demo-phone__hint {
+  max-width: 340px;
+  margin: 0;
+  color: var(--cf-text-muted, var(--cf-text));
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* Wide screens: the phone sits beside the manager screen. */
+@media (min-width: 1200px) {
+  body.has-demo-phone { padding-right: 380px; }
+
+  .demo-phone__launcher { display: none; }
+
+  .demo-phone__panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: 380px;
+    padding: 20px;
+    overflow-y: auto;
+    border-left: 1px solid var(--cf-border);
+    background: var(--cf-canvas);
+  }
+}
+
+/* With the phone beside it, the manager screen is 380 px narrower than the window, so the
+   layouts the app keys to a window under 1100 px apply up to a 1480 px window. */
+@media (min-width: 1200px) and (max-width: 1479.98px) {
+  body.has-demo-phone .cf-pulse { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+}
+
+/* Narrow screens: a button opens the phone full screen. */
+@media (max-width: 1199.98px) {
+  .demo-phone__launcher {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--cf-bottom-nav-height, 72px));
+    z-index: 45;
+    box-shadow: var(--cf-shadow-float, 0 8px 24px rgb(0 0 0 / 0.2));
+  }
+
+  .demo-phone:not(.is-open) .demo-phone__panel {
+    /* Kept loaded (the phone stays signed in), only out of view. */
+    position: fixed;
+    top: 0;
+    left: -10000px;
+    visibility: hidden;
+  }
+
+  .demo-phone.is-open .demo-phone__launcher { display: none; }
+
+  .demo-phone.is-open .demo-phone__panel {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    background: var(--cf-canvas);
+  }
+
+  .demo-phone__close { display: inline-flex; }
+
+  .demo-phone__device {
+    width: min(340px, 100%);
+    height: calc(100dvh - 120px);
+    min-height: 0;
+  }
+}
+
+/* A small phone: the frame would only waste space, the app fills the screen. */
+@media (max-width: 480px) {
+  .demo-phone__device {
+    width: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .demo-phone__speaker { display: none; }
+  .demo-phone__screen { border-radius: 12px; border: 1px solid var(--cf-border); }
+  .demo-phone__notices { top: 8px; right: 8px; left: 8px; }
+}

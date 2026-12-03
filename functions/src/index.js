@@ -29,6 +29,7 @@ const unavailability = () => import("./handlers/unavailability.js");
 const notificationInbox = () => import("./handlers/notificationInbox.js");
 const cleanerPush = () => import("./handlers/cleanerPush.js");
 const cleanerAgendaTriggers = () => import("./handlers/cleanerAgendaTriggers.js");
+const demoCompany = () => import("./handlers/demoCompany.js");
 
 export const getDevCenterAccess = onCall(
   { region: "us-central1", secrets: [devCenterDeveloperUids] },
@@ -276,6 +277,17 @@ export const revokeCleanerHubAccess = onCall(
 export const redeemCleanerAccessCode = onCall(
   { region: "us-central1" },
   lazyHandler(cleanerHub, "redeemCleanerAccessCode"),
+);
+
+// The public demonstration company: refused unless DEMO_ORGANIZATION_ID names it.
+export const startDemoVisit = onCall(
+  { region: "us-central1" },
+  lazyHandler(demoCompany, "startDemoVisit"),
+);
+
+export const startDemoCleanerSession = onCall(
+  { region: "us-central1" },
+  lazyHandler(demoCompany, "startDemoCleanerSession"),
 );
 
 export const openMyChecklist = onCall(

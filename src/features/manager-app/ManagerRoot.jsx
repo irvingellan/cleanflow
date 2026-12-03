@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { ManagerAccessBoundary } from "../auth/ManagerAccessBoundary.jsx";
 import { DemoCompanyBanner } from "../demo/DemoAccess.jsx";
 import { isDemoOrganization } from "../demo/demoAccess.js";
@@ -12,6 +12,9 @@ import { clearOneSignalUser } from "../notifications/oneSignalService.js";
 import { ThemeProvider } from "../../theme/theme.js";
 import { PlatformPage } from "../dev-center/PlatformPage.jsx";
 import { ManagerApplication } from "./ManagerApplication.jsx";
+
+// Loaded only for the demonstration company: no other company downloads it.
+const DemoPhoneDock = lazy(() => import("../demo/DemoPhoneDock.jsx").then((module) => ({ default: module.DemoPhoneDock })));
 
 /** The manager entry: session restore, sign-in, and the signed-in application. */
 export function ManagerRoot() {
@@ -63,6 +66,7 @@ export function ManagerRoot() {
   return (
     <ThemeProvider>
       <DemoCompanyBanner visible={isDemoOrganization(currentOrganizationId())} />
+      {isDemoOrganization(currentOrganizationId()) && <Suspense fallback={null}><DemoPhoneDock key={authUser.uid} /></Suspense>}
       <ManagerAccessBoundary
         key={`${authUser.uid}:${currentOrganizationId()}`}
         user={authUser}

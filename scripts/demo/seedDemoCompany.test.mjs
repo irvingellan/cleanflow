@@ -126,11 +126,20 @@ test("the demo company is written, and reset, without touching the existing comp
 
   // Something a visitor changed is gone after a reset, and the counts are identical.
   await db.doc(`organizations/${demoOrganizationId}/properties/visitor-house`).set({ name: "Visitor House" });
+  // A visit's throwaway manager account and its membership are removed too.
+  const visitorUid = `demo-visitor-${randomUUID().replaceAll("-", "").slice(0, 24)}`;
+  await auth.createUser({ uid: visitorUid });
+  await db.doc(`organizations/${demoOrganizationId}/members/${visitorUid}`).set({ role: "MANAGER", active: true, organizationId: demoOrganizationId, demoVisitor: true });
   const second = await seedDemoCompany({ db, auth }, command, { password });
   assert.equal(second.written, first.written);
   assert.equal((await db.doc(`organizations/${demoOrganizationId}/properties/visitor-house`).get()).exists, false);
   assert.deepEqual(await organizationSnapshot(defaultOrganizationId), before);
-  assert.equal((await db.doc(`organizations/${demoOrganizationId}`).get()).get("demo"), true);
+  const organization = (await db.doc(`organizations/${demoOrganizationId}`).get()).data();
+  assert.equal(organization.demo, true);
+  assert.equal(organization.demoPhoneCleanerId, first.company.cleaners[0].id);
+  assert.equal(organization.demoOwnerClientId, first.company.clients[0].id);
+  assert.equal((await db.doc(`organizations/${demoOrganizationId}/members/${visitorUid}`).get()).exists, false);
+  await assert.rejects(auth.getUser(visitorUid), { code: "auth/user-not-found" });
 });
 
 test("each company's manager sees only her own company, under the real Rules", async () => {

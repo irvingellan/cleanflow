@@ -865,9 +865,6 @@ body {
 
 .cf-demo-login__title { margin: 0; font-size: var(--cf-text-md, 1rem); }
 .cf-demo-login__intro { margin: 0; }
-.cf-demo-login__credentials { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
-.cf-demo-login__credentials dt { font-weight: 700; }
-.cf-demo-login__credentials dd { margin: 0; overflow-wrap: anywhere; }
 .cf-demo-login .button { justify-self: start; }
 
 .cf-auth__version {

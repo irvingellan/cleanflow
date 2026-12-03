@@ -775,6 +775,56 @@ test("developer tools stay pinned to the default organization, whatever the call
   }
 });
 
+covers("startDemoVisit", "startDemoCleanerSession");
+test("the demo Functions serve only the configured demo company, and only when it is marked as a demo", async () => {
+  const claimsOf = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).claims;
+  const previous = process.env.DEMO_ORGANIZATION_ID;
+  try {
+    const before = await everything();
+    // Not configured, configured as the default company, or configured but not marked: refused.
+    for (const configured of [undefined, defaultOrganization, "org-a"]) {
+      if (configured === undefined) delete process.env.DEMO_ORGANIZATION_ID;
+      else process.env.DEMO_ORGANIZATION_ID = configured;
+      await expectEnding("startDemoVisit", { data: {} }, "failed-precondition", `configured as ${configured}`);
+      for (const org of [defaultOrganization, ...organizations]) {
+        await expectEnding("startDemoCleanerSession", managerRequest(org, {}), "failed-precondition", `${org} manager, configured as ${configured}`);
+      }
+    }
+    assert.deepEqual(await everything(), before, "refusals change nothing");
+
+    // org-a becomes the demo company.
+    await admin.doc("organizations/org-a").set({ demo: true, demoPhoneCleanerId: ids("org-a").cleaner, demoOwnerClientId: ids("org-a").client }, { merge: true });
+    process.env.DEMO_ORGANIZATION_ID = "org-a";
+    const outside = await everything({ except: "org-a" });
+    const visit = await functionsIndex.startDemoVisit.run({ data: { organizationId: "org-b" } });
+    const visitor = claimsOf(visit.token);
+    assert.equal(visitor.organizationId, "org-a", "a caller cannot choose the company");
+    const visitorUid = JSON.parse(Buffer.from(visit.token.split(".")[1], "base64url").toString()).uid;
+    assert.match(visitorUid, /^demo-visitor-[0-9a-f]{24}$/);
+    assert.deepEqual((await admin.doc(`organizations/org-a/members/${visitorUid}`).get()).data()?.demoVisitor, true);
+
+    // The visitor's own manager account opens the demo phone, for org-a's demo cleaner only.
+    const visitorRequest = { auth: { uid: visitorUid, token: { firebase: { sign_in_provider: "custom" }, organizationId: "org-a" } }, data: { cleanerId: ids("org-b").cleaner } };
+    const phone = await functionsIndex.startDemoCleanerSession.run(visitorRequest);
+    assert.deepEqual({ organizationId: claimsOf(phone.token).cleanerHub.organizationId, cleanerId: claimsOf(phone.token).cleanerHub.cleanerId },
+      { organizationId: "org-a", cleanerId: ids("org-a").cleaner });
+    assert.equal(phone.ownerClientId, ids("org-a").client);
+    const member = (await admin.doc(`organizations/org-a/members/${state["org-a"].session.uid}`).get()).data();
+    assert.ok(member.sessionIds.includes(state["org-a"].session.cleanerHub.sessionId), "a demo phone never signs the cleaner's other sessions out");
+    assert.ok(member.sessionIds.includes(claimsOf(phone.token).cleanerHub.sessionId));
+
+    // Other companies' managers, forged claims, cleaners and the default company stay out.
+    await expectEnding("startDemoCleanerSession", managerRequest("org-b", {}), "failed-precondition", "org-b manager");
+    await expectEnding("startDemoCleanerSession", managerRequest("org-b", {}, { claim: "org-a" }), "permission-denied", "org-b manager with a forged org-a claim");
+    await expectEnding("startDemoCleanerSession", managerRequest(defaultOrganization, {}), "failed-precondition", "default company manager");
+    await expectEnding("startDemoCleanerSession", cleanerRequest("org-a", {}), "permission-denied", "org-a cleaner");
+    assert.deepEqual(await everything({ except: "org-a" }), outside, "the demo Functions change nothing outside the demo company");
+  } finally {
+    if (previous === undefined) delete process.env.DEMO_ORGANIZATION_ID;
+    else process.env.DEMO_ORGANIZATION_ID = previous;
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Coverage guard: a new Function cannot skip this proof.
 // ---------------------------------------------------------------------------

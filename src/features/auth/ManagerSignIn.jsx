@@ -4,9 +4,10 @@ import { content } from "../../app/content.js";
 import { Icon } from "../../components/Icon.jsx";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
-import { DemoLoginNotice } from "../demo/DemoAccess.jsx";
+import { DemoEntry } from "../demo/DemoAccess.jsx";
 import { demoAccess, isDemoEntryPath } from "../demo/demoAccess.js";
 import { signInWithEmail } from "./authService.js";
+import { signInAsDemoVisitor } from "../demo/demoVisit.js";
 import { recordManagerAccessDiagnostic } from "./managerAccessDiagnostics.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { useTheme } from "../../theme/theme.js";
@@ -87,11 +88,7 @@ export function ManagerLogin({ demo = isDemoEntryPath() ? demoAccess() : null })
           {translate("auth.signIn")}
         </h2>
 
-        <DemoLoginNotice access={demo} onUse={(access) => {
-          setEmail(access.email);
-          setPassword(access.password);
-          setErrorMessage("");
-        }} />
+        <DemoEntry access={demo} onEnter={signInAsDemoVisitor} />
 
         <form className="cleaning-form" noValidate onSubmit={handleSubmit}>
           <label>

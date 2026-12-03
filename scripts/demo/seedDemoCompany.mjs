@@ -107,6 +107,19 @@ async function demoManagerAccount(auth, password) {
   }
 }
 
+/** Each visit's throwaway manager account: its membership and its sign-in account. */
+export async function removeDemoVisitors({ db, auth }, org) {
+  const visitors = await db.collection(`organizations/${org}/members`).where("demoVisitor", "==", true).get();
+  const uids = visitors.docs.map((member) => member.id);
+  for (let index = 0; index < uids.length; index += 1000) await auth.deleteUsers(uids.slice(index, index + 1000));
+  for (let index = 0; index < visitors.docs.length; index += 400) {
+    const batch = db.batch();
+    for (const member of visitors.docs.slice(index, index + 400)) batch.delete(member.ref);
+    await batch.commit();
+  }
+  return uids.length;
+}
+
 /** Removes the previous demo company (only a company marked as demo) and writes a fresh one. */
 export async function seedDemoCompany({ db, auth }, command, { password } = {}) {
   const { org, today, project } = command;
@@ -121,11 +134,15 @@ export async function seedDemoCompany({ db, auth }, command, { password } = {}) 
   for (const child of await db.doc(`organizations/${org}`).listCollections()) {
     if (child.id !== "members") await db.recursiveDelete(child);
   }
+  await removeDemoVisitors({ db, auth }, org);
   const uid = await demoManagerAccount(auth, password);
   await provisionOrganization({ db, auth }, exists
     ? { project, action: "add-manager", org, uid, apply: true }
     : { project, action: "create", org, uid, name: demoCompanyName, apply: true });
-  await db.doc(`organizations/${org}`).set({ demo: true }, { merge: true });
+  // The demo phone beside the manager screen shows this cleaner and this client's owner portal.
+  await db.doc(`organizations/${org}`).set({
+    demo: true, demoPhoneCleanerId: company.cleaners[0].id, demoOwnerClientId: company.clients[0].id,
+  }, { merge: true });
 
   let written = 0;
   for (let index = 0; index < documents.length; index += 400) {

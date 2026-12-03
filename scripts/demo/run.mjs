@@ -25,9 +25,11 @@ const secretFile = new URL("../../functions/.secret.local", import.meta.url);
 const secrets = "DEV_CENTER_DEVELOPER_UIDS=demo-nonmember\nGITHUB_FEEDBACK_TOKEN=demo-disabled\n";
 // The emulator asks for the Functions parameters; answering with their defaults keeps it non-interactive.
 const paramsFile = new URL("../../functions/.env.local", import.meta.url);
-const params = "DEV_CENTER_SANDBOX_PROJECT_ID=\nMANAGER_REMINDER_PROVIDER=fcm\n";
+// DEMO_ORGANIZATION_ID turns on the demo Functions (visitor accounts and the demo phone) for this company only.
+const params = "DEV_CENTER_SANDBOX_PROJECT_ID=\nMANAGER_REMINDER_PROVIDER=fcm\nDEMO_ORGANIZATION_ID=sample-cleaning-demo\n";
 
-// A local emulator password: it is shown on the /demo page of this local build anyway.
+// The seeded manager's local emulator password, for the operator only: visitors enter
+// through "Enter the demo" on /demo, each with a throwaway account.
 export const localDemoPassword = "sample-cleaning-demo";
 const password = () => process.env.CLEANFLOW_DEMO_MANAGER_PASSWORD || localDemoPassword;
 
@@ -37,16 +39,14 @@ function run(command, args, env) {
   if (result.status !== 0) throw new Error(`${command} stopped (${result.signal || `exit ${result.status}`}).`);
 }
 
-/** Builds the app against the demo ports, with the demo login on /demo. */
+/** Builds the app against the demo ports, with the demo entry on /demo. */
 async function build() {
-  const { demoManagerEmail, demoOrganizationId } = await import("./demoCompanyData.mjs");
+  const { demoOrganizationId } = await import("./demoCompanyData.mjs");
   run("./node_modules/.bin/vite", ["build", "--mode", "emulator", "--outDir", "dist-demo", "--emptyOutDir"], {
     VITE_CLEANFLOW_EMULATOR_AUTH_PORT: String(port("auth")),
     VITE_CLEANFLOW_EMULATOR_FIRESTORE_PORT: String(port("firestore")),
     VITE_CLEANFLOW_EMULATOR_FUNCTIONS_PORT: String(port("functions")),
     VITE_CLEANFLOW_EMULATOR_STORAGE_PORT: String(port("storage")),
-    VITE_DEMO_LOGIN_EMAIL: demoManagerEmail,
-    VITE_DEMO_LOGIN_PASSWORD: password(),
     VITE_DEMO_ORGANIZATION_ID: demoOrganizationId,
   });
 }
@@ -95,9 +95,10 @@ function printLogins(logins) {
   console.log(`
 CleanFlow demo is running (sample data only: ${logins.written} documents).
 
-  Manager   ${logins.manager.url}
-            ${logins.manager.email} / ${logins.manager.password}
-  Cleaner   ${logins.cleaner.url}  (${logins.cleaner.name})
+  Visitor   ${logins.manager.url}  ("Enter the demo": a new manager account each visit,
+            with the cleaner's phone beside the screen)
+  Operator  ${logins.manager.email} / ${logins.manager.password}
+  Cleaner   ${logins.cleaner.url}  (${logins.cleaner.name}, on another device)
             access code ${logins.cleaner.code}, single use, until ${logins.cleaner.expiresAt}
   Owner     ${logins.owner.url}  (${logins.owner.name})
 
@@ -132,6 +133,9 @@ async function start() {
     ownParams = true;
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
+    if (!readFileSync(paramsFile, "utf8").includes("DEMO_ORGANIZATION_ID=")) {
+      console.warn("functions/.env.local exists without DEMO_ORGANIZATION_ID: \"Enter the demo\" and the demo phone stay off.");
+    }
   }
   try {
     await build();
