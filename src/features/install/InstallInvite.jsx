@@ -1,4 +1,4 @@
-// The small card that invites, once in a while, to install; and the sheet that opens
+// The small card that invites to install on every browser visit; and the sheet that opens
 // the interactive guide over any screen.
 import { useEffect, useRef, useState } from "react";
 import { installText } from "./installCopy.js";
@@ -8,7 +8,7 @@ import { dismissInvite, markInstalled, readInviteState, recordVisit, shouldOffer
 import { useInstallPrompt } from "./installPrompt.js";
 
 /**
- * Visit counting, dismissals and the install prompt for one audience.
+ * Visit counting, "Not now" for this visit and the install prompt for one audience.
  * `busy` keeps the card away while the person is in the middle of a task.
  */
 export function useInstallInvite(audience, { busy = false } = {}) {

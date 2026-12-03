@@ -46,7 +46,7 @@ export function InstallPreview() {
         </div>
       </header>
       <section className="ixg-preview__col" aria-label={`Cartão · ${iconLabel}`}>
-        <h2 className="ixg-preview__label">Cartão que aparece sozinho (a partir da 2ª visita)</h2>
+        <h2 className="ixg-preview__label">Cartão que aparece sozinho (toda visita fora do app)</h2>
         {cardShown
           ? <InstallInviteCard language={language} audience={audience} invite={invite} iconSrc={iconSrc} allowPrompt={audience !== "client"} onOpenGuide={() => setSheet(true)} />
           : <button type="button" className="ixg-btn ixg-btn--secondary" onClick={() => setCardShown(true)}>Mostrar o cartão de novo</button>}

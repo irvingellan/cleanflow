@@ -806,7 +806,7 @@ function AccessCode({ t, onRedeem, platform, displayMode, install, initialCode }
 
 function FirstRun({ t, hub, platform, displayMode, install, onDone }) {
   // Only iPhone needs the Home Screen app before anything else (its sign-in is separate
-  // from Safari). Android and computers get a gentle invite from the second visit on.
+  // from Safari). Android and computers get the invite on every browser visit.
   const steps = platform === "ios" && displayMode !== "standalone" ? ["schedule", "install", "reopen"] : ["schedule", "reopen"];
   const [step, setStep] = useState(0);
   const [skippedInstall, setSkippedInstall] = useState(false);

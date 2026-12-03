@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installCopyKeys, installText } from "./installCopy.js";
@@ -117,24 +117,22 @@ function InviteHarness({ audience = "manager" }) {
 describe("InstallInviteCard", () => {
   beforeEach(() => { window.localStorage.clear(); window.sessionStorage.clear(); });
 
-  it("waits for the second visit and remembers Not now", async () => {
+  it("shows on every visit; Not now hides it only until the next visit", async () => {
     const first = render(<InviteHarness />);
-    expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
-    first.unmount();
-    window.sessionStorage.clear();
-    const second = render(<InviteHarness />);
     expect(await screen.findByTestId("install-invite")).toHaveTextContent("Instale o CleanFlow");
     expect(screen.queryByRole("button", { name: "Instalar" })).not.toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("button", { name: "Agora não" })[0]);
     expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
-    second.unmount();
-    window.sessionStorage.clear();
-    render(<InviteHarness />);
+    first.unmount();
+    render(<InviteHarness />); // same visit, e.g. a reload
     expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
+    cleanup();
+    window.sessionStorage.clear(); // next visit
+    render(<InviteHarness />);
+    expect(await screen.findByTestId("install-invite")).toBeInTheDocument();
   });
 
   it("offers one-tap install when the browser has captured an offer", async () => {
-    window.localStorage.setItem("cleanflow.installInvite.manager", JSON.stringify({ visits: 1 }));
     render(<InviteHarness />);
     const event = new Event("beforeinstallprompt", { cancelable: true });
     event.prompt = vi.fn(async () => {});

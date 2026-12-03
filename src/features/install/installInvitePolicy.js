@@ -1,19 +1,20 @@
 // When the install invite may appear. Pure rules plus small storage helpers, so the
 // rules are tested without a browser. Nothing here leaves the device.
+//
+// Rule (Irving, 02/12/2026): every visit that is not running as the installed app
+// suggests installing. "Not now" (or "I added it") only hides the card for the rest
+// of that visit; the next visit in the browser asks again.
 
-const dayMs = 24 * 60 * 60 * 1000;
+export const inviteAudiences = Object.freeze(["cleaner", "manager", "client"]);
 
-/** Per audience: from which visit, how long "Not now" lasts, how many times we ask. */
-export const invitePolicies = Object.freeze({
-  cleaner: Object.freeze({ fromVisit: 2, cooldownDays: 14, maxDismissals: 3 }),
-  manager: Object.freeze({ fromVisit: 2, cooldownDays: 30, maxDismissals: 3 }),
-  client: Object.freeze({ fromVisit: 2, cooldownDays: 30, maxDismissals: 3 }),
-});
-
-const emptyState = Object.freeze({ visits: 0, dismissals: 0, dismissedAt: 0, doneAt: 0 });
+const emptyState = Object.freeze({ visits: 0, doneAt: 0, dismissedThisVisit: false });
 
 function storageKey(audience) {
   return `cleanflow.installInvite.${audience}`;
+}
+
+function dismissedKey(audience) {
+  return `${storageKey(audience)}.dismissed`;
 }
 
 function safeStorage(kind) {
@@ -24,64 +25,81 @@ function safeStorage(kind) {
   }
 }
 
-export function readInviteState(audience, storage = safeStorage("localStorage")) {
+function readSessionFlag(session, key) {
+  try {
+    return Boolean(session?.getItem(key));
+  } catch {
+    return false;
+  }
+}
+
+export function readInviteState(audience, storage = safeStorage("localStorage"), session = safeStorage("sessionStorage")) {
+  const dismissedThisVisit = readSessionFlag(session, dismissedKey(audience));
   try {
     const parsed = JSON.parse(storage?.getItem(storageKey(audience)) || "null");
-    if (!parsed || typeof parsed !== "object") return { ...emptyState };
+    if (!parsed || typeof parsed !== "object") return { ...emptyState, dismissedThisVisit };
     return {
       visits: Number.isFinite(parsed.visits) ? parsed.visits : 0,
-      dismissals: Number.isFinite(parsed.dismissals) ? parsed.dismissals : 0,
-      dismissedAt: Number.isFinite(parsed.dismissedAt) ? parsed.dismissedAt : 0,
       doneAt: Number.isFinite(parsed.doneAt) ? parsed.doneAt : 0,
+      dismissedThisVisit,
     };
   } catch {
-    return { ...emptyState };
+    return { ...emptyState, dismissedThisVisit };
   }
 }
 
 function writeInviteState(audience, state, storage = safeStorage("localStorage")) {
+  const { dismissedThisVisit, ...stored } = state;
   try {
-    storage?.setItem(storageKey(audience), JSON.stringify(state));
+    storage?.setItem(storageKey(audience), JSON.stringify(stored));
   } catch {
-    // Private mode or full storage: the invite simply behaves like a first visit.
+    // Private mode or full storage: nothing to remember, the invite still works.
   }
   return state;
 }
 
 /** Count one visit per browser session (a reload is not a new visit). */
 export function recordVisit(audience, { storage = safeStorage("localStorage"), session = safeStorage("sessionStorage") } = {}) {
-  const state = readInviteState(audience, storage);
+  const state = readInviteState(audience, storage, session);
   const marker = `${storageKey(audience)}.counted`;
   try {
     if (session?.getItem(marker)) return state;
     session?.setItem(marker, "1");
   } catch {
-    // Without session storage every load counts; that only brings the invite earlier.
+    // Without session storage every load counts; the count is informational only.
   }
   return writeInviteState(audience, { ...state, visits: state.visits + 1 }, storage);
 }
 
-export function dismissInvite(audience, { now = Date.now(), storage = safeStorage("localStorage") } = {}) {
-  const state = readInviteState(audience, storage);
-  return writeInviteState(audience, { ...state, dismissals: state.dismissals + 1, dismissedAt: now }, storage);
+function hideForThisVisit(audience, session) {
+  try {
+    session?.setItem(dismissedKey(audience), "1");
+  } catch {
+    // Without session storage the card hides until the screen reloads.
+  }
 }
 
-/** The person said they added it (or the browser confirmed). The card stops for good. */
-export function markInstalled(audience, { now = Date.now(), storage = safeStorage("localStorage") } = {}) {
-  const state = readInviteState(audience, storage);
-  return writeInviteState(audience, { ...state, doneAt: now }, storage);
+/** "Not now": hide until the next visit. */
+export function dismissInvite(audience, { storage = safeStorage("localStorage"), session = safeStorage("sessionStorage") } = {}) {
+  hideForThisVisit(audience, session);
+  return { ...readInviteState(audience, storage, session), dismissedThisVisit: true };
+}
+
+/**
+ * The person said they added it (or the browser confirmed). Remembered for reference,
+ * and the card hides for this visit; if they come back through the browser, it asks again.
+ */
+export function markInstalled(audience, { now = Date.now(), storage = safeStorage("localStorage"), session = safeStorage("sessionStorage") } = {}) {
+  hideForThisVisit(audience, session);
+  const state = readInviteState(audience, storage, session);
+  return writeInviteState(audience, { ...state, doneAt: now, dismissedThisVisit: true }, storage);
 }
 
 /**
  * Whether the invite card may show now. The menu entry is always available; this
  * only governs the card that appears on its own.
  */
-export function shouldOfferInvite(state, { audience, now = Date.now(), standalone = false, installed = false, busy = false } = {}) {
-  const policy = invitePolicies[audience];
-  if (!policy || standalone || installed || busy) return false;
-  if (state.doneAt) return false;
-  if (state.visits < policy.fromVisit) return false;
-  if (state.dismissals >= policy.maxDismissals) return false;
-  if (state.dismissedAt && now - state.dismissedAt < policy.cooldownDays * dayMs) return false;
-  return true;
+export function shouldOfferInvite(state, { audience, standalone = false, installed = false, busy = false } = {}) {
+  if (!inviteAudiences.includes(audience) || standalone || installed || busy) return false;
+  return !state.dismissedThisVisit;
 }

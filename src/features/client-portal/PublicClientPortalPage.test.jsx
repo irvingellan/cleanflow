@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { PublicClientPortalPage } from "./PublicClientPortalPage.jsx";
@@ -303,11 +303,13 @@ describe("client portal page", () => {
     expect(screen.queryByText("Stale Job.")).not.toBeInTheDocument();
   });
 
-  it("invites the owner to keep the portal on the Home Screen, from the second visit", async () => {
+  it("invites the owner to keep the portal on the Home Screen on every visit", async () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     const first = renderPage();
     await screen.findByRole("heading", { name: "Owner Example" });
+    const firstCard = await screen.findByTestId("install-invite");
+    fireEvent.click(within(firstCard).getAllByRole("button", { name: "Not now" })[0]);
     expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save to Home Screen" }));
     expect(screen.getByRole("dialog", { name: "Keep your portal on your Home Screen" })).toBeInTheDocument();

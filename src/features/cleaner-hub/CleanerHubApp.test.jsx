@@ -1005,9 +1005,8 @@ describe("CleanerHubApp install invite", () => {
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 Version/27.1 Mobile/15E148 Safari/604.1";
   beforeEach(() => { window.sessionStorage.clear(); });
 
-  it("shows the invite on the Android agenda from the second visit, and Not now hides it", async () => {
+  it("shows the invite on the Android agenda on every visit, and Not now hides it for this visit", async () => {
     vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(android);
-    window.localStorage.setItem("cleanflow.installInvite.cleaner", JSON.stringify({ visits: 1 }));
     const { service, handlers } = fakeService();
     render(<CleanerHubApp hubOptions={{ service }} />);
     act(() => handlers.agenda({ entries: [], fromCache: false }));
@@ -1019,7 +1018,7 @@ describe("CleanerHubApp install invite", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Fazer depois/ }));
     await userEvent.click(within(await screen.findByTestId("install-invite")).getAllByRole("button", { name: "Agora não" })[0]);
     expect(screen.queryByTestId("install-invite")).not.toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem("cleanflow.installInvite.cleaner")).dismissals).toBe(1);
+    expect(window.sessionStorage.getItem("cleanflow.installInvite.cleaner.dismissed")).toBe("1");
   });
 
   it("never interrupts a signed-in iPhone tab, which would lose its sign-in in the icon", async () => {
