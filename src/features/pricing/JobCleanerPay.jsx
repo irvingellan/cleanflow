@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { validAdjustedPayCents } from "../../../functions/src/cleanerPayAmount.js";
+import { formatPrice } from "../../lib/presentation.js";
+import { centsFromDollars } from "../billing/billingStatementModel.js";
+import { cleanerPayMessages } from "./cleanerPayMessages.js";
+import { cleanerPayRows } from "./cleanerPayRows.js";
+import { adjustCleanerPay } from "./cleanerPayService.js";
+import "./cleanerPay.css";
+
+const adjustableStatuses = ["ASSIGNED", "IN_PROGRESS", "COMPLETED"];
+
+function CleanerPayRow({ job, assignment, pay, name, t, translate, language, onRefresh }) {
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const paid = Boolean(job.payoutId || job.payoutPaidAt || job.payoutIdsByCleaner?.[assignment.cleanerId]);
+  const money = (cents) => formatPrice(cents / 100, translate, language);
+  const canAdjust = !pay.unverified && !pay.needsHours && !paid && !job.archivedAt && adjustableStatuses.includes(job.operationalStatus);
+
+  async function save(amountCents) {
+    const reason = draft.reason.trim();
+    if (amountCents !== null && !validAdjustedPayCents(amountCents)) return setFeedback({ error: t.invalidAmount });
+    if (reason.length < 3 || reason.length > 200) return setFeedback({ error: t.invalidReason });
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const result = await adjustCleanerPay({ jobId: job.id, assignmentId: assignment.id, amountCents, reason });
+      setDraft(null);
+      setFeedback({ status: result?.unchanged ? t.unchanged : t.saved });
+      await onRefresh?.();
+    } catch (error) {
+      setFeedback({ error: error?.details?.reason === "cleaner-already-paid" ? t.alreadyPaid : t.failed });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Null means "return to the calculated amount", so an invalid typed amount must never become null.
+  function saveTyped() {
+    const cents = draft.amount.trim() ? centsFromDollars(Number(draft.amount)) : null;
+    return cents === null ? setFeedback({ error: t.invalidAmount }) : save(cents);
+  }
+
+  return (
+    <li className="cleaner-pay__row">
+      <div className="cleaner-pay__person">
+        <strong>{name}</strong>
+        {pay.needsHours && <small>{t.needsHours}</small>}
+        {pay.unverified && <small>{t.review}</small>}
+        {pay.cents !== null && pay.adjustedCents !== null && pay.calculatedCents !== null
+          && <small>{t.calculated}: {money(pay.calculatedCents)}</small>}
+      </div>
+      <div className="cleaner-pay__value">
+        {!pay.needsHours && !pay.unverified && <strong>{pay.cents === null ? t.unknown : money(pay.cents)}</strong>}
+        {paid && <span className="cleaner-pay__chip" data-tone="success">{t.paid}</span>}
+        {!paid && pay.cents !== null && pay.adjustedCents !== null
+          && <span className="cleaner-pay__chip" data-tone="info">{t.adjusted}</span>}
+      </div>
+      {canAdjust && !draft && (
+        <button className="button button--secondary cleaner-pay__adjust" type="button" aria-label={`${t.adjust}: ${name}`}
+          onClick={() => { setFeedback(null); setDraft({ amount: pay.cents == null ? "" : (pay.cents / 100).toFixed(2), reason: "" }); }}>
+          {t.adjust}
+        </button>
+      )}
+      {canAdjust && draft && (
+        <form className="cleaning-form cleaner-pay__form" noValidate aria-label={`${t.adjust}: ${name}`}
+          onSubmit={(event) => { event.preventDefault(); saveTyped(); }}>
+          <div className="cleaner-pay__fields">
+            <label>{t.amount}
+              <input type="number" inputMode="decimal" min="0.01" step="0.01" value={draft.amount} disabled={saving}
+                onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
+            </label>
+            <label>{t.reason}
+              <input type="text" minLength={3} maxLength={200} required value={draft.reason} disabled={saving}
+                onChange={(event) => setDraft({ ...draft, reason: event.target.value })} />
+            </label>
+          </div>
+          <p className="form-hint">{t.scope} {t.visible}</p>
+          <div className="button-row">
+            <button className="button button--primary" type="submit" disabled={saving}>{saving ? t.saving : t.save}</button>
+            {pay.adjustedCents !== null && (
+              <button className="button" type="button" disabled={saving} onClick={() => save(null)}>
+                {t.reset}{pay.calculatedCents !== null && ` (${money(pay.calculatedCents)})`}
+              </button>
+            )}
+            <button className="button" type="button" disabled={saving}
+              onClick={() => { setDraft(null); setFeedback(null); }}>{t.cancel}</button>
+          </div>
+        </form>
+      )}
+      {feedback?.error && <p className="form-error" role="alert">{feedback.error}</p>}
+      {feedback?.status && <p className="form-success" role="status">{feedback.status}</p>}
+    </li>
+  );
+}
+
+/** What each assigned cleaner receives for this Job, with an adjustment until that cleaner is paid. */
+export function JobCleanerPay({ job, assignments, roster, offers, names, language, translate, loading, failed, onRefresh }) {
+  const t = cleanerPayMessages(language);
+  if (!roster.length) return null;
+  const rows = cleanerPayRows({ job, assignments, roster, offers });
+  if (!loading && !failed && !rows.length) return null;
+  return (
+    <section className="cleaner-pay" aria-labelledby="cleaner-pay-title">
+      <h3 id="cleaner-pay-title">{t.title}</h3>
+      {loading && !rows.length ? <p role="status">{t.loading}</p> : failed ? <p role="alert">{t.unavailable}</p> : (
+        <ul className="cleaner-pay__list">
+          {rows.map(({ index, assignment, pay }) => (
+            <CleanerPayRow key={assignment.id} job={job} assignment={assignment} pay={pay} name={names[index]} t={t}
+              translate={translate} language={language} onRefresh={onRefresh} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -2,7 +2,7 @@ import { doc as transactionDoc } from "firebase/firestore";
 import { collection, doc, documentId, getDoc, getDocs, limit, query, where } from "firebase/firestore/lite";
 import { validRosterId } from "../../../functions/src/firstAcceptWins.js";
 import { maxCleanersPerJob } from "../../../functions/src/offerSlots.js";
-import { offerPayForRecipient, storedOfferPay } from "../../../functions/src/offerPay.js";
+import { acceptedOfferTerms, adjustedPayCents, assignmentTermsSource } from "../../../functions/src/cleanerPayAmount.js";
 import { serverFirestore, withReadDeadline } from "../../services/firebase/serverReads.js";
 import { isAssignmentAwareJob } from "../jobs/jobCompatibility.js";
 
@@ -17,18 +17,6 @@ function belongsTo(record, jobId, organizationId, cleanerId) {
     && (record.jobId == null || record.jobId === jobId);
 }
 
-function personalTerms(agreement, job, cleanerId) {
-  if (!agreement || typeof agreement !== "object") return null;
-  if (!Object.hasOwn(agreement, "offeredCompensation") && !Object.hasOwn(agreement, "offeredPay")) {
-    return Object.hasOwn(agreement, "fixedHousePay") || Object.hasOwn(agreement, "offeredFirstSlotExtraCents") ? null : undefined;
-  }
-  const terms = storedOfferPay(agreement);
-  if ((Object.hasOwn(agreement, "fixedHousePay") && !terms.fixedHousePay)
-      || (Object.hasOwn(agreement, "offeredPay") && !terms.offeredPay)
-      || (Object.hasOwn(agreement, "offeredFirstSlotExtraCents") && !terms.offeredFirstSlotExtraCents)) return null;
-  return offerPayForRecipient(terms, job, cleanerId);
-}
-
 async function agreementFor(job, organizationId, cleanerId, assignments, readOffer) {
   const owned = assignments.filter(record => record.cleanerId === cleanerId);
   if (owned.length > 1) return null;
@@ -36,21 +24,12 @@ async function agreementFor(job, organizationId, cleanerId, assignments, readOff
   const modern = isAssignmentAwareJob(job);
   if (modern && !assignment) return job.firstAcceptClaim?.cleanerId === cleanerId ? null : undefined;
   if (assignment && (!belongsTo(assignment, job.id, organizationId, cleanerId) || assignment.isActive !== true)) return null;
-  if (assignment?.source === "MANAGER_DIRECT") {
-    if (assignment.sourceOfferId != null || assignment.replacementOfferId != null) return null;
-    return Object.hasOwn(assignment, "paySnapshot") ? personalTerms(assignment.paySnapshot, job, cleanerId) ?? null : undefined;
-  }
-  if (assignment?.source && assignment.source !== "OFFER") return null;
-  const offerId = modern ? assignment.sourceOfferId : cleanerId;
-  if (!validRosterId(offerId)) return null;
-  const offer = await readOffer(offerId, cleanerId);
+  const source = assignmentTermsSource(job, assignment, modern ? assignment.sourceOfferId : cleanerId);
+  if (!source.offerId) return source.terms;
+  const offer = await readOffer(source.offerId, cleanerId);
   if (!offer) return modern ? null : undefined;
-  if (!belongsTo(offer, job.id, organizationId, cleanerId) || !["ACCEPTED", "INTERESTED", "SELECTED"].includes(offer.status)
-    || offer.revokedAt || offer.managerDecision != null) return null;
-  if ((assignment?.replacementOfferId != null || offer.offerKind === "MANUAL_REPLACEMENT")
-    && (assignment?.replacementOfferId !== offerId || offer.replacementOfferId !== offerId
-      || offer.replacementAssignmentId !== assignment.id || offer.status !== "SELECTED")) return null;
-  return personalTerms(offer, job, cleanerId);
+  return acceptedOfferTerms(offer, { job, offerId: source.offerId, cleanerId, assignment,
+    belongs: record => belongsTo(record, job.id, organizationId, cleanerId) });
 }
 
 function assignmentQuery(jobRef, cleanerIds) {
@@ -73,7 +52,7 @@ async function ownOffer(jobRef, offerId, cleanerId, readInTransaction) {
 
 async function enrichJob(job, organizationId, cleanerIds, readInTransaction, signal) {
   // Only these freshly verified terms may be consumed by financial models.
-  const enriched = { ...job, payoutAgreementsByCleaner: {} };
+  const enriched = { ...job, payoutAgreementsByCleaner: {}, payoutApprovedWorkByCleaner: {}, payoutAdjustmentsByCleaner: {} };
   if (job.operationalStatus !== "COMPLETED" || !cleanerIds.length) return enriched;
   if (!validRosterId(organizationId) || !validRosterId(job.id) || (job.organizationId != null && job.organizationId !== organizationId)) {
     enriched.payoutAgreementsByCleaner = Object.fromEntries(cleanerIds.map(id => [id, null]));
@@ -82,7 +61,7 @@ async function enrichJob(job, organizationId, cleanerIds, readInTransaction, sig
   signal?.throwIfAborted();
   const jobRef = doc(serverFirestore(), "organizations", organizationId, "jobs", job.id);
   let assignments = [];
-  if (isAssignmentAwareJob(job)) {
+  if (isAssignmentAwareJob(job) || job.pay?.mode === "HOURLY" || job.billing?.mode === "HOURLY") {
     const selected = await getDocs(assignmentQuery(jobRef, cleanerIds));
     assignments = await Promise.all(selected.docs.map(async candidate => {
       const snapshot = readInTransaction ? await readInTransaction("assignments", candidate.id) : candidate;
@@ -99,6 +78,22 @@ async function enrichJob(job, organizationId, cleanerIds, readInTransaction, sig
     return [cleanerId, value];
   }));
   enriched.payoutAgreementsByCleaner = Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+  if (assignments.length <= cleanerIds.length) {
+    const verified = assignments.filter(assignment => cleanerIds.includes(assignment.cleanerId)
+      && belongsTo(assignment, job.id, organizationId, assignment.cleanerId) && assignment.isActive === true
+      && !assignments.some(other => other !== assignment && other.cleanerId === assignment.cleanerId));
+    enriched.payoutAdjustmentsByCleaner = Object.fromEntries(verified.flatMap(assignment => {
+      const cents = adjustedPayCents(assignment);
+      return cents === null ? [] : [[assignment.cleanerId, cents]];
+    }));
+    enriched.payoutApprovedWorkByCleaner = Object.fromEntries(verified.flatMap(assignment => {
+      const { cleanerId, approvedWork, payoutCents } = assignment;
+      if (!approvedWork?.approvedByUid || !approvedWork.approvedAt
+        || !Number.isInteger(approvedWork.minutes) || approvedWork.minutes < 0
+        || approvedWork.minutes > 1440 || approvedWork.minutes % 5 !== 0) return [];
+      return [[cleanerId, { minutes: approvedWork.minutes, payoutCents }]];
+    }));
+  }
   return enriched;
 }
 

@@ -124,6 +124,12 @@ test('actual 50-photo gallery, review, manager, report, and owner portal', async
       await page.getByRole('dialog').getByRole('button', { name: 'Send checklist for review', exact: true }).click();
       await expect(page.locator('.public-checklist__receipt')).toBeVisible();
       assert.equal((await run.runRef.get()).data().status, 'READY_FOR_REVIEW'); assert.ok(receipt);
+      // The real photo, answer and send transactions also keep the background work record.
+      const activity = (await run.jobRef.collection('workActivity').get()).docs.map(record => record.data());
+      assert.equal(activity.length, 1);
+      assert.equal(activity[0].firstActionSource, 'CHECKLIST_PHOTO');
+      assert.equal(activity[0].firstPhotoAt.toMillis(), activity[0].firstActionAt.toMillis());
+      assert.ok(activity[0].firstActionAt.toMillis() <= activity[0].checklistSentAt.toMillis());
       const timestamp = (await run.runRef.get()).data().readyForReviewAt.toMillis();
       const duplicate = await mutate(run, receipt); assert.equal(duplicate.status, 200); assert.equal(duplicate.body.duplicate, true);
       assert.equal((await run.runRef.get()).data().readyForReviewAt.toMillis(), timestamp);

@@ -225,7 +225,7 @@ function PropertyHistoryJob({ job, onOpen }) {
     <RecordServiceRow
       job={job}
       lines={[assignedCleanerSummary(job, {}, translate, translate("dashboard.notAssigned"))]}
-      amount={hasValue(job.cleanerPayout)
+      amount={hasValue(job.cleanerPayout) && job.hasPayAdjustments !== true
         && `${translate("jobs.cleanerPayout")}: ${formatPrice(job.cleanerPayout, translate, language)}`}
       onOpen={onOpen}
     />

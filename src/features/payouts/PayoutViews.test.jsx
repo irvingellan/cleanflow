@@ -55,6 +55,25 @@ it("reviews one cleaner's exact share of the completed team Job", () => {
   expect(screen.queryByText("100.00")).not.toBeInTheDocument();
 });
 
+it("sends the total on the screen and asks for a new review when it has changed", async () => {
+  localStorage.setItem("cleanflow-language", "en");
+  const onRecord = vi.fn().mockRejectedValue(Object.assign(new Error("changed"), { code: "job-not-payable" }));
+  const onRecorded = vi.fn();
+  render(<TranslationProvider><PayoutReview cleaner={{ id: "first", name: "Example First", preferredPaymentMethod: "CASH" }}
+    jobs={[{ id: "one", propertyName: "Example Property", cleanerPayout: 100, payoutShareCents: 8050 },
+      { id: "two", propertyName: "Second Property", cleanerPayout: 19.99 }]}
+    onRecord={onRecord} onRecorded={onRecorded}
+    formatPrice={value => value.toFixed(2)} formatDate={String} formatCreatedAt={String} /></TranslationProvider>);
+  fireEvent.click(screen.getByRole("checkbox", { name: /Example Property/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Second Property/ }));
+  expect(screen.getByText("100.49")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "CASH" } });
+  fireEvent.click(screen.getByRole("button", { name: "Mark paid" }));
+  expect(await screen.findByText("One or more jobs are no longer payable. Refresh and review again.")).toBeVisible();
+  expect(onRecord).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jobIds: ["one", "two"], shownTotalCents: 10049 }));
+  expect(onRecorded).not.toHaveBeenCalled();
+});
+
 it("shows missing agreement amounts for review without offering a payment action", () => {
   localStorage.setItem("cleanflow-language", "en");
   render(<TranslationProvider><PayoutDirectory payoutGroups={[]} recentPayouts={[]}

@@ -189,3 +189,8 @@ export async function signOutCleaner(session) {
     // Memory-only cache or another tab still open: the reload below clears memory.
   }
 }
+
+/** Sends the clock times the cleaner typed ("HH:MM"); the server computes and rounds the total. */
+export function reportMyWorkedTime(jobId, { start, end }) {
+  return callAvailability("reportMyWorkedTime", { jobId, start, end });
+}

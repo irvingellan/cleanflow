@@ -1,0 +1,122 @@
+.cleaner-pay__list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cleaner-pay__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  border-top: 1px solid var(--cf-divider);
+  padding: 12px 0;
+}
+
+.cleaner-pay__row:last-child {
+  padding-bottom: 0;
+}
+
+.cleaner-pay__person {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cleaner-pay__person strong {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cleaner-pay__person small {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.cleaner-pay__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+
+.cleaner-pay__value strong {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.cleaner-pay__chip {
+  border-radius: var(--cf-radius-sm);
+  padding: 3px 9px;
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.cleaner-pay__chip[data-tone="success"] { color: var(--cf-success-text); background: var(--cf-success-bg); box-shadow: inset 0 0 0 1px var(--cf-success-border); }
+.cleaner-pay__chip[data-tone="info"] { color: var(--cf-info-text); background: var(--cf-info-bg); box-shadow: inset 0 0 0 1px var(--cf-info-border); }
+
+.cleaner-pay__row > :is(.cleaner-pay__form, p) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.cleaner-pay__adjust {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+}
+
+.cleaner-pay__fields {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.6fr) minmax(0, 1.4fr);
+  align-items: end;
+  gap: 12px;
+}
+
+/* ---------- Correction history ---------- */
+.job-corrections {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job-corrections li {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--cf-divider);
+  padding: 12px 0;
+}
+
+.job-corrections li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.job-corrections li:last-child {
+  padding-bottom: 0;
+}
+
+.job-corrections p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.job-corrections small {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+@media (max-width: 719px) {
+  .cleaner-pay__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Safari on iPhone zooms the page when a focused field is under 16 px. */
+  .cleaner-pay__fields input {
+    font-size: 1rem;
+  }
+}

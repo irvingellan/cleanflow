@@ -1,3 +1,6 @@
+import { WorkedTimeForm } from "../pricing/WorkedTimeForm.jsx";
+import { workedTimeMessages } from "../pricing/workedTimeMessages.js";
+import { reportMyWorkedTime } from "./cleanerHubService.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatDate, formatServiceTime, removedServiceLabel } from "../../lib/presentation.js";
 import { FIRST_ACCEPT_WINS } from "../jobs/automaticOffers.js";
@@ -521,7 +524,7 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
         <div><dt><HubIcon name="calendar" size={15} />{t("hb.job.when")}</dt><dd>{`${dayLabel(t, entry.scheduledDate, today)} · ${t.time(entry.scheduledStart) || t("hb.timeNotSet")}`}</dd></div>
         <div><dt><HubIcon name="pin" size={15} />{t(entry.address ? "hb.job.address" : "hb.job.where")}</dt><dd>{entry.address || entry.propertyName || "—"}</dd></div>
         <div><dt><HubIcon name="clipboard" size={15} />{serviceTypeMessage(t.lang, "field")}</dt><dd>{serviceTypeLabel(t.lang, entry.serviceType)}</dd></div>
-        <div><dt><HubIcon name="dollar" size={15} />{t("hb.job.agreedPay")}</dt><dd>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}</dd></div>
+        <div><dt><HubIcon name="dollar" size={15} />{t(entry.payAdjusted ? "hb.job.yourPay" : "hb.job.agreedPay")}</dt><dd>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}</dd></div>
       </dl>
       <JobInstructions t={t} notes={entry.notes} />
       <section className={`hb-checkcard is-${situation.state}`} data-checklist-state={situation.state} aria-labelledby="hb-checklist-title">
@@ -541,6 +544,14 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
           </>
         ) : <p className="mw-hint">{t(entry.jobStatus === "COMPLETED" ? "hb.job.checklistDone" : "hb.job.checklistLater")}</p>}
       </section>
+      {entry.workedTime && <section className="hb-checkcard" data-worked-time>
+        <h3>{workedTimeMessages(t.lang)[entry.workedTime.reportedMinutes == null && entry.workedTime.approvedMinutes == null ? "report" : "mine"]}</h3>
+        <WorkedTimeForm key={entry.jobId} language={t.lang} work={entry.workedTime}
+          allowSave={["IN_PROGRESS", "COMPLETED"].includes(entry.jobStatus) || ["READY_FOR_REVIEW", "APPROVED", "LOCKED", "FINALIZED"].includes(entry.checklistStatus)}
+          touchUp={entry.serviceType === "AIRBNB_TOUCH_UP"}
+          buttons={{ primary: "cfv2-button cfv2-button-primary mw-btn mw-btn-block", secondary: "cfv2-button cfv2-button-secondary mw-btn mw-btn-block" }}
+          onSave={times => reportMyWorkedTime(entry.jobId, times)} />
+      </section>}
       <AccessSection t={t} hub={hub} entry={entry} />
       {/* FB01: status and acknowledgment stay recorded; they are only moved out of the way. */}
       <details className="hb-record">

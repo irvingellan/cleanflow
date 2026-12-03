@@ -1,0 +1,51 @@
+const messages = {
+  en: {
+    title: "Each cleaner's pay", adjust: "Adjust amount", adjusted: "Adjusted", paid: "Paid",
+    calculated: "Calculated", unknown: "Amount not defined", needsHours: "Approve the hours first.",
+    review: "The agreed terms need review.", amount: "New amount (US$)", reason: "Reason",
+    scope: "Only this cleaner's amount changes. The client price stays the same; if the client will pay more, change it separately.",
+    visible: "The cleaner's app shows the new amount, without a notification.",
+    save: "Save amount", saving: "Saving…", cancel: "Cancel", reset: "Use the calculated amount",
+    saved: "Amount saved.", unchanged: "The amount is already the same.",
+    invalidAmount: "Enter an amount above zero.", invalidReason: "Write a reason with 3 to 200 characters.",
+    failed: "Could not save the amount. Check the service and try again.",
+    alreadyPaid: "This cleaner is already marked as paid, so the amount cannot change.",
+    loading: "Loading amounts…", unavailable: "The amounts could not be loaded.",
+    history: "Pay adjusted", adjustmentCleared: "Adjustment removed with the hours approval", recalculated: "Pay recalculated", hours: "Hours corrected",
+    approvalRemoved: "Hours approval removed", clientPrice: "Client price", formerCleaner: "Former cleaner",
+  },
+  pt: {
+    title: "Valor de cada cleaner", adjust: "Ajustar valor", adjusted: "Ajustado", paid: "Pago",
+    calculated: "Calculado", unknown: "Valor não definido", needsHours: "Aprove as horas primeiro.",
+    review: "É preciso conferir o valor combinado.", amount: "Novo valor (US$)", reason: "Motivo",
+    scope: "Só o valor desta cleaner muda. O preço do cliente continua igual; se o cliente for pagar a mais, altere o preço dele à parte.",
+    visible: "O app da cleaner mostra o novo valor, sem enviar aviso.",
+    save: "Salvar valor", saving: "Salvando…", cancel: "Cancelar", reset: "Usar o valor calculado",
+    saved: "Valor salvo.", unchanged: "O valor já é esse.",
+    invalidAmount: "Informe um valor maior que zero.", invalidReason: "Escreva um motivo com 3 a 200 caracteres.",
+    failed: "Não foi possível salvar o valor. Confira o serviço e tente novamente.",
+    alreadyPaid: "Esta cleaner já está marcada como paga, então o valor não pode mudar.",
+    loading: "Carregando valores…", unavailable: "Não foi possível carregar os valores.",
+    history: "Valor ajustado", adjustmentCleared: "Ajuste desfeito junto com a aprovação das horas", recalculated: "Valor recalculado", hours: "Horas corrigidas",
+    approvalRemoved: "Aprovação das horas removida", clientPrice: "Preço do cliente", formerCleaner: "Cleaner anterior",
+  },
+  es: {
+    title: "Pago de cada cleaner", adjust: "Ajustar importe", adjusted: "Ajustado", paid: "Pagado",
+    calculated: "Calculado", unknown: "Importe sin definir", needsHours: "Primero aprueba las horas.",
+    review: "Hay que revisar el importe acordado.", amount: "Nuevo importe (US$)", reason: "Motivo",
+    scope: "Solo cambia el importe de esta cleaner. El precio del cliente sigue igual; si el cliente va a pagar más, cámbialo por separado.",
+    visible: "La app de la cleaner muestra el nuevo importe, sin enviar un aviso.",
+    save: "Guardar importe", saving: "Guardando…", cancel: "Cancelar", reset: "Usar el importe calculado",
+    saved: "Importe guardado.", unchanged: "El importe ya es ese.",
+    invalidAmount: "Escribe un importe mayor que cero.", invalidReason: "Escribe un motivo de 3 a 200 caracteres.",
+    failed: "No se pudo guardar el importe. Revisa el servicio e inténtalo de nuevo.",
+    alreadyPaid: "Esta cleaner ya está marcada como pagada, así que el importe no puede cambiar.",
+    loading: "Cargando importes…", unavailable: "No se pudieron cargar los importes.",
+    history: "Importe ajustado", adjustmentCleared: "Ajuste retirado junto con la aprobación de horas", recalculated: "Importe recalculado", hours: "Horas corregidas",
+    approvalRemoved: "Aprobación de horas retirada", clientPrice: "Precio del cliente", formerCleaner: "Cleaner anterior",
+  },
+};
+
+export function cleanerPayMessages(language) {
+  return messages[String(language || "en").slice(0, 2)] || messages.en;
+}

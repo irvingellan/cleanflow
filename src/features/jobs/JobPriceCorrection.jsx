@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { formatCreatedAt } from "../../lib/presentation.js";
+import { formatCreatedAt, formatPrice } from "../../lib/presentation.js";
+import { cleanerPayMessages } from "../pricing/cleanerPayMessages.js";
 import { formatPricingRate } from "../pricing/pricingMessages.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
+import { formatWorkedMinutes } from "../pricing/WorkedTimeForm.jsx";
 import { JobDetailSection } from "./JobDetailSection.jsx";
 import { JobPriceFields } from "./JobPriceFields.jsx";
 import { jobPriceFormValues, readClientPriceCorrection } from "./jobPricingForm.js";
 import { subscribeToJobPriceCorrections } from "./jobPriceCorrectionService.js";
+import "../pricing/cleanerPay.css";
 
 export function JobPriceCorrectionForm({ job, translate, onCorrectPrice }) {
   const [values, setValues] = useState(null);
@@ -77,19 +80,45 @@ function formatCorrectionPrice(pricing, language, translate) {
   }, language, translate);
 }
 
-export function JobPriceCorrections({ jobId, translate, language }) {
+/** The reason is shown only when the manager wrote it. The server's own notes are fixed English text. */
+function correctionSummary({ kind, before = {}, after = {}, reason }, { t, language, translate }) {
+  const amount = (cents) => Number.isSafeInteger(cents) ? formatPrice(cents / 100, translate, language) : t.unknown;
+  const minutes = (value) => Number.isInteger(value) ? formatWorkedMinutes(value) : t.unknown;
+  switch (kind) {
+    case "CLIENT_PRICE": return { title: t.clientPrice, reason,
+      change: `${formatCorrectionPrice(before, language, translate)} → ${formatCorrectionPrice(after, language, translate)}` };
+    case "PAY_ADJUSTMENT": return { title: t.history, reason, change: `${amount(before.payoutCents)} → ${amount(after.payoutCents)}` };
+    case "PAY_ADJUSTMENT_CLEARED": return { title: t.adjustmentCleared, change: amount(before.payoutCents) };
+    case "CLEANER_PAY": return { title: t.recalculated, change: `${amount(before.payoutCents)} → ${amount(after.payoutCents)}` };
+    case "WORKED_TIME": return { title: t.hours, change: `${minutes(before.minutes)} → ${minutes(after.minutes)}` };
+    case "APPROVAL_REMOVED": return { title: t.approvalRemoved, change: minutes(before.minutes) };
+    default: return null;
+  }
+}
+
+export function JobPriceCorrections({ jobId, translate, language, assignments = [], cleanerNamesById = {} }) {
   const [corrections, setCorrections] = useState([]);
   useEffect(() => subscribeToJobPriceCorrections(jobId, setCorrections, () => setCorrections([])), [jobId]);
-  const prices = corrections.filter((correction) => correction.kind === "CLIENT_PRICE");
-  if (!prices.length) return null;
+  const t = cleanerPayMessages(language);
+  const cleanerName = ({ before }) => {
+    if (!before?.assignmentId) return "";
+    const cleanerId = before.cleanerId || assignments.find((item) => item.id === before.assignmentId)?.cleanerId;
+    return cleanerNamesById[cleanerId] || t.formerCleaner;
+  };
+  const entries = corrections.flatMap((correction) => {
+    const summary = correctionSummary(correction, { t, language, translate });
+    return summary ? [{ ...summary, id: correction.id, at: correction.at, name: cleanerName(correction) }] : [];
+  });
+  if (!entries.length) return null;
   return (
     <JobDetailSection jobId={jobId} title={translate("jobs.corrections")}>
-      <ul>
-        {prices.map(({ id, at, before, after, reason }) => (
+      <ul className="job-corrections">
+        {entries.map(({ id, at, title, name, change, reason }) => (
           <li key={id}>
-            <p>{formatCreatedAt(at, language)}</p>
-            <p>{formatCorrectionPrice(before, language, translate)} → {formatCorrectionPrice(after, language, translate)}</p>
-            <p>{reason}</p>
+            <strong>{name ? `${title} · ${name}` : title}</strong>
+            <p>{change}</p>
+            {reason && <p>{reason}</p>}
+            <small>{formatCreatedAt(at, language)}</small>
           </li>
         ))}
       </ul>

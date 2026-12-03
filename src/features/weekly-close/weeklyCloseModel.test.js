@@ -369,7 +369,7 @@ describe("fixed team payout evidence", () => {
         cleanerShares: [{ name: "Example Z", paidAmount: 52 }, { name: "Example A", amount: null, paidAmount: null }],
       });
       expect(result.jobs[0].attentionReasons).toContain("hours_review");
-      expect(result.jobs[0].attentionReasons.includes("payout_amount_mismatch")).toBe(housePayout === 160);
+      expect(result.jobs[0].attentionReasons).not.toContain("payout_amount_mismatch");
       for (const summary of [result.overall, result.clients[0]]) {
         expect(summary).toMatchObject({ knownCleanerPaidTotal: 52, cleanerPaidTotal: null,
           knownCleanerOutstandingTotal: null, cleanerOutstandingTotal: null, cleanerPayoutTotal: null });
@@ -390,8 +390,12 @@ describe("fixed team payout evidence", () => {
       { payouts: [first, line("two", "a", 3333), line("three", "b", 3333)] });
     expect(full.overall).toMatchObject({ cleanerPaidTotal: 100, cleanerOutstandingTotal: 0, unknownPayoutCount: 0 });
     const changed = close([{ ...afterFirst, cleanerPayout: 120 }], { payouts: [first] }).jobs[0];
-    expect(changed).toMatchObject({ payoutStatus: "UNKNOWN", paidAmount: 33.34, outstandingAmount: 80 });
-    expect(changed.attentionReasons).toContain("payout_amount_mismatch");
+    expect(changed).toMatchObject({ payoutStatus: "OUTSTANDING", paidAmount: 33.34, outstandingAmount: 80,
+      cleanerPayout: 113.34 });
+    expect(changed.cleanerShares[0]).toMatchObject({ amount: 33.34, paidAmount: 33.34 });
+    const differentAgreement = close([{ ...afterFirst, payoutAgreementsByCleaner: { z: { offeredCompensation: 40 } } }],
+      { payouts: [first] }).jobs[0];
+    expect(differentAgreement.attentionReasons).toContain("payout_amount_mismatch");
     for (const receipt of [
       { ...first, amount: 9 }, { ...first, cleanerId: "b" }, { ...first, organizationId: "other" },
       { ...first, jobAmountsCents: undefined }, { ...first, jobIds: ["another-job"] },
@@ -399,5 +403,60 @@ describe("fixed team payout evidence", () => {
       expect(close([afterFirst], { payouts: [receipt] }).jobs[0].paidAmount).toBeNull();
     }
     expect(close([team], { payouts: [first] }).jobs[0].paidAmount).toBeNull();
+  });
+});
+
+describe("adjusted cleaner pay in the weekly close", () => {
+  const names = { z: "Example Z", a: "Example A" };
+  const team = job({ schemaVersion: 2, assignedCleanerId: null, assignedCleanerIds: ["z", "a"],
+    payoutAgreementsByCleaner: { z: { offeredCompensation: 50 }, a: { offeredCompensation: 50 } },
+    payoutAdjustmentsByCleaner: { z: 8000 } });
+  const receipt = (id, cleanerId, cents) => paid({ id, cleanerId, amount: cents / 100, jobAmountsCents: { "job-1": cents } });
+
+  it("changes one cleaner's amount and the margin, never the client charge or a teammate", () => {
+    const result = close([team], { cleanerNamesById: names });
+    expect(result.jobs[0].cleanerShares.map(share => share.amount)).toEqual([80, 50]);
+    expect(result.overall).toMatchObject({ clientCharges: 200, cleanerPayoutTotal: 130, grossOperationalMargin: 70 });
+    expect(close([team, { ...team, payoutAdjustmentsByCleaner: {} }]).excluded.conflictingDuplicate).toBe(1);
+  });
+
+  it("shows the adjusted receipt as paid and still flags a receipt that does not match", () => {
+    const linked = { ...team, payoutIdsByCleaner: { z: "one", a: "two" } };
+    const settled = close([linked], { cleanerNamesById: names,
+      payouts: [receipt("one", "z", 8000), receipt("two", "a", 5000)] }).jobs[0];
+    expect(settled).toMatchObject({ payoutStatus: "PAID", paidAmount: 130, outstandingAmount: 0 });
+    expect(settled.attentionReasons).toEqual([]);
+    const different = close([linked], { payouts: [receipt("one", "z", 5000), receipt("two", "a", 5000)] }).jobs[0];
+    expect(different.attentionReasons).toContain("payout_amount_mismatch");
+  });
+});
+
+describe("approved hourly team in the weekly close", () => {
+  const roster = ["cleaner-a", "cleaner-b"];
+  const team = job({ schemaVersion: 2, assignedCleanerId: null, assignedCleanerIds: roster,
+    pay: { mode: "HOURLY", rateCents: 2400 },
+    billing: { mode: "HOURLY", hourlyRateCents: 3600, hours: {
+      approved: true, source: "APPROVED_ASSIGNMENTS", roster, approvedMinutes: 360,
+    } },
+    payoutApprovedWorkByCleaner: {
+      "cleaner-a": { minutes: 180, payoutCents: 7200 },
+      "cleaner-b": { minutes: 180, payoutCents: 8100 },
+    },
+  });
+  it("charges the sum of minutes once and uses the separately approved cleaner amounts", () => {
+    const result = close([team]);
+    expect(result.overall).toMatchObject({ clientCharges: 216, cleanerPayoutTotal: 153, cleanerOutstandingTotal: 153,
+      grossOperationalMargin: 63 });
+    expect(result.jobs[0].cleanerShares.map(share => share.amount)).toEqual([72, 81]);
+  });
+  it("preserves every legacy paid subtotal when the additional job still needs hours", () => {
+    const historical = close([job({ payoutId: "payout-1" })], { payouts: [paid()] });
+    const pending = close([job({ payoutId: "payout-1" }), { ...team, id: "pending", payoutApprovedWorkByCleaner: {} }],
+      { payouts: [paid()] });
+    for (const field of ["knownClientCharges", "knownCleanerPayoutTotal", "knownCleanerPaidTotal",
+      "knownCleanerOutstandingTotal", "knownGrossOperationalMargin"]) {
+      expect(pending.overall[field]).toBe(historical.overall[field]);
+    }
+    expect(pending.jobs.find(row => row.id === "pending").attentionReasons).toContain("hours_review");
   });
 });

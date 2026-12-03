@@ -1,3 +1,6 @@
+import { adjustedGrossMargin, cleanerPayRows } from "../pricing/cleanerPayRows.js";
+import { JobCleanerPay } from "../pricing/JobCleanerPay.jsx";
+import { JobWorkedTime } from "../pricing/JobWorkedTime.jsx";
 import { offerPayForRecipient } from "../../../functions/src/offerPay.js";
 import { JobDetailSection, revealJobDetailSection } from "./JobDetailSection.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -91,6 +94,7 @@ export function JobDetail({
   onRefreshOffers,
   onRefreshIssues,
   onRefreshChecklistRun,
+  onRefreshWorkedTime,
   onCreateChecklistRun,
   onOpenChecklistRun,
   onRefreshChecklistCapability,
@@ -236,7 +240,6 @@ export function JobDetail({
   const isCompleted = job.operationalStatus === "COMPLETED";
   const canUseCompletionControls = !job.archivedAt
     && ["ASSIGNED", "IN_PROGRESS"].includes(job.operationalStatus);
-  const grossMargin = getJobGrossMargin(job);
   const canEditRoster =
     isAssignmentAware &&
     ["OFFERED", "ASSIGNED"].includes(job.operationalStatus);
@@ -338,6 +341,11 @@ export function JobDetail({
     id, activeAssignments.find((assignment) => assignment.cleanerId === id)?.cleanerName,
     cleanerNamesById, translate("common.notProvided"),
   ));
+  // On an adjusted Job, wait for verified amounts so the margin never disagrees with the weekly close.
+  const adjustedMargin = !job.hasPayAdjustments ? undefined
+    : isLoadingAssignments || isLoadingOffers || hasAssignmentsError || hasOffersError ? null
+      : adjustedGrossMargin(job, cleanerPayRows({ job, assignments: activeAssignments, roster: summaryCleanerIds, offers }), summaryCleanerIds);
+  const grossMargin = adjustedMargin === undefined ? getJobGrossMargin(job) : adjustedMargin;
   const eligibleReplacementOffers = sortedOffers.filter(
     (offer) =>
       offer.status === "INTERESTED" &&
@@ -1148,6 +1156,10 @@ export function JobDetail({
         closeResolutionForm={closeResolutionForm}
       />
 
+      <JobWorkedTime job={job} assignments={activeAssignments} roster={summaryCleanerIds} offers={offers}
+        names={summaryCleanerNames} language={language} checklistStatus={checklistRun?.status}
+        loading={isLoadingAssignments} failed={hasAssignmentsError} onRefresh={onRefreshWorkedTime} />
+
       <JobFinancialSection
         job={job}
         translate={translate}
@@ -1164,9 +1176,16 @@ export function JobDetail({
         setIsEditingPrices={setIsEditingPrices}
         setPriceSaveError={setPriceSaveError}
         onCorrectPrice={onCorrectPrice}
+        cleanerPay={onRefreshWorkedTime && isAssignmentAware && (
+          <JobCleanerPay key={job.id} job={job} assignments={activeAssignments} roster={summaryCleanerIds} offers={offers}
+            names={summaryCleanerNames} language={language} translate={translate}
+            loading={isLoadingAssignments || isLoadingOffers} failed={hasAssignmentsError || hasOffersError}
+            onRefresh={onRefreshWorkedTime} />
+        )}
       />
 
-      {onCorrectPrice && <JobPriceCorrections key={job.id} jobId={job.id} translate={translate} language={language} />}
+      {onCorrectPrice && <JobPriceCorrections key={job.id} jobId={job.id} translate={translate} language={language}
+        assignments={assignments || []} cleanerNamesById={cleanerNamesById} />}
 
       <JobHistorySection
         job={job}

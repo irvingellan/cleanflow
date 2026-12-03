@@ -1,0 +1,51 @@
+const messages = {
+  en: {
+    startedAt: "I started at", endedAt: "I finished at", nextDay: "next day", sameTime: "Start and finish are the same time, or almost. Check the times.",
+    reportedByCleaner: "Reported by the cleaner", appRecord: "App record", firstAction: "first checklist action", firstPhoto: "first photo", lastAction: "last action",
+    checklistSent: "checklist sent", noActivity: "No checklist activity yet",
+    appRecordHint: "Saved automatically while she uses the checklist. It is not the arrival time.",
+    send: "Yes, send", mine: "My hours", submitted: "Hours sent", confirmSubmission: "After you send, only the manager can change these hours.",
+    alreadySubmitted: "You already sent your hours. Only the manager can change them.",
+    report: "Report my hours", review: "Hours to approve", section: "Cleaner hours", hours: "Hours", minutes: "Minutes", total: "Total", correct: "Correct hours", cancel: "Cancel",
+    waiting: "Waiting for approval", unreported: "Hours not reported", approved: "Approved", adjusted: "adjusted amount",
+    save: "Send hours", approve: "Approve hours", saving: "Saving…", failed: "Could not save hours. Check the service and try again.",
+    touchUp: "Touch-ups default to 2 hours. Confirm any longer duration manually.",
+    rounding: "Time rounds to the nearest 5 minutes.", loading: "Loading assignments…",
+    unavailable: "The assignments could not be loaded.", empty: "No hourly assignments yet.",
+    refreshClientHours: "Update client hours", removeApproval: "Remove approval", agreedRate: "This cleaner keeps the agreed hourly rate.",
+  },
+  pt: {
+    startedAt: "Comecei às", endedAt: "Terminei às", nextDay: "dia seguinte", sameTime: "Início e fim estão no mesmo horário, ou quase. Confira os horários.",
+    reportedByCleaner: "Informado pela cleaner", appRecord: "Registro do app", firstAction: "1ª ação no checklist", firstPhoto: "1ª foto", lastAction: "última ação",
+    checklistSent: "checklist enviado", noActivity: "Ainda sem atividade no checklist",
+    appRecordHint: "Salvo automaticamente enquanto ela usa o checklist. Não é a hora de chegada.",
+    send: "Sim, enviar", mine: "Minhas horas", submitted: "Horas enviadas", confirmSubmission: "Depois que você enviar, só a gerente poderá mudar essas horas.",
+    alreadySubmitted: "Você já enviou suas horas. Só a gerente pode mudá-las.",
+    report: "Informar minhas horas", review: "Horas para aprovar", section: "Horas das cleaners", hours: "Horas", minutes: "Minutos", total: "Total", correct: "Corrigir horas", cancel: "Cancelar",
+    waiting: "Aguardando aprovação", unreported: "Horas ainda não informadas", approved: "Aprovadas", adjusted: "valor ajustado",
+    save: "Enviar horas", approve: "Aprovar horas", saving: "Salvando…", failed: "Não foi possível salvar as horas. Confira o serviço e tente novamente.",
+    touchUp: "O retoque tem duração padrão de 2 horas. Confirme manualmente qualquer duração maior.",
+    rounding: "O tempo é arredondado para o múltiplo de 5 minutos mais próximo.", loading: "Carregando atribuições…",
+    unavailable: "Não foi possível carregar as atribuições.", empty: "Ainda não há atribuições por hora.",
+    refreshClientHours: "Atualizar horas do cliente", removeApproval: "Remover aprovação", agreedRate: "Esta cleaner mantém o valor por hora combinado.",
+  },
+  es: {
+    startedAt: "Empecé a las", endedAt: "Terminé a las", nextDay: "día siguiente", sameTime: "El inicio y el fin son la misma hora, o casi. Revisa las horas.",
+    reportedByCleaner: "Informado por la cleaner", appRecord: "Registro de la app", firstAction: "1.ª acción en el checklist", firstPhoto: "1.ª foto", lastAction: "última acción",
+    checklistSent: "checklist enviado", noActivity: "Aún sin actividad en el checklist",
+    appRecordHint: "Se guarda automáticamente mientras ella usa el checklist. No es la hora de llegada.",
+    send: "Sí, enviar", mine: "Mis horas", submitted: "Horas enviadas", confirmSubmission: "Después de enviar tus horas, solo la gerente podrá cambiarlas.",
+    alreadySubmitted: "Ya enviaste tus horas. Solo la gerente puede cambiarlas.",
+    report: "Informar mis horas", review: "Horas por aprobar", section: "Horas de las cleaners", hours: "Horas", minutes: "Minutos", total: "Total", correct: "Corregir horas", cancel: "Cancelar",
+    waiting: "Pendiente de aprobación", unreported: "Horas sin informar", approved: "Aprobadas", adjusted: "importe ajustado",
+    save: "Enviar horas", approve: "Aprobar horas", saving: "Guardando…", failed: "No se pudieron guardar las horas. Revisa el servicio e inténtalo de nuevo.",
+    touchUp: "El retoque dura 2 horas por defecto. Confirma manualmente cualquier duración mayor.",
+    rounding: "El tiempo se redondea a los 5 minutos más cercanos.", loading: "Cargando asignaciones…",
+    unavailable: "No se pudieron cargar las asignaciones.", empty: "Aún no hay asignaciones por hora.",
+    refreshClientHours: "Actualizar horas del cliente", removeApproval: "Quitar aprobación", agreedRate: "Esta cleaner mantiene el valor por hora acordado.",
+  },
+};
+
+export function workedTimeMessages(language) {
+  return messages[String(language || "en").slice(0, 2)] || messages.en;
+}

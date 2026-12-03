@@ -315,6 +315,12 @@ describe("stale checklist capability reissue", () => {
     const clearReceipt = records.get(clearReceiptPath);
     expect(answerReceipt.revision).toBe(1);
     expect(clearReceipt.revision).toBe(2);
+    // The first saved answer starts the cleaner's background work record; later
+    // saves within 5 minutes do not write it again (update stays uncalled below).
+    const activity = [...records.entries()].filter(([path]) => path.includes("/workActivity/"));
+    expect(activity).toHaveLength(1);
+    expect(activity[0][0]).toMatch(/\/jobs\/[^/]+\/workActivity\/cleaner-a$/);
+    expect(activity[0][1]).toMatchObject({ cleanerId: "cleaner-a", firstActionSource: "CHECKLIST_ANSWER" });
 
     expect((await issue()).checklistRefresh).toBe("work-started");
     expect(update).not.toHaveBeenCalled();

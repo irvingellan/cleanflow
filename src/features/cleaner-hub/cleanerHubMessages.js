@@ -97,6 +97,7 @@ const M = {
   "hb.job.instructions": ["Instruções", "Instructions", "Instrucciones"],
   "hb.job.address": ["Endereço", "Address", "Dirección"],
   "hb.job.agreedPay": ["Valor combinado", "Agreed amount", "Monto acordado"],
+  "hb.job.yourPay": ["Seu pagamento", "Your pay", "Tu pago"],
   "hb.job.where": ["Imóvel", "Property", "Propiedad"],
   "hb.job.whereNote": ["Endereço e instruções de acesso continuam vindo da gerente.", "Address and access instructions still come from the manager.", "Dirección e instrucciones de acceso siguen viniendo de la gerente."],
   "hb.job.status": ["Situação", "Status", "Estado"],

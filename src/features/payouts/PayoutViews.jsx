@@ -350,6 +350,7 @@ export function PayoutReview({
         jobIds: [...selectedJobIds],
         paymentMethod,
         note,
+        shownTotalCents: Math.round(total * 100),
       });
 
       if (proofFile) {
