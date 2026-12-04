@@ -8,6 +8,41 @@ import { preferredLanguageLabel } from "./cleanerPresentation.js";
 import { filterCleanersByName } from "./cleanerSearch.js";
 import { agendaText } from "../cleaner-agenda/cleanerAgendaMessages.js";
 import { alertsText } from "../cleaner-alerts/cleanerAlertsMessages.js";
+import { isOffNow, nextServiceLabel, timeOffLabel, weekLabel } from "./cleanerDirectoryActivity.js";
+
+const languageCodes = { en: "EN", pt: "PT", es: "ES" };
+
+/** Next service, services this week and time off. Nothing while loading or when it could not be read. */
+function CleanerActivity({ cleanerId, activity, language }) {
+  if (activity?.loading) {
+    return (
+      <span className="cleaner-activity cleaner-activity--loading" aria-hidden="true">
+        <span className="cleaner-activity__placeholder" />
+        <span className="cleaner-activity__placeholder cleaner-activity__placeholder--short" />
+      </span>
+    );
+  }
+  if (!activity?.byCleaner) return <span className="cleaner-activity" />;
+  const summary = activity.byCleaner.get(cleanerId);
+  const off = summary?.off;
+  return (
+    <span className="cleaner-activity">
+      <span className={summary?.next ? "cleaner-activity__next" : "cleaner-activity__next cleaner-activity__next--empty"}>
+        <Icon name="calendar" size={15} />
+        <span>{nextServiceLabel(summary?.next, activity.today, language)}</span>
+      </span>
+      <span className="cleaner-activity__line">
+        <span className="cleaner-activity__week">{weekLabel(summary?.weekCount, language)}</span>
+        {off && (
+          <span className={isOffNow(off, activity.today) ? "cleaner-activity__off cleaner-activity__off--now" : "cleaner-activity__off"}>
+            <Icon name="moon" size={13} />
+            {timeOffLabel(off, activity.today, language)}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
 
 function InformationIcon({ name }) {
   if (name === "phone") {
@@ -26,7 +61,7 @@ function InformationIcon({ name }) {
   );
 }
 
-export function CleanerDirectory({ cleaners, isLoading, hasError, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded, onAgenda, onAlerts }) {
+export function CleanerDirectory({ cleaners, isLoading, hasError, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded, onAgenda, onAlerts, activity = null }) {
   const { language, translate } = useTranslation();
   const [search, setSearch] = useState("");
 
@@ -104,19 +139,18 @@ export function CleanerDirectory({ cleaners, isLoading, hasError, onSelect, onCr
                       {cleaner.phone || translate("cleaners.noPhone")}
                     </span>
                   </span>
-                  <span className="cleaner-directory-card__details">
-                    <span className="cleaner-directory-card__detail">
-                      <InformationIcon name="language" />
-                      {preferredLanguageLabel(cleaner.preferredLanguage, translate)}
-                    </span>
-                  </span>
+                  <CleanerActivity cleanerId={cleaner.id} activity={activity} language={language} />
                   <span className="directory-row__meta">
                     {cleaner.archivedAt && <span className="record-archive-badge">{translate("archive.excluded")}</span>}
-                    <span className="status-badge cleaner-directory-card__status-badge">
-                      {cleaner.active === false
-                        ? translate("common.inactive")
-                        : translate("common.active")}
-                    </span>
+                    {cleaner.active === false && (
+                      <span className="status-badge cleaner-directory-card__status-badge">{translate("common.inactive")}</span>
+                    )}
+                    {languageCodes[cleaner.preferredLanguage] && (
+                      <span className="cleaner-directory-card__language" title={preferredLanguageLabel(cleaner.preferredLanguage, translate)}>
+                        <InformationIcon name="language" />
+                        {languageCodes[cleaner.preferredLanguage]}
+                      </span>
+                    )}
                     <DataProvenanceBadge record={cleaner} />
                   </span>
                 </button>
