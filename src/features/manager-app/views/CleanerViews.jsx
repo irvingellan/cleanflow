@@ -4,6 +4,7 @@ import { CleanerDirectory } from "../../cleaners/CleanerDirectory.jsx";
 import { CleanerProfileForm, CleanerProfileSuccess } from "../../cleaners/CleanerProfileForm.jsx";
 import { CleanerAgendaView } from "../../cleaner-agenda/CleanerAgendaView.jsx";
 import { CleanerAlertsView } from "../../cleaner-alerts/CleanerAlertsView.jsx";
+import { useCleanerDirectoryActivity } from "../../cleaners/useCleanerDirectoryActivity.js";
 
 /** The cleaner screens of the manager application: list, agenda, alerts, detail, create, edit and saved. */
 export function CleanerViews({
@@ -33,6 +34,7 @@ export function CleanerViews({
 }) {
   // The uid-keyed manager access boundary discards this memory on sign-out or account change.
   const copiedSchedules = useRef(new Map());
+  const directoryActivity = useCleanerDirectoryActivity(view === "cleaner-list");
   return (
     <>
       {view === "cleaner-list" && (
@@ -47,6 +49,7 @@ export function CleanerViews({
           onToggleExcluded={() => setShowExcludedRecords((current) => !current)}
           onAgenda={showCleanerAgenda}
           onAlerts={showCleanerAlerts}
+          activity={directoryActivity}
         />
       )}
 

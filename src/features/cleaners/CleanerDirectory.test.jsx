@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { CleanerDirectory } from "./CleanerDirectory.jsx";
 
-function renderDirectory(cleaners = [{ id: "ana", name: "Ana" }, { id: "beatriz", name: "Beatríz Silva" }, { id: "joao", name: "João Costa" }], language = "en") {
+function renderDirectory(cleaners = [{ id: "ana", name: "Ana" }, { id: "beatriz", name: "Beatríz Silva" }, { id: "joao", name: "João Costa" }], language = "en", activity = null) {
   window.localStorage.setItem("cleanflow-language", language);
   return render(
     <TranslationProvider>
@@ -14,6 +14,7 @@ function renderDirectory(cleaners = [{ id: "ana", name: "Ana" }, { id: "beatriz"
         hasError={false}
         onSelect={vi.fn()}
         onCreate={vi.fn()}
+        activity={activity}
       />
     </TranslationProvider>,
   );
@@ -56,5 +57,31 @@ describe("CleanerDirectory name search", () => {
     const search = screen.getByRole("searchbox", { name: searchLabel });
     await user.type(search, "missing");
     expect(screen.getByText(noMatch)).toBeVisible();
+  });
+});
+
+describe("CleanerDirectory row details", () => {
+  it("shows the next service, this week's count and current time off", () => {
+    const byCleaner = new Map([
+      ["ana", { weekCount: 2, next: { scheduledDate: "2026-12-05", scheduledStart: "09:00", propertyName: "House 1" }, off: null }],
+      ["joao", { weekCount: 0, next: null, off: { startDate: "2026-12-01", endDate: "2026-12-08", startTime: "", endTime: "" } }],
+    ]);
+    renderDirectory(undefined, "en", { today: "2026-12-04", byCleaner });
+
+    const ana = screen.getByRole("button", { name: "View Ana" });
+    expect(ana).toHaveTextContent("Next: Tomorrow · 9:00 AM · House 1");
+    expect(ana).toHaveTextContent("2 services this week");
+    const joao = screen.getByRole("button", { name: "View João Costa" });
+    expect(joao).toHaveTextContent("Nothing scheduled in the next 2 weeks");
+    expect(joao).toHaveTextContent("Off until Dec 8");
+  });
+
+  it("shows nothing extra when the activity could not be read, and Inactive only for inactive cleaners", () => {
+    renderDirectory([{ id: "ana", name: "Ana", active: true, preferredLanguage: "pt" }, { id: "rita", name: "Rita", active: false }], "en", null);
+
+    const ana = screen.getByRole("button", { name: "View Ana" });
+    expect(ana).not.toHaveTextContent(/services this week|Nothing scheduled|Active/);
+    expect(ana).toHaveTextContent("PT");
+    expect(screen.getByRole("button", { name: "View Rita" })).toHaveTextContent("Inactive");
   });
 });

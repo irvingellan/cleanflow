@@ -32,6 +32,15 @@ export async function readAvailabilityForPicker(scheduledDate) {
   });
 }
 
+/** Every block that has not ended yet, for the Cleaners list: one server query. */
+export async function readCurrentAndUpcomingAvailability(today) {
+  const snapshot = await withReadDeadline(getDocs(query(blockCollection(), where("endDate", ">=", today))));
+  return snapshot.docs.flatMap(doc => {
+    const data = doc.data();
+    return scopedBlock(data, today) ? [{ cleanerId: data.cleanerId, ...periodFields(data) }] : [];
+  });
+}
+
 export function managerAvailabilityForCleaner(cleanerId) {
   return {
     async list() {

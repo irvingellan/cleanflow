@@ -82,7 +82,99 @@
 }
 
 .cleaner-directory-card {
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.35fr) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+
+/* What the manager needs before choosing a cleaner: next service, this week, time off. */
+.cleaner-activity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.cleaner-activity__next,
+.cleaner-activity__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cleaner-activity__next {
+  color: var(--cf-text);
+  font-weight: 600;
+}
+
+.cleaner-activity__next > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cleaner-activity__next svg {
+  flex: none;
+  color: var(--cf-text-muted);
+}
+
+.cleaner-activity__next--empty {
+  color: var(--cf-text-muted);
+  font-weight: 500;
+}
+
+.cleaner-activity__line {
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.cleaner-activity__off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  color: var(--cf-text-secondary);
+  background: var(--cf-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--cf-border);
+  font-size: var(--cf-text-xs);
+  font-weight: 700;
+}
+
+.cleaner-activity__off--now {
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+  box-shadow: inset 0 0 0 1px var(--cf-attention-border);
+}
+
+.cleaner-activity__placeholder {
+  display: block;
+  width: 70%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--cf-surface-sunken);
+}
+
+.cleaner-activity__placeholder--short {
+  width: 40%;
+}
+
+.cleaner-directory-card__language {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cf-text-muted);
+  font-size: var(--cf-text-xs);
+  font-weight: 700;
+}
+
+.cleaner-directory-card__language .information-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .directory-row__meta {
@@ -119,10 +211,36 @@
 @media (max-width: 719px) {
   .cleaner-directory-card {
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 10px;
   }
 
-  .cleaner-directory-card__details {
+  /* On a phone the activity becomes a full-width second line under the name. */
+  .cleaner-activity {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .cleaner-activity:empty {
     display: none;
+  }
+
+  /* The house name matters more than one line: wrap instead of cutting it. */
+  .cleaner-activity__next {
+    align-items: flex-start;
+  }
+
+  .cleaner-activity__next > span {
+    white-space: normal;
+  }
+
+  .cleaner-activity__next svg {
+    margin-top: 2px;
+  }
+
+  .cleaner-directory-card .directory-row__meta {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
   }
 }
 
