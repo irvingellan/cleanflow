@@ -418,9 +418,11 @@ other. Categories aid filtering but must not block descriptive reporting.
 
 **CURRENT DESIGN-PARTNER PILOT:** a manager may copy a cleaner-safe message and paste it
 manually into WhatsApp. Manager push summaries run at 19:00 America/Los_Angeles
-for tomorrow's Jobs and 07:00 America/Los_Angeles for today's Jobs. They contain
-counts only, use the current Job schedule, skip archived/non-operational Jobs,
-and send no push when the target date has no operational Jobs.
+for tomorrow's Jobs; 07:00 America/Los_Angeles is a morning summary of today's
+Jobs plus a preview of tomorrow's and what needs doing. They contain counts
+only, use the current Job schedule, and skip archived/non-operational Jobs. The
+19:00 push is not sent when tomorrow has no operational Jobs; the 07:00 push is
+not sent only when both today and tomorrow are empty.
 
 The assigned-cleaner reminder preview may also open its exact visible message in
 WhatsApp when the assigned Cleaner's number is safe to target. Sensitive

@@ -3,6 +3,8 @@ import {
   buildManagerReminder,
   calculateManagerReminder,
   claimReminderDelivery,
+  cleanersToRemind,
+  isEmptyReminder,
   localDateKey,
   managerReminderPayload,
   managerReminderTypes,
@@ -45,8 +47,9 @@ describe("manager reminders", () => {
       loadJobsForScheduledDate,
     });
 
-    expect(loadJobsForScheduledDate).toHaveBeenCalledOnce();
-    expect(loadJobsForScheduledDate).toHaveBeenCalledWith("2026-03-08");
+    expect(loadJobsForScheduledDate).toHaveBeenCalledTimes(2);
+    expect(loadJobsForScheduledDate).toHaveBeenNthCalledWith(1, "2026-03-08");
+    expect(loadJobsForScheduledDate).toHaveBeenNthCalledWith(2, "2026-03-09");
     expect(reminder).toMatchObject({ targetDate: "2026-03-08", jobCount: 2, attentionCount: 1 });
   });
 
@@ -107,15 +110,110 @@ describe("manager reminders", () => {
       .toMatchObject({ deliveryStatus: "NO_ACTIVE_DEVICES", hasConfirmedDelivery: false });
   });
 
-  it("builds localized, privacy-safe payloads with no Job details", () => {
-    const reminder = { type: managerReminderTypes.TODAY_07, jobCount: 2, attentionCount: 1 };
+  it("keeps the 19:00 payload unchanged and loads one day only", async () => {
+    const reminder = { type: managerReminderTypes.TOMORROW_19, jobCount: 2, attentionCount: 1 };
     expect(managerReminderPayload(reminder, "pt")).toEqual({
-      title: "☀️ Hoje: 2 limpezas",
+      title: "🔔 Amanhã: 2 limpezas",
       body: "1 precisa de atenção. Toque para revisar no CleanFlow.",
       eventType: "MANAGER_REMINDER",
       link: "/",
     });
-    expect(managerReminderPayload(reminder, "es").title).toBe("☀️ Hoy: 2 limpiezas");
-    expect(managerReminderPayload(reminder, "en").title).toBe("☀️ Today: 2 cleanings");
+    expect(managerReminderPayload(reminder, "es").title).toBe("🔔 Mañana: 2 limpiezas");
+    expect(managerReminderPayload(reminder, "en").title).toBe("🔔 Tomorrow: 2 cleanings");
+    const load = vi.fn().mockResolvedValue([]);
+    const built = await calculateManagerReminder({
+      type: managerReminderTypes.TOMORROW_19, now: new Date("2026-03-08T15:00:00.000Z"), loadJobsForScheduledDate: load,
+    });
+    expect(load).toHaveBeenCalledOnce();
+    expect(built.tomorrowJobCount).toBeUndefined();
+  });
+
+  it("builds the localized morning summary with counts only", () => {
+    const reminder = {
+      type: managerReminderTypes.TODAY_07, jobCount: 2, attentionCount: 1,
+      tomorrowJobCount: 3, tomorrowAttentionCount: 0, toRemindCount: 2,
+    };
+    expect(managerReminderPayload(reminder, "pt")).toEqual({
+      title: "☀️ Hoje: 2 limpezas · Amanhã: 3",
+      body: "1 sem cleaner · 2 cleaners para avisar. Toque para revisar.",
+      eventType: "MANAGER_REMINDER",
+      link: "/",
+    });
+    expect(managerReminderPayload(reminder, "en")).toMatchObject({
+      title: "☀️ Today: 2 cleanings · Tomorrow: 3",
+      body: "1 without a cleaner · 2 cleaners to remind. Tap to review.",
+    });
+    expect(managerReminderPayload(reminder, "es")).toMatchObject({
+      title: "☀️ Hoy: 2 limpiezas · Mañana: 3",
+      body: "1 sin cleaner · 2 cleaners por avisar. Toca para revisar.",
+    });
+  });
+
+  it("handles singular, empty days and nothing pending in the morning summary", () => {
+    const base = { type: managerReminderTypes.TODAY_07, attentionCount: 0, tomorrowAttentionCount: 0, toRemindCount: 0 };
+    const quiet = { ...base, jobCount: 0, tomorrowJobCount: 2 };
+    expect(managerReminderPayload(quiet, "pt")).toMatchObject({
+      title: "☀️ Hoje: nenhuma limpeza · Amanhã: 2", body: "Tudo organizado. Toque para revisar.",
+    });
+    expect(managerReminderPayload(quiet, "en")).toMatchObject({
+      title: "☀️ Today: none · Tomorrow: 2", body: "Everything is organized. Tap to review.",
+    });
+    expect(managerReminderPayload(quiet, "es")).toMatchObject({
+      title: "☀️ Hoy: ninguna · Mañana: 2", body: "Todo está organizado. Toca para revisar.",
+    });
+    const single = { ...base, jobCount: 1, tomorrowJobCount: 0, tomorrowAttentionCount: 1, toRemindCount: 1 };
+    expect(managerReminderPayload(single, "pt")).toMatchObject({
+      title: "☀️ Hoje: 1 limpeza · Amanhã: nenhuma", body: "1 sem cleaner · 1 cleaner para avisar. Toque para revisar.",
+    });
+    expect(managerReminderPayload(single, "en").title).toBe("☀️ Today: 1 cleaning · Tomorrow: none");
+    expect(managerReminderPayload(single, "es").title).toBe("☀️ Hoy: 1 limpieza · Mañana: ninguna");
+    expect(managerReminderPayload({ ...base, jobCount: 1, toRemindCount: 1 }, "pt").body)
+      .toBe("1 cleaner para avisar. Toque para revisar.");
+  });
+
+  it("counts tomorrow and pending cleaner reminders for the morning summary", () => {
+    const now = new Date("2026-03-08T15:00:00.000Z");
+    const assigned = (extra) => ({ operationalStatus: "ASSIGNED", assignedCleanerIds: ["c1"], ...extra });
+    const reminder = buildManagerReminder({
+      type: managerReminderTypes.TODAY_07,
+      now,
+      jobs: [
+        assigned({ scheduledDate: "2026-03-08", scheduleRevision: 1, cleanerReminders: { c1: { scheduleRevision: 0 } } }),
+        assigned({ scheduledDate: "2026-03-08", scheduleRevision: 1, cleanerReminders: { c1: { scheduleRevision: 1 } } }),
+        { scheduledDate: "2026-03-08", operationalStatus: "UNASSIGNED" },
+      ],
+      tomorrowJobs: [
+        assigned({ scheduledDate: "2026-03-09" }),
+        assigned({ scheduledDate: "2026-03-09", assignedCleanerIds: ["c1", "c2"], cleanerReminders: { c1: { scheduleRevision: 0 } } }),
+        assigned({ scheduledDate: "2026-03-09", cleanerReminders: { c1: { scheduleRevision: 0 } } }),
+        { scheduledDate: "2026-03-09", operationalStatus: "OFFERED" },
+        { scheduledDate: "2026-03-09", operationalStatus: "UNASSIGNED", archivedAt: {} },
+        { scheduledDate: "2026-03-10", operationalStatus: "UNASSIGNED" },
+      ],
+    });
+    expect(reminder).toMatchObject({
+      targetDate: "2026-03-08", tomorrowDate: "2026-03-09", jobCount: 3, attentionCount: 1,
+      tomorrowJobCount: 4, tomorrowAttentionCount: 1, toRemindCount: 3,
+    });
+  });
+
+  it("counts each cleaner still to remind, not each Job", () => {
+    const team = { operationalStatus: "ASSIGNED", assignedCleanerIds: ["c1", "c2"], scheduledDate: "2026-03-09" };
+    expect(cleanersToRemind(team)).toEqual(["c1", "c2"]);
+    expect(cleanersToRemind({ ...team, cleanerReminders: { c2: { scheduleRevision: 0 } } })).toEqual(["c1"]);
+    expect(cleanersToRemind({ ...team, operationalStatus: "IN_PROGRESS" })).toEqual([]);
+    const reminder = buildManagerReminder({
+      type: managerReminderTypes.TODAY_07, now: new Date("2026-03-08T15:00:00.000Z"), jobs: [], tomorrowJobs: [team],
+    });
+    expect(reminder.toRemindCount).toBe(2);
+  });
+
+  it("sends the morning summary when only tomorrow has Jobs and keeps 19:00 rules", () => {
+    const morning = { type: managerReminderTypes.TODAY_07, jobCount: 0 };
+    expect(isEmptyReminder({ ...morning, tomorrowJobCount: 2 })).toBe(false);
+    expect(isEmptyReminder({ ...morning, tomorrowJobCount: 0 })).toBe(true);
+    expect(isEmptyReminder({ ...morning, jobCount: 1, tomorrowJobCount: 0 })).toBe(false);
+    expect(isEmptyReminder({ type: managerReminderTypes.TOMORROW_19, jobCount: 0, tomorrowJobCount: 3 })).toBe(true);
+    expect(isEmptyReminder({ type: managerReminderTypes.TOMORROW_19, jobCount: 2 })).toBe(false);
   });
 });
