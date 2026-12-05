@@ -196,3 +196,11 @@ PILOT_SPECS=feedback.spec.js npx playwright test -c e2e/pilot-feedback/playwrigh
 ```
 
 The harness resolves every `firebase/*` import to a stub that throws if called.
+It also replaces, however they are imported, the modules that create a Firebase
+app (`services/firebase/app.js`, `client.js`, `functionsClient.js` and the Cleaner
+Hub's `cleanerHubFirebase.js`, which has no signed-in user here) and
+`services/firebase/serverReads.js` (reads reject, so screens show their
+"unavailable" state). Since 2026-12-05 the full harness (desktop and iPhone,
+light and dark) runs in CI in the "Image, Job Detail and PWA suites" job; before
+that it had stopped starting, because newer modules imported Firebase through
+paths the stub did not catch.
