@@ -119,6 +119,14 @@ Conventions for new code:
 - New copy goes into a part file under `src/i18n/messages/` or the feature's `*Messages.js`, never into `translations.js`.
 - New styles go into the feature's CSS file, never into `src/styles/legacy/`.
 
+## TypeScript (gradual adoption, DEC-059)
+
+- Write a new non-UI module under `src/` in TypeScript (`.ts`). Existing JavaScript stays valid; do not convert files outside the task.
+- Keep these in JavaScript for now: React components (`.jsx`), everything under `functions/`, and any module imported by code that Node runs directly (`scripts/`, `security/`, `e2e/`, `tools/`, config files). `vite.config.js` imports `src/environment.js` and `src/features/notifications/cleanerPushBinding.js`, so those two stay JavaScript.
+- Keep the `.js` extension in import paths, also when the file is `.ts`: `./cleanerSearch.js` resolves to `cleanerSearch.ts`. Converting a module then changes that one file and none of its callers.
+- Use erasable syntax only: no `enum`, `namespace` or constructor parameter properties.
+- `npm run typecheck` must pass. Do not silence it with `any`, `@ts-ignore` or `@ts-expect-error` without a one-line reason.
+
 ## Testing expectations
 
 For behavioral changes:
@@ -132,6 +140,7 @@ For behavioral changes:
 Useful commands:
 
 ```bash
+npm run typecheck
 npm test
 npm run test:e2e
 npm run test:all
