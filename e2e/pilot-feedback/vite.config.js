@@ -28,6 +28,12 @@ function firebaseImportNames() {
 }
 
 const stubId = "\0pilot-feedback-firebase-stub";
+// Every module that initializes a Firebase app is replaced, however it is imported:
+// "../../services/firebase/client.js" from a feature, or "./app.js" from a sibling.
+const firebaseBoundary = new Set(["app.js", "client.js", "functionsClient.js"]
+  .map((file) => path.join(root, "src/services/firebase", file))
+  .concat(path.join(root, "src/features/cleaner-hub/cleanerHubFirebase.js")));
+const serverReads = path.join(root, "src/services/firebase/serverReads.js");
 
 export default defineConfig({
   root: here,
@@ -40,9 +46,11 @@ export default defineConfig({
     {
       name: "pilot-feedback-provider-boundary",
       enforce: "pre",
-      resolveId(source) {
+      resolveId(source, importer) {
         if (source.startsWith("firebase/")) return stubId;
-        if (source.endsWith("/services/firebase/client.js")) return path.join(here, "providerClient.js");
+        const resolved = source.startsWith(".") && importer ? path.resolve(path.dirname(importer.split("?")[0]), source) : source;
+        if (firebaseBoundary.has(resolved)) return path.join(here, "providerClient.js");
+        if (resolved === serverReads || source.endsWith("/services/firebase/serverReads.js")) return path.join(here, "syntheticServerReads.js");
         if (source.endsWith("checklistCapabilityService.js")) return path.join(here, "syntheticChecklistApi.js");
         if (source.endsWith("/clientReportService.js")) return path.join(here, "syntheticClientReportApi.js");
         return null;
