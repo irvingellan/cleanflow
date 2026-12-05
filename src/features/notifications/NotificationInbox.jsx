@@ -154,12 +154,16 @@ export function useNotificationInbox({ role, sessionKey, service = notificationI
   };
 }
 
+// Only the newest page is loaded. With older pages left, a count is "at least"
+// (N+). Zero unread in the loaded page shows no badge: an older unread notice
+// is not worth a permanent "0+".
 function unreadLabel(language, { loadedUnreadCount, hasOlder }) {
-  return inboxMessage(language, hasOlder ? "inbox.loadedUnreadCount" : "inbox.unreadCount", { count: loadedUnreadCount });
+  if (!loadedUnreadCount) return inboxMessage(language, "inbox.noneUnread");
+  return inboxMessage(language, hasOlder ? "inbox.unreadAtLeast" : "inbox.unreadCount", { count: loadedUnreadCount });
 }
 
 export function NotificationInboxBadge({ inbox, language, className }) {
-  if (inbox.state !== "ready" || (!inbox.loadedUnreadCount && !inbox.hasOlder)) return null;
+  if (inbox.state !== "ready" || !inbox.loadedUnreadCount) return null;
   return (
     <>
       <span className={className} aria-hidden="true">{inbox.loadedUnreadCount}{inbox.hasOlder && "+"}</span>
@@ -271,7 +275,6 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
         </button>)}
       </div>
       {notice && <p className="cf-inbox__note" role="status"><Icon name="checkCircle" size={16} />{t(notice)}</p>}
-      {inbox.hasOlder && <p className="cf-inbox__note"><Icon name="info" size={16} />{t("inbox.window")}</p>}
       {inbox.state === "loading" && <div className="cf-inbox__loading" role="status">
         <span className="visually-hidden">{t("inbox.loading")}</span>
         {[0, 1, 2].map((key) => <span key={key} className="cf-skeleton-row" aria-hidden="true"><span /><span /></span>)}

@@ -21,10 +21,11 @@ export function cleanerReminderState(job, cleanerId) {
   return { state: "sent", sentAt: record.sentAt || null, byUid: record.byUid || null };
 }
 
-/** Summary for one Job: null when no cleaner is on it yet. */
+/** Summary for one Job: null when no cleaner is on it yet or the service is no longer waiting to start. */
 export function jobReminderState(job) {
   const cleaners = rosterCleanerIds(job);
-  if (!cleaners.length || !["ASSIGNED", "IN_PROGRESS"].includes(job?.operationalStatus)) return null;
+  // Once the service has started the cleaner is already there: no reminder to show.
+  if (!cleaners.length || job?.operationalStatus !== "ASSIGNED") return null;
   return cleaners.every((cleanerId) => cleanerReminderState(job, cleanerId).state === "sent") ? "sent" : "pending";
 }
 

@@ -62,17 +62,18 @@ describe("Notification Inbox", () => {
     };
     render(<Example service={service} onOpen={vi.fn()} />);
     expect(await screen.findByRole("heading", { name: "Nova oferta" })).toBeInTheDocument();
-    expect(screen.getByText("Há avisos anteriores por carregar. O total de não lidos ainda é desconhecido.")).toBeInTheDocument();
+    expect(screen.queryByText(/avisos anteriores por carregar/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Lidos" }));
     expect(screen.queryByText("Synthetic Flat")).not.toBeInTheDocument();
     expect(screen.getByText("Este item não está mais disponível.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ver oferta" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Não lidos" }));
-    expect(screen.getByRole("status")).toHaveTextContent("1 não lido(s) nos avisos carregados");
+    expect(screen.getByRole("status")).toHaveTextContent("1+ não lido(s)");
+    expect(screen.getByRole("button", { name: "Inbox 1+ não lido(s)" })).toHaveTextContent("1+");
     await userEvent.click(screen.getByRole("button", { name: "Marcar como lido" }));
     expect(service.mark).toHaveBeenCalledExactlyOnceWith("CLEANER", "a");
-    expect(await screen.findByRole("status")).toHaveTextContent("0 não lido(s) nos avisos carregados");
+    expect(await screen.findByRole("status")).toHaveTextContent("Nenhum aviso novo");
     expect(screen.getByText("Nenhum aviso neste filtro.")).toBeInTheDocument();
   });
 
@@ -242,23 +243,22 @@ describe("Notification Inbox", () => {
     expect(screen.queryByText(/10:30/)).not.toBeInTheDocument();
   });
 
-  it("labels zero as a partial count until an older unread notification is loaded", async () => {
+  it("shows no badge while nothing loaded is unread, then counts an older unread notification once it loads", async () => {
     const service = {
       list: vi.fn()
         .mockResolvedValueOnce({ items: [items[1]], unreadCount: 0, hasOlder: true, nextCursor: "older" })
         .mockResolvedValueOnce({ items: [items[0]], unreadCount: 1, hasOlder: false, nextCursor: null }),
     };
     render(<Example service={service} />);
-    expect(screen.queryByText("0 não lido(s)")).not.toBeInTheDocument();
-    const partialBadge = await screen.findByRole("button", { name: "Inbox 0 não lido(s) nos avisos carregados" });
-    expect(within(partialBadge).getByText("0+")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("0 não lido(s) nos avisos carregados");
+    expect(await screen.findByText("Nenhum aviso novo")).toHaveAttribute("role", "status");
+    // No permanent "0+" badge just because older notifications exist.
+    expect(screen.getByRole("button", { name: "Inbox" })).toBeInTheDocument();
+    expect(screen.queryByText("0+")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Carregar avisos anteriores" }));
     const fullBadge = await screen.findByRole("button", { name: "Inbox 1 não lido(s)" });
     expect(within(fullBadge).getByText("1")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("1 não lido(s)");
-    expect(screen.queryByText("Há avisos anteriores por carregar. O total de não lidos ainda é desconhecido.")).not.toBeInTheDocument();
   });
 
   it("drops the old account and ignores its late list response on session replacement", async () => {
@@ -274,6 +274,6 @@ describe("Notification Inbox", () => {
     expect(await screen.findByText("Nenhum aviso neste filtro.")).toBeInTheDocument();
     await act(() => resolveOld({ items, unreadCount: 1 }));
     expect(screen.queryByText("Synthetic Flat")).not.toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Caixa de entrada" })).getByRole("status")).toHaveTextContent("0 não lido(s)");
+    expect(within(screen.getByRole("region", { name: "Caixa de entrada" })).getByRole("status")).toHaveTextContent("Nenhum aviso novo");
   });
 });

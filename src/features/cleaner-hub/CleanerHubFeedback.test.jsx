@@ -1,6 +1,6 @@
 // Pilot feedback 2026-11-04 — FB01 (access), FB02 (full schedule), FB04 (checklist situation).
 // Fictitious data only.
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessSection, CleanerHubApp } from "./CleanerHubApp.jsx";
@@ -255,6 +255,8 @@ describe("FB01 — disconnected access scaffold clears stale data", () => {
       const { rerender } = render(<AccessSection t={t} hub={hub} entry={job(1, today)} />);
       expect(await screen.findByText("Side gate")).toBeVisible();
       expect(loadJobAccessPhoto).not.toHaveBeenCalled();
+      // The caption can paint before the effect that creates the observer runs.
+      await waitFor(() => expect(intersection).toBeTypeOf("function"));
       await act(() => intersection([{ isIntersecting: true }]));
       expect(loadJobAccessPhoto).toHaveBeenCalledExactlyOnceWith("j1", photoId);
       const thumbnail = await screen.findByRole("button", { name: "Side gate" });
