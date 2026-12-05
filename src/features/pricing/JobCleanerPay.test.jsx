@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { translateInLanguage } from "../../i18n/translations.js";
 import { adjustCleanerPay } from "./cleanerPayService.js";
@@ -122,4 +122,30 @@ it.each(["pt", "es"])("is translated in %s", (language) => {
   setup({ language, first: { payAdjustment: { amountCents: 9000 } } });
   expect(screen.getByRole("heading", { name: language === "pt" ? "Valor de cada cleaner" : "Pago de cada cleaner" })).toBeVisible();
   expect(document.body.textContent).not.toMatch(/Adjust amount|Calculated:/);
+});
+
+it("says when a cleaner's agreed pay differs from what the service pays now, until it is adjusted or paid", () => {
+  const hourlyNow = { pay: { mode: "HOURLY", rateCents: 2500 }, cleanerPayout: undefined };
+  const fixedSnapshot = { paySnapshot: { offeredCompensation: 125 } };
+  const notice = "Agreed: $125.00. The service now pays $25.00 per hour. This cleaner's pay follows what was agreed.";
+  const { row, unmount } = setup({ job: hourlyNow, first: fixedSnapshot });
+  expect(row("Example One").getByText(notice)).toBeVisible();
+  expect(row("Example One").getByText("$125.00")).toBeVisible();
+  expect(row("Example Two").queryByText(/Agreed:/)).not.toBeInTheDocument();
+  unmount();
+
+  setup({ job: hourlyNow, first: fixedSnapshot, language: "pt" });
+  expect(screen.getByText(/^Combinado: US\$ ?125,00\. O serviço agora paga US\$ ?25,00 por hora\./)).toBeVisible();
+  cleanup();
+
+  for (const props of [
+    { job: hourlyNow, first: { ...fixedSnapshot, payAdjustment: { amountCents: 9000 } } },
+    { job: { ...hourlyNow, payoutIdsByCleaner: { first: "payout" } }, first: fixedSnapshot },
+    { job: { ...hourlyNow, archivedAt: 1 }, first: fixedSnapshot },
+    { job: { cleanerPayout: 250 }, first: fixedSnapshot },
+  ]) {
+    const view = setup(props);
+    expect(screen.queryByText(/Agreed:/), JSON.stringify(props)).not.toBeInTheDocument();
+    view.unmount();
+  }
 });

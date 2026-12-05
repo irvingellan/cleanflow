@@ -4,18 +4,22 @@ import { formatPrice } from "../../lib/presentation.js";
 import { centsFromDollars } from "../billing/billingStatementModel.js";
 import { cleanerPayMessages } from "./cleanerPayMessages.js";
 import { cleanerPayRows } from "./cleanerPayRows.js";
+import { pricingMessage } from "./pricingMessages.js";
 import { adjustCleanerPay } from "./cleanerPayService.js";
 import "./cleanerPay.css";
 
 const adjustableStatuses = ["ASSIGNED", "IN_PROGRESS", "COMPLETED"];
 
-function CleanerPayRow({ job, assignment, pay, name, t, translate, language, onRefresh }) {
+function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, language, onRefresh }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const paid = Boolean(job.payoutId || job.payoutPaidAt || job.payoutIdsByCleaner?.[assignment.cleanerId]);
   const money = (cents) => formatPrice(cents / 100, translate, language);
   const canAdjust = !pay.unverified && !pay.needsHours && !paid && !job.archivedAt && adjustableStatuses.includes(job.operationalStatus);
+  const terms = ({ mode, cents }) => (mode === "HOURLY" ? pricingMessage(language, "perHour", { value: money(cents) }) : money(cents));
+  // A manual adjustment already decides this cleaner's amount, and a paid amount is history.
+  const showDiffers = differs && !paid && !job.archivedAt && pay.adjustedCents === null;
 
   async function save(amountCents) {
     const reason = draft.reason.trim();
@@ -56,6 +60,11 @@ function CleanerPayRow({ job, assignment, pay, name, t, translate, language, onR
         {!paid && pay.cents !== null && pay.adjustedCents !== null
           && <span className="cleaner-pay__chip" data-tone="info">{t.adjusted}</span>}
       </div>
+      {showDiffers && (
+        <p className="cleaner-pay__notice" data-agreed-differs>
+          {t.agreedDiffers.replace("{agreed}", terms(differs.agreed)).replace("{current}", terms(differs.current))}
+        </p>
+      )}
       {canAdjust && !draft && (
         <button className="button button--secondary cleaner-pay__adjust" type="button" aria-label={`${t.adjust}: ${name}`}
           onClick={() => { setFeedback(null); setDraft({ amount: pay.cents == null ? "" : (pay.cents / 100).toFixed(2), reason: "" }); }}>
@@ -105,8 +114,8 @@ export function JobCleanerPay({ job, assignments, roster, offers, names, languag
       <h3 id="cleaner-pay-title">{t.title}</h3>
       {loading && !rows.length ? <p role="status">{t.loading}</p> : failed ? <p role="alert">{t.unavailable}</p> : (
         <ul className="cleaner-pay__list">
-          {rows.map(({ index, assignment, pay }) => (
-            <CleanerPayRow key={assignment.id} job={job} assignment={assignment} pay={pay} name={names[index]} t={t}
+          {rows.map(({ index, assignment, pay, differs }) => (
+            <CleanerPayRow key={assignment.id} job={job} assignment={assignment} pay={pay} differs={differs} name={names[index]} t={t}
               translate={translate} language={language} onRefresh={onRefresh} />
           ))}
         </ul>

@@ -13,6 +13,7 @@ const messages = {
     loading: "Loading amounts…", unavailable: "The amounts could not be loaded.",
     history: "Pay adjusted", adjustmentCleared: "Adjustment removed with the hours approval", recalculated: "Pay recalculated", hours: "Hours corrected",
     approvalRemoved: "Hours approval removed", clientPrice: "Client price", formerCleaner: "Former cleaner",
+    agreedDiffers: "Agreed: {agreed}. The service now pays {current}. This cleaner's pay follows what was agreed.",
   },
   pt: {
     title: "Valor de cada cleaner", adjust: "Ajustar valor", adjusted: "Ajustado", paid: "Pago",
@@ -28,6 +29,7 @@ const messages = {
     loading: "Carregando valores…", unavailable: "Não foi possível carregar os valores.",
     history: "Valor ajustado", adjustmentCleared: "Ajuste desfeito junto com a aprovação das horas", recalculated: "Valor recalculado", hours: "Horas corrigidas",
     approvalRemoved: "Aprovação das horas removida", clientPrice: "Preço do cliente", formerCleaner: "Cleaner anterior",
+    agreedDiffers: "Combinado: {agreed}. O serviço agora paga {current}. O pagamento desta cleaner segue o combinado.",
   },
   es: {
     title: "Pago de cada cleaner", adjust: "Ajustar importe", adjusted: "Ajustado", paid: "Pagado",
@@ -43,6 +45,7 @@ const messages = {
     loading: "Cargando importes…", unavailable: "No se pudieron cargar los importes.",
     history: "Importe ajustado", adjustmentCleared: "Ajuste retirado junto con la aprobación de horas", recalculated: "Importe recalculado", hours: "Horas corregidas",
     approvalRemoved: "Aprobación de horas retirada", clientPrice: "Precio del cliente", formerCleaner: "Cleaner anterior",
+    agreedDiffers: "Acordado: {agreed}. El servicio ahora paga {current}. El pago de esta cleaner sigue lo acordado.",
   },
 };
 
