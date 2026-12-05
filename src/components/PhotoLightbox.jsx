@@ -13,14 +13,16 @@ export function PhotoLightbox({
 }) {
   const closeRef = useRef(null);
   const pointer = useRef(null);
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Load state belongs to one photo address. Resetting it in an effect lost a cached photo whose
+  // "load" fired before the effect ran, so the spinner stayed up forever.
+  const [loadedSrc, setLoadedSrc] = useState(null);
+  const [failedSrc, setFailedSrc] = useState(null);
   const src = getSrc(index);
+  const loaded = Boolean(src) && loadedSrc === src;
+  const failed = Boolean(src) && failedSrc === src;
   const placeholder = getPlaceholderSrc?.(index) || null;
 
   const move = useCallback((step) => onIndexChange((index + step + count) % count), [count, index, onIndexChange]);
-
-  useEffect(() => { setLoaded(false); setFailed(false); }, [index, src]);
 
   useEffect(() => {
     onNeed?.(index);
@@ -81,7 +83,7 @@ export function PhotoLightbox({
         )}
         {src && !failed && (
           <img key={src} className={loaded ? "photo-lightbox__image is-loaded" : "photo-lightbox__image"} src={src} alt={alt}
-            decoding="async" draggable={false} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+            decoding="async" draggable={false} onLoad={() => setLoadedSrc(src)} onError={() => setFailedSrc(src)} />
         )}
         {!loaded && !failed && <span className="photo-lightbox__spinner" role="status" aria-label={translate("photoViewer.loading")} />}
         {failed && <p className="photo-lightbox__error">{translate("photoViewer.unavailable")}</p>}
