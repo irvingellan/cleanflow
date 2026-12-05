@@ -186,8 +186,9 @@ boundary.
 
 **CURRENT DESIGN-PARTNER PILOT:** managers can copy a cleaner-safe reminder and paste it
 manually into WhatsApp. Managers also receive privacy-conscious push summaries
-at 19:00 America/Los_Angeles for tomorrow's operation and at 07:00
-America/Los_Angeles for today's operation. These reminders use the Job's current
+at 19:00 America/Los_Angeles for tomorrow's operation and, at 07:00
+America/Los_Angeles, a morning summary of today plus a preview of tomorrow and
+what still needs doing (Jobs without a cleaner, cleaners to remind). These reminders use the Job's current
 schedule, skip archived/non-operational Jobs, and are durably idempotent. Email,
 automated WhatsApp, Cleaner, and payroll reminders remain planned.
 

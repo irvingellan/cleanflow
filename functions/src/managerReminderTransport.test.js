@@ -24,6 +24,9 @@ const reminder = {
   targetDate: "2026-09-12",
   jobCount: 3,
   attentionCount: 1,
+  tomorrowJobCount: 2,
+  tomorrowAttentionCount: 0,
+  toRemindCount: 1,
 };
 const launchUrl = "https://clean-flow-prototipo.web.app/";
 
@@ -129,13 +132,13 @@ describe("manager reminder transports", () => {
       expect.objectContaining({
         include_aliases: { external_id: ["manager-pt"] },
         target_channel: "push",
-        headings: { en: "☀️ Hoje: 3 limpezas" },
-        contents: { en: "1 precisa de atenção. Toque para revisar no CleanFlow." },
+        headings: { en: "☀️ Hoje: 3 limpezas · Amanhã: 2" },
+        contents: { en: "1 sem cleaner · 1 cleaner para avisar. Toque para revisar." },
         url: launchUrl,
       }),
       expect.objectContaining({
         include_aliases: { external_id: ["manager-en"] },
-        headings: { en: "☀️ Today: 3 cleanings" },
+        headings: { en: "☀️ Today: 3 cleanings · Tomorrow: 2" },
       }),
     ]));
     expect(JSON.stringify(requests)).not.toContain("server-only-api-key");

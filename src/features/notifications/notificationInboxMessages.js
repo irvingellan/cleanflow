@@ -48,7 +48,7 @@ const messages = {
   "inbox.event.ASSIGNMENT_CONFIRMED": ["Atribuição confirmada", "Assignment confirmed", "Asignación confirmada"],
   "inbox.event.CHECKLIST_READY_FOR_REVIEW": ["Checklist pronto para revisão", "Checklist ready for review", "Checklist listo para revisión"],
   "inbox.event.TOMORROW_19": ["Lembrete de serviços de amanhã", "Reminder for tomorrow's jobs", "Recordatorio de servicios de mañana"],
-  "inbox.event.TODAY_07": ["Lembrete de serviços de hoje", "Reminder for today's jobs", "Recordatorio de servicios de hoy"],
+  "inbox.event.TODAY_07": ["Resumo da manhã: hoje e amanhã", "Morning summary: today and tomorrow", "Resumen de la mañana: hoy y mañana"],
   "inbox.event.NEW_OFFER": ["Nova oferta", "New offer", "Nueva oferta"],
   "inbox.event.AUTO_ASSIGNED": ["Serviço confirmado pelo seu aceite", "Job confirmed by your acceptance", "Servicio confirmado por tu aceptación"],
   "inbox.event.ASSIGNED": ["Serviço confirmado", "Job confirmed", "Servicio confirmado"],

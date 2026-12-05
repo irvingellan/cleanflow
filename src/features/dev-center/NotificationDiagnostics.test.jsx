@@ -76,7 +76,7 @@ describe("NotificationDiagnostics", () => {
     expect(screen.getByText(/Latest recorded test for this installation:.*Unknown/)).toBeVisible();
     expect(screen.getByText(/iPhone\/iPad · installed app/)).toBeVisible();
     expect(screen.getByText(/Bounded sample/)).toBeVisible();
-    expect(screen.getByText(/Reminder for today's jobs/)).toBeVisible();
+    expect(screen.getByText(/Morning summary: today and tomorrow/)).toBeVisible();
     return screen.findAllByText(/— this browser/).then((matches) => expect(matches.length).toBeGreaterThan(0));
   });
 

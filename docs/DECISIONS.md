@@ -629,6 +629,14 @@ falls back after an ambiguous provider result. OneSignal targets the existing
 active manager-device audience by Firebase Auth UID as its External ID; a
 future OneSignal-only manager registry remains deferred.
 
+Amendment 2026-12-05: the 07:00 push becomes a morning summary. It covers
+today's operational Jobs plus a preview of tomorrow's, and lists what needs
+doing: Jobs without a cleaner (today and tomorrow) and the cleaners on
+ASSIGNED Jobs who have no valid manual reminder for the current schedule
+revision (counted per cleaner). It is skipped only when both days have zero operational Jobs. The
+19:00 summary, the delivery key (organization, today's date, window) and the
+counts-only privacy rule are unchanged.
+
 ---
 
 ## DEC-036 — Organization membership is the pilot manager authorization boundary
