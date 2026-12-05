@@ -115,11 +115,11 @@ test.describe("FB02/FB04/FB01 — cleaner hub", () => {
     expect(await providerCalls(page)).toEqual([]);
   });
 
-  test("Inbox job link opens the safe updated detail and distinguishes loaded counts", async ({ page }) => {
+  test("Inbox job link opens the safe updated detail and shows an at-least unread count", async ({ page }) => {
     await page.goto("/?screen=hub&lang=pt&inbox=1");
     await expect(page.getByRole("heading", { name: "Caixa de entrada" })).toBeVisible();
-    await expect(page.getByText("2 não lido(s) nos avisos carregados").last()).toBeVisible();
-    await expect(page.getByText("Há avisos anteriores por carregar. O total de não lidos ainda é desconhecido.")).toBeVisible();
+    await expect(page.getByText("2+ não lido(s)").last()).toBeVisible();
+    await expect(page.getByText(/avisos anteriores por carregar/)).toHaveCount(0);
     await page.locator("li").filter({ has: page.getByRole("heading", { name: "Serviço confirmado", exact: true }) }).getByRole("button", { name: "Ver serviço", exact: true }).click();
     await expect(page.getByRole("button", { name: "Abrir checklist" })).toBeVisible();
     await expect(page.locator('.hb-access[data-access-state="unsupported"]')).toBeVisible();
