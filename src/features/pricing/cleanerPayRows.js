@@ -1,5 +1,26 @@
 import { acceptedOfferTerms, assignmentTermsSource, cleanerPayAmount } from "../../../functions/src/cleanerPayAmount.js";
+import { newOfferPay, offerPayForRecipient } from "../../../functions/src/offerPay.js";
 import { resolveJobPricing } from "./pricingModel.js";
+
+function comparable(terms) {
+  const rate = terms?.offeredPay?.mode === "HOURLY" ? terms.offeredPay.rateCents : undefined;
+  if (rate !== undefined) return Number.isSafeInteger(rate) ? { mode: "HOURLY", cents: rate } : null;
+  const amount = terms?.offeredCompensation;
+  return typeof amount === "number" && Number.isFinite(amount) ? { mode: "FIXED", cents: Math.round(amount * 100) } : null;
+}
+
+/**
+ * The terms a cleaner agreed to and what the Job pays a cleaner now, when they differ. Null when the
+ * Job price applies (no personal terms), the terms cannot be verified or the Job has no cleaner price.
+ * Only the cleaner's own amount is compared, so a house split by the final team is not a difference.
+ */
+export function agreedPayDiffers({ job, cleanerId, terms }) {
+  if (!terms) return null;
+  const agreed = comparable(terms);
+  const current = comparable(offerPayForRecipient(newOfferPay(job, null), job, cleanerId));
+  if (!agreed || !current) return null;
+  return agreed.mode === current.mode && agreed.cents === current.cents ? null : { agreed, current };
+}
 
 /** Each assigned cleaner's amount, from the same verified terms payouts use. */
 export function cleanerPayRows({ job, assignments, roster, offers = [] }) {
@@ -7,14 +28,13 @@ export function cleanerPayRows({ job, assignments, roster, offers = [] }) {
     const own = assignments.filter((item) => item.cleanerId === cleanerId);
     if (own.length !== 1) return [];
     const [assignment] = own;
-    const { terms, offerId } = assignmentTermsSource(job, assignment);
-    return [{ index, assignment, pay: cleanerPayAmount({
-      job, assignment,
-      terms: !offerId ? terms : acceptedOfferTerms(offers.find((offer) => offer.id === offerId), {
-        job, offerId, cleanerId, assignment,
-        belongs: (offer) => offer?.cleanerId === cleanerId && (offer.jobId == null || offer.jobId === job.id),
-      }),
-    }) }];
+    const { terms: directTerms, offerId } = assignmentTermsSource(job, assignment);
+    const terms = !offerId ? directTerms : acceptedOfferTerms(offers.find((offer) => offer.id === offerId), {
+      job, offerId, cleanerId, assignment,
+      belongs: (offer) => offer?.cleanerId === cleanerId && (offer.jobId == null || offer.jobId === job.id),
+    });
+    return [{ index, assignment, pay: cleanerPayAmount({ job, assignment, terms }),
+      differs: agreedPayDiffers({ job, cleanerId, terms }) }];
   });
 }
 
