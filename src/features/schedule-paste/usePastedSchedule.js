@@ -3,18 +3,23 @@ import { withReadDeadline } from "../../services/firebase/serverReads.js";
 import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { archiveJob, createJob, getServicePeriodJobs } from "../jobs/jobService.js";
 import { agendaPeriods, chooseHouse, reviewSchedule, rowToJobInput } from "./scheduleReview.js";
-import { parseScheduleText } from "./scheduleTextParser.js";
+import { readScheduleText } from "./scheduleTextParser.js";
 
-const emptyInput = { text: "", edits: {}, answers: {}, dateOrder: null };
+const emptyInput = { text: "", days: [], edits: {}, answers: {}, dateOrder: null };
 const idleRun = { status: "idle", done: 0, total: 0, created: [], failedCount: 0, undoFailed: false };
 const emptyAgenda = { key: "", jobs: [], isPartial: false, hasError: false };
 const typingPause = 300;
 const slowAnswer = 8_000;
 
+/** The days she wrote on this text. "Tomorrow" counts from there, not from the day she comes back to it. */
+const writtenDays = ({ text, days }) => [...new Set([...(text.trim() ? days : []), localDateKey()])];
+
 async function readAgenda(periods, signal) {
   const reads = await withReadDeadline(Promise.all(periods.map((period) => getServicePeriodJobs(period, { signal }))));
   return { jobs: reads.flatMap(({ jobs }) => jobs), isPartial: reads.some(({ coverage }) => coverage.truncated) };
 }
+
+const isWithoutCleaner = (job) => job.operationalStatus === "UNASSIGNED";
 
 /** Opening the screen again, not coming back from a service: an unfinished text is still there, an old result is not. */
 export function forgetPastedResult(draft) {
@@ -37,8 +42,8 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   const today = localDateKey();
 
   const activeProperties = useMemo(() => properties.filter((property) => property.active !== false && !property.archivedAt), [properties]);
-  const parsed = useMemo(() => parseScheduleText(input.text, { today, properties: activeProperties, dateOrder: input.dateOrder }),
-    [input.text, input.dateOrder, today, activeProperties]);
+  const parsed = useMemo(() => readScheduleText(input.text, { days: input.days, properties: activeProperties, dateOrder: input.dateOrder }),
+    [input.text, input.days, input.dateOrder, activeProperties]);
 
   const review = (jobs) => reviewSchedule({
     services: parsed.services, properties: activeProperties, edits: input.edits, answers: input.answers, today,
@@ -52,9 +57,10 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   const agendaStatus = periodsKey === "[]" ? "idle" : agenda.key !== periodsKey ? "loading" : agenda.hasError ? "error" : "ready";
 
   // What happened to the created services since: a cleaner was chosen, or one was deleted.
-  const created = run.created.map((job) => agenda.jobs.find(({ id }) => id === job.id) ?? job).filter((job) => !job.archivedAt);
+  const createdIn = (jobs) => run.created.map((job) => jobs.find(({ id }) => id === job.id) ?? job).filter((job) => !job.archivedAt);
+  const created = createdIn(agenda.jobs);
   // Undoing deletes them, so only while no cleaner can have heard of any.
-  const canUndo = agendaStatus === "ready" && created.length > 0 && created.every((job) => job.operationalStatus === "UNASSIGNED");
+  const canUndo = agendaStatus === "ready" && created.length > 0 && created.every(isWithoutCleaner);
 
   // A finished text does not come back on the next visit. Written before any tap can keep the result for the way back.
   useLayoutEffect(() => { if (draft) draft.current = { input: isFinished ? emptyInput : input }; }, [draft, input, isFinished]);
@@ -79,13 +85,15 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   }, [run.status, run.done]);
 
   function setText(text) {
-    setInput((current) => ({ ...current, text }));
+    setInput((current) => ({ ...current, text, days: writtenDays(current) }));
     setRun(idleRun);
   }
 
   /** A second message goes below the first; after everything was created, it starts another list. */
   function addText(text) {
-    setInput((current) => (isFinished || !current.text.trim() ? { ...emptyInput, text } : { ...current, text: `${current.text.trimEnd()}\n${text}` }));
+    setInput((current) => (isFinished || !current.text.trim()
+      ? { ...emptyInput, text, days: writtenDays(emptyInput) }
+      : { ...current, text: `${current.text.trimEnd()}\n${text}`, days: writtenDays(current) }));
     setRun(idleRun);
   }
 
@@ -125,7 +133,7 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
       }
       setAgenda({ key: periodsKey, ...fresh, hasError: false });
       const now = new Map(review(fresh.jobs).map((row) => [row.key, row.existing?.id]));
-      if (selected.some((row) => now.get(row.key) !== row.existing?.id)) {
+      if (localDateKey() !== today || selected.some((row) => now.get(row.key) !== row.existing?.id)) {
         setRun({ ...idleRun, status: "changed" });
         return;
       }
@@ -155,9 +163,18 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
     if (isBusy.current || !canUndo) return;
     isBusy.current = true;
     try {
+      setRun({ ...run, status: "undoing", done: 1, total: created.length });
+      // A cleaner may have been chosen on another device since the last reading.
+      const fresh = await readAgenda(JSON.parse(periodsKey)).catch(() => null);
+      if (fresh) setAgenda({ key: periodsKey, ...fresh, hasError: false });
+      const current = createdIn(fresh?.jobs ?? agenda.jobs);
+      if (!fresh || !current.every(isWithoutCleaner)) {
+        setRun({ ...idleRun, status: "done", created: current, undoFailed: true });
+        return;
+      }
       const kept = [];
-      for (const [done, job] of created.entries()) {
-        setRun({ ...run, status: "undoing", done: done + 1, total: created.length });
+      for (const [done, job] of current.entries()) {
+        setRun({ ...run, status: "undoing", done: done + 1, total: current.length });
         try {
           await archiveJob(job.id, actorUid, { reason: "MISTAKE_OR_DUPLICATE" });
           setUndoneIds((current) => [...current, job.id]);

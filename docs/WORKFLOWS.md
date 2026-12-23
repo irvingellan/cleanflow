@@ -27,7 +27,8 @@ cleaning Jobs with "Paste schedule", from the Services list or the new-service f
 1. The text is read on the device, line by line: house, day, start time, service type,
    team size and guest name. It is never stored or sent. Access codes, phone numbers
    and amounts are ignored, and the text never goes into the Job, because cleaners can
-   read a Job's notes.
+   read a Job's notes. "Tomorrow" counts from the day the text was pasted, also when the
+   manager finishes it on another day; a text changed on two days asks which day it is.
 2. Every service found is compared with the schedule of those days. A house that already
    has a live service on that day is shown as already scheduled and is not offered again.
 3. Only what is clear starts marked: a list or table line with a house and a day, or a
@@ -40,6 +41,8 @@ cleaning Jobs with "Paste schedule", from the Services list or the new-service f
    The schedule is read again right before; if it cannot be read, nothing is created.
    No cleaner is notified. Choosing the cleaners is the next step.
 5. Undo archives the services just created, while none of them has involved a cleaner.
+   The schedule is read again right before, because a cleaner may have been chosen on
+   another device; then nothing is undone and each service can be opened instead.
 
 The reading rules are code, not an AI model: the same text always gives the same result
 and nothing leaves the device. They can misread a message, so the review is the control.

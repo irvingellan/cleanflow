@@ -128,6 +128,28 @@ describe("undoing", () => {
     expect(statuses(result)).toEqual(["ready", "ready", "ready"]);
   });
 
+  it("undoes nothing when a cleaner was chosen meanwhile on another device", async () => {
+    const { result } = await pasted();
+    await act(() => result.current.create());
+    const [beach, ...others] = result.current.run.created;
+    service.getServicePeriodJobs.mockResolvedValue(agenda([{ ...beach, operationalStatus: "ASSIGNED" }, ...others]));
+    await act(() => result.current.undo());
+    expect(service.archiveJob).not.toHaveBeenCalled();
+    expect(result.current.run).toMatchObject({ status: "done", undoFailed: true });
+    expect(result.current.run.created.map((job) => job.operationalStatus)).toEqual(["ASSIGNED", "UNASSIGNED", "UNASSIGNED"]);
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it("undoes nothing while the schedule cannot be read", async () => {
+    const { result } = await pasted();
+    await act(() => result.current.create());
+    service.getServicePeriodJobs.mockRejectedValue(new Error("offline"));
+    await act(() => result.current.undo());
+    expect(service.archiveJob).not.toHaveBeenCalled();
+    expect(result.current.run).toMatchObject({ status: "done", undoFailed: true });
+    expect(result.current.run.created).toHaveLength(3);
+  });
+
   it("keeps showing what could not be undone", async () => {
     const { result } = await pasted();
     await act(() => result.current.create());
@@ -146,6 +168,47 @@ describe("the text", () => {
     first.unmount();
     expect(start({ draft }).result.current.text).toBe(text);
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("Beach House");
+  });
+
+  it("still means the same days on the next day", async () => {
+    const draft = { current: null };
+    const first = start({ draft });
+    act(() => first.result.current.setText("Beach House amanhã 10h\nLoft 2 hoje 15h"));
+    first.unmount();
+    vi.setSystemTime(new Date(2026, 11, 23, 8));
+    const { result } = start({ draft });
+    await waitFor(() => expect(result.current.agendaStatus).toBe("ready"));
+    expect(result.current.rows.map((row) => row.date)).toEqual(["2026-12-23", "2026-12-22"]);
+    expect(result.current.rows[1].notes).toContain("past");
+  });
+
+  it("asks which day it is when messages from two days are together", async () => {
+    const draft = { current: null };
+    const first = start({ draft });
+    act(() => first.result.current.setText("Beach House amanhã 10h"));
+    first.unmount();
+    vi.setSystemTime(new Date(2026, 11, 23, 8));
+    const { result } = start({ draft });
+    act(() => result.current.addText("Casa Verde amanhã 9h\nLoft 2 28/12 10h"));
+    await waitFor(() => expect(result.current.agendaStatus).toBe("ready"));
+    expect(statuses(result)).toEqual(["question", "question", "ready"]);
+    expect(result.current.rows[1].dateChoices).toEqual(["2026-12-23", "2026-12-24"]);
+    act(() => result.current.changeRow(result.current.rows[1], { date: "2026-12-24" }));
+    expect(result.current.rows.map((row) => row.date)).toEqual([null, "2026-12-24", "2026-12-28"]);
+    act(() => result.current.startOver());
+    act(() => result.current.setText("Casa Verde amanhã 9h"));
+    expect(result.current.rows.map((row) => row.date)).toEqual(["2026-12-24"]);
+  });
+
+  it("looks at the list again when the day changed on an open screen", async () => {
+    const { result } = start();
+    act(() => result.current.setText("Beach House hoje 18h"));
+    await waitFor(() => expect(statuses(result)).toEqual(["ready"]));
+    vi.setSystemTime(new Date(2026, 11, 23, 8));
+    await act(() => result.current.create());
+    expect(service.createJob).not.toHaveBeenCalled();
+    expect(result.current.run.status).toBe("changed");
+    expect(result.current.rows[0].isSelected).toBe(false);
   });
 
   it("is forgotten once everything in it was created, and kept while something is missing", async () => {
