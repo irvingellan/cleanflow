@@ -128,6 +128,7 @@ describe("messages that may not ask for a cleaning", () => {
 
   it("reads a lone number after the name of the day as the hour", () => {
     expect(read("Casa Lakeview: Friday 10 - guest Ryan Bell", "Loft 2: Saturday 3 to 5 - deep clean $180")).toEqual(["maple|2026-12-25|10:00*", "loft2|2026-12-26|15:00*"]);
+    expect(read("9 hillcrest fri 1-4 deep clean $210")).toEqual(["verde|2026-12-25|13:00*"]);
     expect(read("Beach House sexta 9", "Loft 1 amanhã 2")).toEqual(["beach|2026-12-25|09:00*", "loft1|2026-12-23|14:00*"]);
   });
 
@@ -153,10 +154,17 @@ describe("messages that may not ask for a cleaning", () => {
   it("does not take the next guests' arrival for a cleaning", () => {
     expect(read("Casa Verde: a família entra dia 28/12 às 15h e sai dia 2 de janeiro às 11h. O próximo hóspede só entra dia 3 de janeiro às 16h")).toEqual(["verde|2027-01-02|11:00*"]);
     expect(read("Casa Lakeview:", "- 28/12 - 11:00 (sai família Costa, entra próximo dia 29 às 16h)", "- 04/01 - 10:30")).toEqual(["maple|2026-12-28|11:00*", "maple|2027-01-04|10:30*"]);
+    expect(read("Necesito limpieza en 9 Hillcrest Dr mañana a las 2, vienen mis papás el jueves")).toEqual(["verde|2026-12-23|14:00*"]);
+    expect(read("Beach House semana que vem na quinta às 11h")).toEqual(["beach|2026-12-31|11:00*"]);
     expect(read("Sunset Villa - amanhã às 13h (próx entra quinta 16h)")).toEqual(["sunset|2026-12-23|13:00*"]);
   });
 
+  it("reads a line that names the client's house", () => {
+    expect(read("casa da dora quinta as 3 - 2 meninas $230 cod 7740#")).toEqual(["sunset|2026-12-24|15:00"]);
+  });
+
   it("reads the column with the departure time", () => {
+    expect(read("Fecha salida\tCheck-out\tCasa\tNotas", "24/12/2026\t10:30\tLoft 2\tcódigo 6204")).toEqual(["loft2|2026-12-24|10:30*"]);
     expect(read("Imóvel\tHóspede\tEntrada\tSaída\tHorário saída\tValor", "Beach House\tLucas Ferreira\t23/12\t26/12\t10:30\t$220")).toEqual(["beach|2026-12-26|10:30*"]);
     expect(read("Property\tCheck-in\tCheck-out\tCheckout time", "Loft 1\t01/11\t01/15\t11:30")).toEqual(["loft1|2027-01-15|11:30*"]);
   });

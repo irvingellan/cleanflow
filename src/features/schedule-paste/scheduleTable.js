@@ -4,7 +4,7 @@ import { blank, foldText } from "./scheduleTextScan.js";
 
 const roles = [
   ["cleaningDate", /^(?:cleaning|service|limpeza|servico)\s+(?:date|day)$|^(?:data|dia|fecha)\s+(?:da|do|de|de\s+la|del)\s+(?:limpeza|servico|limpieza|servicio)$/],
-  ["checkout", /^(?:check\s*-?\s*out|saida|salida|departure)(?:\s+(?:date|day))?$/],
+  ["checkout", /^(?:check\s*-?\s*out|saida|salida|departure)(?:\s+(?:date|day))?$|^(?:data|dia|fecha|date|day)\s+(?:(?:d[aeo]|del|la|of)\s+)*(?:check\s*-?\s*out|saida|salida|departure)$/],
   ["time", /^(?:(?:arrival\s+|time\s+)?window|times?|horas?|hours?|horarios?|janela|ventana|slot|start(?:\s+time)?|inicio|(?:check\s*-?\s*out|saida|salida|departure|cleaning|service|limpeza|limpieza)\s+(?:times?|horas?|horarios?)|(?:times?|horas?|horarios?)\s+(?:(?:d[aeo]|del|la|of|for|the)\s+)*(?:check\s*-?\s*out|saida|salida|departure|cleaning|service|limpeza|limpieza|inicio))$/],
   ["date", /^(?:date|data|fecha|day|dia|when|quando|cuando|scheduled(?:\s+for)?|agendado(?:\s+para)?)$/],
   ["house", /^(?:property|properties|propriedade|propiedad|imovel|inmueble|house|casa|home|listing|anuncio|address|endereco|direccion|unit|name|nome|nombre|local|location|place|title|titulo)$/],

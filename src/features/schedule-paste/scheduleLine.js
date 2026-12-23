@@ -2,7 +2,7 @@ import { addDays, findDates } from "./scheduleDates.js";
 import { findTimes } from "./scheduleTimes.js";
 import { blank, blankAll, foldText, scan } from "./scheduleTextScan.js";
 
-const codeWords = "codes?|codigos?|senhas?|pin|password|passcode|lock\\s*box|key\\s*box|gate|portao|wi-?fi|clave|contrasena";
+const codeWords = "codes?|cod|codigos?|senhas?|pin|password|passcode|lock\\s*box|key\\s*box|gate|portao|wi-?fi|clave|contrasena";
 // Contact details, amounts and access codes are never part of a schedule.
 const privateDetails = [
   /\bhttps?:\/\/\S+|\bwww\.\S+|\S+@\S+\.\S+/g,
@@ -66,7 +66,7 @@ const greeting = /\b(?:oi|ola|hi|hello|hola|hey|bom\s+dia|boa\s+tarde|boa\s+noit
 const aboutCleaning = /\b(?:limp\w*|clean\w*|faxina\w*|check\s*-?\s*outs?|turn\s*-?\s*overs?|saidas?|salidas?)\b/;
 const sentence = /\b(?:me|te|se|eu|voces?|vcs?|nos|que|nao|i|you|we|us|if|not|is|are|will|vou|vamos|estou|esta|liga|ligo|call|let|avis\w*|aguard\w*)\b/;
 const request = /\b(?:precis\w*|necesit\w*|needs?|schedule|agend\w*|book|encaix\w*|(?:can|could)\s+you\s+(?:do|fit|squeeze|come|send)|(?:consegue\w*|podem?|da\s+p(?:a)?ra|puede[ns]?)\s+(?:fazer|ir|vir|mandar|hacer|venir))\b/;
-const arrives = /\b(?:entra[mn]?|entrando|chega[mn]?|chegando|llegan?|arriv(?:e|es|ing))\s+(?:(?!sai|sale|leav|limp|clean|faxina|check)[a-z]+\s+){0,3}$/;
+const arrives = /\b(?:entra[mn]?|entrando|chega[mn]?|chegando|llegan?|viene[n]?|vem|arriv(?:e|es|ing)|coming)\s+(?:(?!sai|sale|leav|limp|clean|faxina|check)[a-z]+\s+){0,3}$/;
 const movedTo = /^\W*(?:para|pra|to)\s+(?:(?:o|a|el|the)\s+)?(?:dia\s+)?\W*$/;
 
 // In a sentence the request has to reach the house: "limpeza na ~", "~ needs cleaning", "can you do ~".
@@ -79,6 +79,7 @@ const asksFor = (mark, words) => new RegExp(`(?:^|[^a-z])(?:${words})(?![a-z])${
 const asksForHouse = asksFor("~", `${cleaningWords}|${askingWords}`);
 const asksForDay = asksFor("@", cleaningWords);
 const leaves = /\b(?:check\s*-?\s*out|out|sai|saem|saida|sale|salen|salida|leav(?:e|es|ing)|depart\w*)\b/;
+const nextOne = /\bque\s+(?:vem|viene)\b/g;
 const loneHour = /^\s+(?:[1-9]|1[0-2])(?=\s*(?:$|[-,;)|]|\.(?:\s|$)|(?:to|a|as|ate|until|till|hasta)\s+(?:as\s+)?\d))/;
 const homeWord = /\b(?:casa|house|home|place|apto?|loft|apartment|apartamento|imovel)\b/;
 // Words that say nothing about which house it is.
@@ -94,7 +95,7 @@ const quietWords = new Set((
   + "entra entram entran chega chegam chegada llega llegan llegada arrival arrive arrives arriving sai saem sale leave leaves leaving departure "
   + "first second third primeiro primeira segundo segunda terceiro window janela aprox about tbd vazio empty livre "
   + "listing property properties propiedad propriedade imovel inmueble unidade unit local location endereco address direccion anuncio rental name nome nombre title titulo summary resumo "
-  + "horario horarios definido definida definir ainda todavia anytime whenever quando cuando siguiente prox pesada profunda basica completa completo geral general "
+  + "vem viene vienen horario horarios definido definida definir ainda todavia anytime whenever quando cuando siguiente prox pesada profunda basica completa completo geral general "
   + "event evento starts begins ends status tipo type phone telefone telefono subject assunto asunto persons people pessoas personas"
 ).split(" "));
 
@@ -173,7 +174,7 @@ export function readLine(raw, { matcher, today, order, base }) {
   const exact = hide(matcher.findExact(rest));
   const isNextWeek = nextWeek.test(spoken);
   const dates = hide(findDates(rest, { today, base: isNextWeek ? beforeNextWeek(base) : base, order }))
-    .map((date) => (!date.stayFrom && arrives.test(spoken.slice(0, date.index)) ? { ...date, notes: [...new Set([...date.notes, "arrival"])] } : date))
+    .map((date) => (!date.stayFrom && arrives.test(spoken.slice(0, date.index).replace(nextOne, " ")) ? { ...date, notes: [...new Set([...date.notes, "arrival"])] } : date))
     .map((date) => ({ ...date, isDeparture: Boolean(date.stayFrom) && leaves.test(spoken.slice(date.index, date.end)) }));
   // "Friday 11", "sabado 3 a 5": right after a day told by its name, a lone number is the hour.
   for (const { index, end } of dates) {
@@ -203,7 +204,7 @@ export function readLine(raw, { matcher, today, order, base }) {
   const times = hide(findTimes(rest)).map((entry) => ({ ...entry, value: entry.time }));
   const written = exact.reduce((current, { index, end }) => `${current.slice(0, index)}${spoken.slice(index, end)}${current.slice(end)}`, rest);
   // A client's first name points to a house only when little else is said.
-  const houses = hide(matcher.find(written).filter((house) => (!house.isGuess || !exact.length || exact.some(({ index }) => index === house.index)) && !(house.isClient && strongWordsOf(rest).length > house.wordCount)))
+  const houses = hide(matcher.find(written).filter((house) => (!house.isGuess || !exact.length || exact.some(({ index }) => index === house.index)) && !(house.isClient && strongWordsOf(rest).length > house.wordCount && !homeWord.test(spoken.slice(Math.max(0, house.index - 10), house.index)))))
     .map((house) => ({ ...house, text: trimmed(source.slice(house.index, house.end)) }));
 
   // The title of a week, not a cleaning. The weekdays below it belong to that week.

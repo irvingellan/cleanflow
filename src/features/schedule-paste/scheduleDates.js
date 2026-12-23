@@ -212,7 +212,9 @@ function weekdayWords(text, rest, entries, base) {
     }
     // "Monday 28": the number is the day only when that day really is a Monday.
     const number = rest.slice(word.end).match(new RegExp(`^[\\s,.(-]*(\\d{1,2})${ordinal}?(?!\\d|:\\d|/|${countedThing})`));
-    const numbered = number && nextDayOfMonth(Number(number[1]), base);
+    // "Friday 1-4" is a window of hours.
+    const isWindow = number && Number(number[1]) <= 12 && /^\s*(?:-|to|a|as|ate|until|till|hasta)\s*\d{1,2}(?![\d/])/.test(rest.slice(word.end + number[0].length));
+    const numbered = number && !isWindow && nextDayOfMonth(Number(number[1]), base);
     if (numbered && weekdayOf(numbered) === word.day) {
       entries.push({ index: word.index, end: word.end + number[0].length, date: numbered, weekday: word.day, notes: [] });
       continue;
