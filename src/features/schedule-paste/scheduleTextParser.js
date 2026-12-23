@@ -133,11 +133,12 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
   function add(line, pairs, heading = null) {
     const anchors = pairs.map((pair) => pair.anchor);
     const [times, types, counts] = [line.times, line.types, line.counts].map((values) => shareOut(values, anchors));
+    const isRequest = line.isRow || line.isListed || line.saysCleaning || heading?.saysCleaning;
     recent = pairs.map(({ house, date }, place) => ({
       line: line.position, place, source: line.source, heading: heading?.source ?? "",
       propertyId: house.propertyId, propertyOptions: house.options, isHouseGuess: Boolean(house.isGuess), houseText: house.text ?? "",
       date: date.date ?? null, dateOptions: date.options ?? null, dateChoices: date.choices ?? [], stayFrom: date.stayFrom ?? null,
-      notes: [...new Set([...date.notes, ...line.intents ?? [], ...headingIntents])],
+      notes: [...new Set([...date.notes, ...line.intents ?? [], ...headingIntents, ...(isRequest ? [] : ["unsure"])])],
       time: times[place] ?? heading?.times[0]?.value ?? null,
       serviceType: types[place] ?? heading?.types[0]?.value ?? null,
       cleanerCount: counts[place] ?? heading?.counts[0]?.value ?? null,

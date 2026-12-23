@@ -29,7 +29,7 @@ const intents = [
     "\\bcancel\\w*", "\\bdesmarc\\w*", "\\bsuspen[ds]\\w*", "\\bskip\\b",
     "\\bnao\\s+(?:\\w+\\s+)?precis\\w*(?=\\s*(?:[.,;!?)]|$)|\\s+(?:mais|(?:(?:ir|vir|de|da|fazer|a)\\s+)*(?:limp\\w*|faxina|ir|vir))\\b)",
     "\\bno\\s+need\\b(?!\\s+to\\s+(?:bring|change|buy|wash))", "\\b(?:don'?t|do\\s+not|won'?t|no\\s+longer)\\s+need\\b", "\\bno\\s+cleaning\\b", "\\bsem\\s+(?:limpeza|faxina)\\b",
-    "\\bno\\s+(?:\\w+\\s+)?neces\\w+",
+    "\\bno\\s+(?:\\w+\\s+)?neces\\w+", "\\bno\\s+hace\\s+falta\\b",
   ].join("|"))],
   ["moves", new RegExp([
     "\\b(?:mudar|mudou|mudamos|mude|mudei|muda)\\b", "\\b(?:remarc|reagend|resched|reprogram|postpon|adiad|antecip)\\w*", "\\badi(?:ar|amos|ei|ou|e)\\b",
@@ -47,7 +47,8 @@ intents.push(["unsure", new RegExp([
   "\\b(?:encanador|plumber|plomero|eletricista|electrician|electricista|pintor(?:es)?|painters?|handyman|piscineiro|pool\\s+(?:guy|service|clean\\w*)|jardineiro|gardener|landscap\\w*|exterminator|dedetiz\\w*|pest\\s+control)\\b",
   "\\b(?:manutencao|mantenimiento|maintenance(?!\\s+clean)|vistoria|inspecao|inspection|inspeccion|reuniao|meeting|reunion|entregas?|delivery)\\b",
   "\\b(?:quanto|cuanto)\\s+(?:fica|custa|cuesta|sai|sale|cobra\\w*|seria|e|es)\\b|\\bhow\\s+much\\b",
-  "\\bficou\\s+(?:otim|perfeit|lind|excelent|maravilhos)\\w*|\\blooked\\s+(?:great|amazing|perfect)\\b|\\bquedo\\s+(?:perfect\\w*|excelente|muy\\s+bien)\\b",
+  "\\b(?:agradec\\w*|obrigad[oa]|gracias|thanks?(?:\\s+you)?)\\s+(?:\\w+\\s+)?(?:pel[ao]|por\\s+(?:la|el)|for\\s+(?:the|your))\\s+(?:limpeza|limpieza|faxina|servico|servicio|trabalho|trabajo|clean\\w*|work|job)\\b",
+  "\\bficou\\b|\\blooked\\s+(?:great|amazing|perfect)\\b|\\bquedo\\s+(?:perfect\\w*|excelente|muy\\s+bien)\\b",
   "\\ba\\s+partir\\s+d[eo]l?\\s+(?:hoje|hoy|amanha|manana|segunda|lunes|terca|martes|quarta|miercoles|quinta|jueves|sexta|viernes|sabado|domingo|dia)\\b|\\b(?:effective|as\\s+of)\\b|\\bstarting\\s+(?:today|tomorrow|on|mon|tue|wed|thu|fri|sat|sun)",
 ].join("|"))]);
 
@@ -63,7 +64,10 @@ const exportHeading = /^\s*(\d{1,2})[/.](\d{1,2})[/.](\d{2,4}),?\s+\d{1,2}:\d{2}
 const greeting = /\b(?:oi|ola|hi|hello|hola|hey|bom\s+dia|boa\s+tarde|boa\s+noite|buen\w*|good\s+\w+|obrigad[oa]s?|thanks?|thank|gracias|valeu|bjs?|beijos?|abracos?|feliz|merry|happy|tudo\s+(?:bem|certo|sim)|please|por\s+favor|favor|porfa|confirm\w*)\b/;
 const aboutCleaning = /\b(?:limp\w*|clean\w*|faxina\w*|check\s*-?\s*outs?|turn\s*-?\s*overs?|saidas?|salidas?)\b/;
 const sentence = /\b(?:me|te|se|eu|voces?|vcs?|nos|que|nao|i|you|we|us|if|not|is|are|will|vou|vamos|estou|esta|liga|ligo|call|let|avis\w*|aguard\w*)\b/;
-const request = /\b(?:precis\w*|necesit\w*|needs?|schedule|agend\w*|book)\b/;
+const request = /\b(?:precis\w*|necesit\w*|needs?|schedule|agend\w*|book|encaix\w*|(?:can|could)\s+you\s+(?:do|fit|squeeze|come|send)|(?:consegue\w*|podem?|da\s+p(?:a)?ra|puede[ns]?)\s+(?:fazer|ir|vir|mandar|hacer|venir))\b/;
+const arrives = /\b(?:entra[mn]?|entrando|chega[mn]?|chegando|llegan?|arriv(?:e|es|ing))\s+(?:(?:em|no|na|el|on|o|dia|nesta?|neste|este|this)\s+)*$/;
+const movedTo = /^\W*(?:para|pra|to)\s+(?:(?:o|a|el|the)\s+)?(?:dia\s+)?\W*$/;
+const fewWords = 3;
 // Words that say nothing about which house it is.
 const quietWords = new Set((
   "the and for com para por que dos das del los las con uma una day dia dias data datas date dates fecha fechas hora horas time start inicio inicia check checkout checkouts checkin checkins "
@@ -119,7 +123,8 @@ export function readLine(raw, { matcher, today, order, base }) {
   const hide = (items) => { for (const { index, end } of items) rest = blank(rest, index, end); return items; };
   const exact = hide(matcher.findExact(rest));
   const isNextWeek = nextWeek.test(spoken);
-  const dates = hide(findDates(rest, { today, base: isNextWeek ? beforeNextWeek(base) : base, order }));
+  const dates = hide(findDates(rest, { today, base: isNextWeek ? beforeNextWeek(base) : base, order }))
+    .map((date) => (arrives.test(spoken.slice(0, date.index)) ? { ...date, notes: [...new Set([...date.notes, "arrival"])] } : date));
   const guests = [];
   rest = scan(rest, guest, (match) => {
     const index = match.index + match[0].length - match[2].length;
@@ -151,6 +156,11 @@ export function readLine(raw, { matcher, today, order, base }) {
   const week = houses.length ? null : dates.find(({ stayFrom }) => stayFrom && /\b(?:semana|week)\b/.test(spoken))?.stayFrom ?? (weekOf.test(spoken) && dates.length === 1 ? dates[0].date : null);
   const weekBase = week ? addDays(week, -1) : isNextWeek && !houses.length && !dates.length ? beforeNextWeek(base) : null;
 
+  const isMoved = dates.some(({ index }, place) => place > 0 && movedTo.test(rest.slice(dates[place - 1].end, index)));
+  // A list line says little more than house, day and hour. A sentence has to talk about a cleaning.
+  const saysCleaning = aboutCleaning.test(spoken) || (times.length > 0 && request.test(spoken)) || counts.length > 0 || types.some(({ value }) => value !== "POST_CONSTRUCTION");
+  const isListed = (rest.includes("|") || strongWordsOf(rest).length <= fewWords) && !houses.some(({ isClient }) => isClient);
+
   /** The words between two positions that no rule understood; they may name a house that is not registered. */
   const unknownIn = (start, end) => {
     const folded = rest.slice(start, end);
@@ -167,10 +177,10 @@ export function readLine(raw, { matcher, today, order, base }) {
     source: source.replace(/\s*\t\s*/g, " · "), rest, houses, dates, times, counts,
     types: types.sort((first, second) => first.index - second.index), guestName: guests[0] ?? "",
     strongWords: all.words, houseText: all.text, unknownIn, isRowOfCells,
-    isNamed: all.isNamed, isBrief: all.isBrief, isGreeting: greeting.test(spoken), isAboutCleaning: aboutCleaning.test(spoken) || (times.length > 0 && request.test(spoken)), endsWithColon: /:\s*$/.test(source),
+    isNamed: all.isNamed, isBrief: all.isBrief, isGreeting: greeting.test(spoken), isAboutCleaning: aboutCleaning.test(spoken) || (times.length > 0 && request.test(spoken)), saysCleaning, isListed, endsWithColon: /:\s*$/.test(source),
     weekBase, isEnd: !houses.length && endLabel.test(spoken), isDetail: detailLabel.test(spoken),
     isStay: dates.some(({ notes }) => notes.includes("stay") || notes.includes("arrival")) || /\b(?:check\s*-?\s*(?:in|out)|saida|salida|entrada)\b/.test(spoken),
     hasDeparture: /\b(?:check\s*-?\s*out|saida|salida|out)\b/.test(spoken),
-    intents: intents.filter(([, pattern]) => pattern.test(spoken)).map(([name]) => name),
+    intents: [...intents.filter(([, pattern]) => pattern.test(spoken)).map(([name]) => name), ...(isMoved ? ["moves"] : [])],
   };
 }

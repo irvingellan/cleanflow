@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { withReadDeadline } from "../../services/firebase/serverReads.js";
 import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { archiveJob, createJob, getServicePeriodJobs } from "../jobs/jobService.js";
@@ -56,8 +56,8 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   // Undoing deletes them, so only while no cleaner can have heard of any.
   const canUndo = agendaStatus === "ready" && created.length > 0 && created.every((job) => job.operationalStatus === "UNASSIGNED");
 
-  // A finished text does not come back on the next visit.
-  useEffect(() => { if (draft) draft.current = { input: isFinished ? emptyInput : input }; }, [draft, input, isFinished]);
+  // A finished text does not come back on the next visit. Written before any tap can keep the result for the way back.
+  useLayoutEffect(() => { if (draft) draft.current = { input: isFinished ? emptyInput : input }; }, [draft, input, isFinished]);
 
   useEffect(() => {
     if (periodsKey === "[]") return undefined;

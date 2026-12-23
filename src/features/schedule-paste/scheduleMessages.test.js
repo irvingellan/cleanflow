@@ -29,6 +29,10 @@ describe("one cleaning told in several lines", () => {
       .toEqual(["verde|2027-01-04|09:30*"]);
   });
 
+  it("takes the day the guests leave, not the day they come in", () => {
+    expect(read("Sunset Villa", "Los huéspedes entran el 26/12 a las 15:00 y hacen check-out el 30/12 a las 10:30.")).toEqual(["sunset|2026-12-30|10:30*"]);
+  });
+
   it("reads a record written as labels and values", () => {
     const lines = ["Sunset Villa (4100 March Ln)", "Status: Agendada", "Tipo: Mid-stay refresh (2 cleaners)", "Data: sábado, 26 de dez", "Janela: 12:00 às 14:00"];
     expect(read(...lines)).toEqual(["sunset|2026-12-26|12:00*"]);
@@ -75,10 +79,23 @@ describe("messages that may not ask for a cleaning", () => {
     ["another visit, in English", ["Pool guy comes to Beach House on Monday 10am"]],
     ["a question about the price", ["Quanto fica a limpeza da Beach House dia 28 às 11h?"]],
     ["thanks for one already done", ["A limpeza de sexta 25/12 na Beach House ficou ótima!"]],
+    ["thanks in a longer message", ["Passando só pra agradecer pela limpeza da Sunset Villa hoje às 10h, amei!"]],
+    ["a key to drop off", ["Vou passar na sua casa amanhã às 17h pra deixar a cópia da chave da Casa Verde."]],
+    ["a call about the houses", ["You're invited to a 20-min call with Carla (Beach House & Loft 1) on Monday, Dec 28 at 3:00 PM"]],
+    ["a shopping list", ["Compras p/ sexta 25/12 antes das 10h:", "[ ] 3 galões de água sanitária (deixar na Casa Lakeview)", "[ ] Papel toalha e sacos de lixo grandes p/ Loft 1 e Loft 2"]],
+    ["an inspection told in a sentence", ["El señor de la ciudad pasa por 1820 Maple St el lunes 28/12 a las 9:00 AM para revisar los detectores de humo."]],
+    ["a client's birthday", ["Aniversário da Carla Nunes dia 28 às 19h"]],
+    ["a day without cleaning", ["No hace falta limpiar la Beach House el lunes 28/12 a las 9"]],
+    ["a cleaning that changes day", ["Oi, dá pra passar a limpeza do Loft 2 de quinta (24/12) às 11h para sábado (26/12) às 10h?"]],
   ])("does not mark %s", (_name, lines) => expect(marked(...lines)).toEqual([]));
 
   it("still marks a cleaning that mentions the booking's payment on another line", () => {
     expect(read("Beach House", "Check-out 28/12 11h", "Payment received: $980")).toEqual(["beach|2026-12-28|11:00*"]);
+  });
+
+  it("marks a request in the client's own words", () => {
+    expect(read("Oi, consegue encaixar o Loft 1 amanhã às 11h e o Loft 2 na sexta às 15h? Me avisa por favor!")).toEqual(["loft1|2026-12-23|11:00*", "loft2|2026-12-25|15:00*"]);
+    expect(read("Preciso de alguém na Beach House dia 28 às 11h, o pessoal deixou tudo bagunçado, cheio de areia no sofá")).toEqual(["beach|2026-12-28|11:00*"]);
   });
 
   it("asks to check a cleaning for today without its time", () => {
