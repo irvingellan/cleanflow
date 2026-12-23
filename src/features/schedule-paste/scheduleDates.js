@@ -70,7 +70,7 @@ function followingDays(text, start, last) {
   let end = start;
   let previous = last;
   for (;;) {
-    const next = text.slice(end).match(new RegExp(`^\\s*${joins}\\s*(?:${joins}\\s*)?(\\d{1,2})${ordinal}?(?![\\d:/]|${countedThing})`));
+    const next = text.slice(end).match(new RegExp(`^\\s*${joins}\\s*(?:${joins}\\s*)?(\\d{1,2})${ordinal}?(?!\\d|:\\d|/|${countedThing})`));
     if (!next || Number(next[1]) <= previous || Number(next[1]) > 31) return { found, end };
     previous = Number(next[1]);
     found.push(previous);
@@ -135,7 +135,7 @@ function writtenDates(text, today, base) {
   });
 
   const monthThenDay = new RegExp(
-    `\\b(${leadingMonthNames})\\.?\\s+(?:the\\s+)?(\\d{1,2})${ordinal}?(?![\\d:/]|\\s*(?:am|pm|h|hs|hrs)\\b)(?:,?\\s*(20\\d\\d))?`, "g");
+    `\\b(${leadingMonthNames})\\.?\\s+(?:the\\s+)?(\\d{1,2})${ordinal}?(?!\\d|:\\d|/|\\s*(?:am|pm|h|hs|hrs)\\b)(?:,?\\s*(20\\d\\d))?`, "g");
   rest = scan(rest, monthThenDay, (match, current) => {
     // "Casa do Mar 5" is a house by the sea.
     if (match[1] === "mar" && /\b(?:do|da|del|al|el|no|ao)\s+$/.test(current.slice(0, match.index))) return null;
@@ -144,7 +144,7 @@ function writtenDates(text, today, base) {
     const date = datedOn(match[3], month, day, today);
     if (!date) return null;
     const end = match.index + match[0].length;
-    const stay = current.slice(end).match(new RegExp(`^\\s*${until}\\s*(\\d{1,2})${ordinal}?(?![\\d:/]|${countedThing})(?:,?\\s*(20\\d\\d))?`));
+    const stay = current.slice(end).match(new RegExp(`^\\s*${until}\\s*(\\d{1,2})${ordinal}?(?!\\d|:\\d|/|${countedThing})(?:,?\\s*(20\\d\\d))?`));
     const to = stay && Number(stay[1]) > day ? datedOn(stay[2] ?? match[3], month, Number(stay[1]), today) : null;
     if (to) return add(match.index, end + stay[0].length, { date: to, stayFrom: date });
     add(match.index, end, { date });
@@ -153,7 +153,7 @@ function writtenDates(text, today, base) {
     return { index: match.index, end: more.end };
   });
 
-  const dayOnly = new RegExp(`\\b(?:(dias?|los|el)\\s+(\\d{1,2})${ordinal}?|(?:on\\s+the|the|on)\\s+(\\d{1,2})(?:st|nd|rd|th))(?![\\d:/]|${countedThing}|\\s+(?:st|street|ave|avenue|blvd)\\b)`, "g");
+  const dayOnly = new RegExp(`\\b(?:(dias?|los|el)\\s+(\\d{1,2})${ordinal}?|(?:on\\s+the|the|on)\\s+(\\d{1,2})(?:st|nd|rd|th))(?!\\d|:\\d|/|${countedThing}|\\s+(?:st|street|ave|avenue|blvd)\\b)`, "g");
   rest = scan(rest, dayOnly, (match, current) => {
     if (/\bbom\s+$/.test(current.slice(0, match.index))) return null;
     const first = Number(match[2] ?? match[3]);
@@ -162,7 +162,7 @@ function writtenDates(text, today, base) {
     let end = match.index + match[0].length;
     add(match.index, end, { date });
     for (;;) {
-      const next = current.slice(end).match(new RegExp(`^\\s*${joins}\\s*(\\d{1,2})${ordinal}?(?![\\d:/]|${countedThing})`));
+      const next = current.slice(end).match(new RegExp(`^\\s*${joins}\\s*(\\d{1,2})${ordinal}?(?!\\d|:\\d|/|${countedThing})`));
       const following = next && nextDayOfMonth(Number(next[1]), addDays(date, 1));
       if (!following) break;
       date = following;
@@ -211,7 +211,7 @@ function weekdayWords(text, rest, entries, base) {
       continue;
     }
     // "Monday 28": the number is the day only when that day really is a Monday.
-    const number = rest.slice(word.end).match(new RegExp(`^[\\s,.(-]*(\\d{1,2})${ordinal}?(?![\\d:/]|${countedThing})`));
+    const number = rest.slice(word.end).match(new RegExp(`^[\\s,.(-]*(\\d{1,2})${ordinal}?(?!\\d|:\\d|/|${countedThing})`));
     const numbered = number && nextDayOfMonth(Number(number[1]), base);
     if (numbered && weekdayOf(numbered) === word.day) {
       entries.push({ index: word.index, end: word.end + number[0].length, date: numbered, weekday: word.day, notes: [] });

@@ -30,10 +30,11 @@ cleaning Jobs with "Paste schedule", from the Services list or the new-service f
    read a Job's notes.
 2. Every service found is compared with the schedule of those days. A house that already
    has a live service on that day is shown as already scheduled and is not offered again.
-3. Only what is clear starts marked. These wait for the manager: an unknown or ambiguous
-   house, a missing or ambiguous day, a request to cancel or move, a message that may not
-   ask for a cleaning (a payment, another visit, a price question), a past day, and a day
-   whose service was deleted before.
+3. Only what is clear starts marked: a list or table line with a house and a day, or a
+   sentence that asks to clean that house. These wait for the manager: an unknown or
+   ambiguous house, a missing or ambiguous day, a request to cancel or move, a sentence
+   that may be about something else (a payment, another visit, a price question), a past
+   day, and a day whose service was deleted before.
 4. The manager corrects any field and creates the marked services. Each is an ordinary
    unassigned Job with the house's own prices, exactly as the new-service form saves it.
    The schedule is read again right before; if it cannot be read, nothing is created.

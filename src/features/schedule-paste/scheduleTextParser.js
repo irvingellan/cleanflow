@@ -36,7 +36,7 @@ function pairHousesAndDates(line) {
   const parts = [];
   for (const part of known) {
     const previous = parts.at(-1);
-    if (housesLead && previous?.kind === "date" && part.kind === "date") {
+    if (housesLead && previous?.kind === "date" && part.kind === "date" && !part.value.notes.includes("arrival")) {
       const { words, text } = line.unknownIn(previous.value.end, part.value.index);
       if (isShortName(words)) parts.push({ kind: "house", value: { ...unknownHouse(text), index: previous.value.end, end: part.value.index } });
     }
@@ -133,12 +133,18 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
   function add(line, pairs, heading = null) {
     const anchors = pairs.map((pair) => pair.anchor);
     const [times, types, counts] = [line.times, line.types, line.counts].map((values) => shareOut(values, anchors));
-    const isRequest = line.isRow || line.isListed || line.saysCleaning || heading?.saysCleaning;
+    const notesOf = ({ house, date }) => {
+      const notes = [...new Set([...date.notes, ...line.intents ?? [], ...headingIntents])];
+      const isExplained = notes.some((note) => note === "dateGuess" || requests.has(note));
+      // A named departure or cleaning day is enough; otherwise both the house and the day have to be clear.
+      const isClear = date.isAsked || (house.isClear !== false && date.isClear !== false);
+      return isClear || isExplained ? notes : [...notes, "unsure"];
+    };
     recent = pairs.map(({ house, date }, place) => ({
       line: line.position, place, source: line.source, heading: heading?.source ?? "",
       propertyId: house.propertyId, propertyOptions: house.options, isHouseGuess: Boolean(house.isGuess), houseText: house.text ?? "",
       date: date.date ?? null, dateOptions: date.options ?? null, dateChoices: date.choices ?? [], stayFrom: date.stayFrom ?? null,
-      notes: [...new Set([...date.notes, ...line.intents ?? [], ...headingIntents, ...(isRequest ? [] : ["unsure"])])],
+      notes: notesOf({ house, date }),
       time: times[place] ?? heading?.times[0]?.value ?? null,
       serviceType: types[place] ?? heading?.types[0]?.value ?? null,
       cleanerCount: counts[place] ?? heading?.counts[0]?.value ?? null,
@@ -168,6 +174,7 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
     const after = lines.slice(position + 1).filter((next) => !next.isBlank && !next.isHeader);
     const isHouseOnly = (next) => Boolean(next?.houses?.length && !next.dates.length);
     const isDateOnly = (next) => Boolean(next?.dates?.length && !next.houses.length);
+    const startsWithDay = (next) => isDateOnly(next) && !strongWordsOf(next.rest.slice(0, next.dates[0].index)).length;
 
     if (houses.length && dates.length) {
       const pairs = pairHousesAndDates(line);
@@ -212,7 +219,7 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
     if (line.intents.length) {
       // "Payment received" below a booking says nothing about its cleaning; above a list it does.
       const aboutRecent = line.intents.filter((intent) => intent !== "unsure");
-      for (const service of recent) service.notes = [...new Set([...service.notes, ...aboutRecent])];
+      for (const service of recent) service.notes = [...new Set([...service.notes.filter((note) => note !== "unsure" || !aboutRecent.length), ...aboutRecent])];
       if (line.endsWithColon || (!aboutRecent.length && (position === 0 || lines[position - 1].isBlank))) headingIntents = line.intents;
       if (line.intents.includes("corrects")) {
         headingIntents = ["corrects"];
@@ -239,7 +246,7 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
     if (isInDayList) {
       const house = unknownHouse(line.houseText);
       add(line, dateHeading.dates.map((date) => ({ house, date, anchor: date.index })), dateHeading);
-    } else if (isDateOnly(lines[position + 1]) && !strongWordsOf(lines[position + 1].rest).length && !isHouseOnly(lines[position + 2])) {
+    } else if (startsWithDay(lines[position + 1]) && (line.isNamed || line.endsWithColon || !strongWordsOf(lines[position + 1].rest).length) && !isHouseOnly(lines[position + 2])) {
       openHouse(line, [unknownHouse(line.houseText)], true);
     }
   });
@@ -251,9 +258,10 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
   }
 
   // Days with no house under them: a client who writes only the dates. The house is asked once for all.
-  const lonely = dateHeadings.filter(({ source, strongWords }) => !services.some(({ heading }) => heading === source) && !strongWords.length);
+  const isCovered = ({ position, dates }) => services.some(({ line, date }) => line > position && date && dates.some((day) => day.date === date));
+  const lonely = dateHeadings.filter((line) => !services.some(({ heading }) => heading === line.source) && !line.strongWords.length && !isCovered(line));
   for (const line of lonely) add(line, line.dates.map((date) => ({ house: unknownHouse(""), date, anchor: date.index })));
-  for (const { source, position } of dateHeadings) if (!services.some(({ heading, line }) => heading === source || line === position)) used.delete(position);
+  for (const heading of dateHeadings) if (!isCovered(heading) && !services.some(({ heading: title, line }) => title === heading.source || line === heading.position)) used.delete(heading.position);
 
   // When a house's arrivals and departures are both listed, the cleaning is on the departure.
   const houseOf = ({ propertyId, propertyOptions, houseText }) => propertyId ?? (propertyOptions.join("|") || houseText);

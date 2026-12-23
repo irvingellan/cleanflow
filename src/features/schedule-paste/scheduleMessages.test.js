@@ -80,6 +80,12 @@ describe("messages that may not ask for a cleaning", () => {
     ["a question about the price", ["Quanto fica a limpeza da Beach House dia 28 às 11h?"]],
     ["thanks for one already done", ["A limpeza de sexta 25/12 na Beach House ficou ótima!"]],
     ["thanks in a longer message", ["Passando só pra agradecer pela limpeza da Sunset Villa hoje às 10h, amei!"]],
+    ["a leak and the technician's visit", ["Passei na Beach House hoje e a lava-louças está vazando água no piso da cozinha. O técnico só tem horário quarta 23/12 às 10h, só te avisando caso precise passar por lá!"]],
+    ["a family's holiday", ["Eu e minha família vamos tirar férias na Casa Verde de 26/12 até 03/01, então não precisa agendar faxina nenhuma."]],
+    ["a tax form", ["My accountant needs your updated W-9 for all 2026 cleaning invoices billed to Loft 1 before Jan 15 at 5:00 PM."]],
+    ["a short errand", ["Vou na Beach House amanhã às 10h"]],
+    ["a dinner", ["Jantar na Beach House sexta às 19h"]],
+    ["a photo session", ["Photos at Loft 1 tomorrow 2pm"]],
     ["a key to drop off", ["Vou passar na sua casa amanhã às 17h pra deixar a cópia da chave da Casa Verde."]],
     ["a call about the houses", ["You're invited to a 20-min call with Carla (Beach House & Loft 1) on Monday, Dec 28 at 3:00 PM"]],
     ["a shopping list", ["Compras p/ sexta 25/12 antes das 10h:", "[ ] 3 galões de água sanitária (deixar na Casa Lakeview)", "[ ] Papel toalha e sacos de lixo grandes p/ Loft 1 e Loft 2"]],
@@ -91,6 +97,72 @@ describe("messages that may not ask for a cleaning", () => {
 
   it("still marks a cleaning that mentions the booking's payment on another line", () => {
     expect(read("Beach House", "Check-out 28/12 11h", "Payment received: $980")).toEqual(["beach|2026-12-28|11:00*"]);
+  });
+
+  it("marks only the house the sentence asks to clean", () => {
+    expect(read("Preciso de limpeza na Beach House sexta às 11h. Vou passar na Casa Verde segunda às 9h pra pegar uma encomenda que chegou."))
+      .toEqual(["beach|2026-12-25|11:00*", "verde|2026-12-28|09:00"]);
+    expect(read("A Beach House precisa de faxina sábado às 11h, a última família deixou muita areia espalhada pela sala"))
+      .toEqual(["beach|2026-12-26|11:00*"]);
+  });
+
+  it("marks a list line with names or a remark after it", () => {
+    expect(read("Loft 2 - segunda 28/12 às 10h - ligar p/ Bruno se faltar toalha")).toEqual(["loft2|2026-12-28|10:00*"]);
+    expect(read("Sexta 25/12:", "Loft 1 - Smith out 11am (Jones in 4pm)")).toEqual(["loft1|2026-12-25|11:00*"]);
+    expect(read("Ana Souza - Beach House - 28/12 11h")).toEqual(["beach|2026-12-28|11:00*"]);
+  });
+
+  it("marks a longer request", () => {
+    expect(read("Oi, a Casa Verde vai precisar de limpeza nos dias 29/12 e 08/01, sempre entre 9h e 12h.")).toEqual(["verde|2026-12-29|09:00*", "verde|2027-01-08|09:00*"]);
+    expect(read("Beach House", "Los huéspedes Mateo Silva y familia entran el 26/12 a las 15:00 y hacen check-out el 30/12 a las 10:30.")).toEqual(["beach|2026-12-30|10:30*"]);
+  });
+
+  it("reads messages copied on Android, whose heading has no year", () => {
+    expect(read("[20/12, 10:11] Eu: Caiu certinho Carla, obrigada!", "[20/12, 10:15] Carla Nunes: Vou precisar da Casa Verde na quarta entre 10h e 12h.",
+      "[12/20, 10:16 AM] Carla Nunes: Boas festas pra vocês!")).toEqual(["verde|2026-12-23|10:00*"]);
+  });
+
+  it("does not take the number of people for an hour", () => {
+    expect(read("Sunset Villa — 03/01 às 11:00 — 3 pessoas — $250", "Beach House — 28/12 10h - 2 pessoas")).toEqual(["sunset|2027-01-03|11:00*", "beach|2026-12-28|10:00*"]);
+  });
+
+  it("reads a lone number after the name of the day as the hour", () => {
+    expect(read("Casa Lakeview: Friday 10 - guest Ryan Bell", "Loft 2: Saturday 3 to 5 - deep clean $180")).toEqual(["maple|2026-12-25|10:00*", "loft2|2026-12-26|15:00*"]);
+    expect(read("Beach House sexta 9", "Loft 1 amanhã 2")).toEqual(["beach|2026-12-25|09:00*", "loft1|2026-12-23|14:00*"]);
+  });
+
+  it("asks about a house nobody registered instead of using the one above", () => {
+    expect(read("[Sunset Villa]", "12/26 -> 12/31 (checkout 11:30am) - Tom & Lisa", "[Pine Cottage - 912 Pine St]", "12/29 -> 01/04 (checkout 12pm) - David Kim"))
+      .toEqual(["sunset|2026-12-31|11:30*", "?|2027-01-04|12:00"]);
+  });
+
+  it("does not repeat a day that titles a cleaning with its own dates", () => {
+    expect(read("Sábado 26 de diciembre", "- Sunset Villa — check-in 23/12, check-out 26/12 11:00 — Fam. Morales")).toEqual(["sunset|2026-12-26|11:00*"]);
+  });
+
+  it("reads the departures listed under a sentence", () => {
+    expect(read("Hola! Te reenvío las dos salidas confirmadas en Beach House:", "1) Huésped: Javier Morales | Entrada: 22 dic | Salida: 25 dic a las 11:00 | $190"))
+      .toEqual(["beach|2026-12-25|11:00*"]);
+  });
+
+  it("reads a day followed by a colon", () => {
+    expect(read("Fri Jan 15: Casa Verde 11:00am (2 cleaners) | Loft 1 1:30pm")).toEqual(["verde|2027-01-15|11:00*", "loft1|2027-01-15|13:30*"]);
+    expect(read("Dia 28: Beach House 11h", "Dia 30: Loft 2 10h")).toEqual(["beach|2026-12-28|11:00*", "loft2|2026-12-30|10:00*"]);
+  });
+
+  it("does not take the next guests' arrival for a cleaning", () => {
+    expect(read("Casa Verde: a família entra dia 28/12 às 15h e sai dia 2 de janeiro às 11h. O próximo hóspede só entra dia 3 de janeiro às 16h")).toEqual(["verde|2027-01-02|11:00*"]);
+    expect(read("Casa Lakeview:", "- 28/12 - 11:00 (sai família Costa, entra próximo dia 29 às 16h)", "- 04/01 - 10:30")).toEqual(["maple|2026-12-28|11:00*", "maple|2027-01-04|10:30*"]);
+    expect(read("Sunset Villa - amanhã às 13h (próx entra quinta 16h)")).toEqual(["sunset|2026-12-23|13:00*"]);
+  });
+
+  it("reads the column with the departure time", () => {
+    expect(read("Imóvel\tHóspede\tEntrada\tSaída\tHorário saída\tValor", "Beach House\tLucas Ferreira\t23/12\t26/12\t10:30\t$220")).toEqual(["beach|2026-12-26|10:30*"]);
+    expect(read("Property\tCheck-in\tCheck-out\tCheckout time", "Loft 1\t01/11\t01/15\t11:30")).toEqual(["loft1|2027-01-15|11:30*"]);
+  });
+
+  it("reads a booking that calls the guest a traveler", () => {
+    expect(read("Property: Loft 2", "Traveler: Kevin Morales (2 adults)", "Arrival: Dec 26", "Departure: Dec 30")).toEqual(["loft2|2026-12-30|-*"]);
   });
 
   it("marks a request in the client's own words", () => {
@@ -108,7 +180,11 @@ it("reads the time from a column named after a window", () => {
   expect(read("Date\tProperty\tWindow\tType", "12/29\t77 Ocean Blvd\t10:00 AM - 1:30 PM\tTurnover")).toEqual(["beach|2026-12-29|10:00*"]);
 });
 
+it("asks which house a dated line without a known name is", () => {
+  expect(read("Friday, anytime — Ana Prado's rental (TBD which unit)")).toEqual(["?|2026-12-25|-"]);
+});
+
 it("shows a line with a day it could not use", () => {
-  const line = "Friday, anytime — Ana Prado's rental (TBD which unit)";
+  const line = "On Friday I will know about the other places we manage downtown";
   expect(parse("Tomorrow, 11:00 — 77 Ocean Blvd", line).ignoredLines).toEqual([line]);
 });

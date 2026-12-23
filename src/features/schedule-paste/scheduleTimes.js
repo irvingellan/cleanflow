@@ -53,7 +53,8 @@ export function findTimes(folded) {
     (match) => { const { index, end } = whole(match); return keep(index, end, clockTime(match[2], "", match[3])); });
   rest = scan(rest, /(^|[^\d:/.])(\d{1,2})[:h](\d{2})(?::\d{2})?(?![\d:])/g,
     (match) => { const { index, end } = whole(match); return keep(index, end, clockTime(match[2], match[3], "")); });
-  rest = scan(rest, new RegExp(`(^|[^a-z])(?:a\\s+partir\\s+das|as|at|a\\s+las|a\\s+la|@|from|das|start(?:ing)?(?:\\s+at)?|check\\s*-?\\s*out|out|saida|salida)\\s*[:=-]?\\s*(\\d{1,2})(?:[.](\\d{2}))?(?:\\s*(?:${hourUnit}))?(?![a-z\\d:/]|\\.\\d)`, "g"), (match, current) => {
+  // "as 11:00 - 3 pessoas": the hour was already read, so the dash after the gap starts something else.
+  rest = scan(rest, new RegExp(`(^|[^a-z])(?:a\\s+partir\\s+das|as|at|a\\s+las|a\\s+la|@|from|das|start(?:ing)?(?:\\s+at)?|check\\s*-?\\s*out|out|saida|salida)(?:\\s*|\\s{0,2}[:=-]\\s{0,2})(\\d{1,2})(?:[.](\\d{2}))?(?:\\s*(?:${hourUnit}))?(?![a-z\\d:/]|\\.\\d)`, "g"), (match, current) => {
     const { index, end } = whole(match);
     return streetAddress.test(current.slice(end)) ? null : keep(index, end, clockTime(match[2], match[3], ""));
   });
