@@ -19,6 +19,8 @@ async function readAgenda(periods, signal) {
   return { jobs: reads.flatMap(({ jobs }) => jobs), isPartial: reads.some(({ coverage }) => coverage.truncated) };
 }
 
+const isWithoutCleaner = (job) => job.operationalStatus === "UNASSIGNED";
+
 /** Opening the screen again, not coming back from a service: an unfinished text is still there, an old result is not. */
 export function forgetPastedResult(draft) {
   if (draft.current) draft.current = { input: draft.current.input };
@@ -55,9 +57,10 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   const agendaStatus = periodsKey === "[]" ? "idle" : agenda.key !== periodsKey ? "loading" : agenda.hasError ? "error" : "ready";
 
   // What happened to the created services since: a cleaner was chosen, or one was deleted.
-  const created = run.created.map((job) => agenda.jobs.find(({ id }) => id === job.id) ?? job).filter((job) => !job.archivedAt);
+  const createdIn = (jobs) => run.created.map((job) => jobs.find(({ id }) => id === job.id) ?? job).filter((job) => !job.archivedAt);
+  const created = createdIn(agenda.jobs);
   // Undoing deletes them, so only while no cleaner can have heard of any.
-  const canUndo = agendaStatus === "ready" && created.length > 0 && created.every((job) => job.operationalStatus === "UNASSIGNED");
+  const canUndo = agendaStatus === "ready" && created.length > 0 && created.every(isWithoutCleaner);
 
   // A finished text does not come back on the next visit. Written before any tap can keep the result for the way back.
   useLayoutEffect(() => { if (draft) draft.current = { input: isFinished ? emptyInput : input }; }, [draft, input, isFinished]);
@@ -160,9 +163,18 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
     if (isBusy.current || !canUndo) return;
     isBusy.current = true;
     try {
+      setRun({ ...run, status: "undoing", done: 1, total: created.length });
+      // A cleaner may have been chosen on another device since the last reading.
+      const fresh = await readAgenda(JSON.parse(periodsKey)).catch(() => null);
+      if (fresh) setAgenda({ key: periodsKey, ...fresh, hasError: false });
+      const current = createdIn(fresh?.jobs ?? agenda.jobs);
+      if (!fresh || !current.every(isWithoutCleaner)) {
+        setRun({ ...idleRun, status: "done", created: current, undoFailed: true });
+        return;
+      }
       const kept = [];
-      for (const [done, job] of created.entries()) {
-        setRun({ ...run, status: "undoing", done: done + 1, total: created.length });
+      for (const [done, job] of current.entries()) {
+        setRun({ ...run, status: "undoing", done: done + 1, total: current.length });
         try {
           await archiveJob(job.id, actorUid, { reason: "MISTAKE_OR_DUPLICATE" });
           setUndoneIds((current) => [...current, job.id]);

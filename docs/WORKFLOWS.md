@@ -41,6 +41,8 @@ cleaning Jobs with "Paste schedule", from the Services list or the new-service f
    The schedule is read again right before; if it cannot be read, nothing is created.
    No cleaner is notified. Choosing the cleaners is the next step.
 5. Undo archives the services just created, while none of them has involved a cleaner.
+   The schedule is read again right before, because a cleaner may have been chosen on
+   another device; then nothing is undone and each service can be opened instead.
 
 The reading rules are code, not an AI model: the same text always gives the same result
 and nothing leaves the device. They can misread a message, so the review is the control.

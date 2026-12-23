@@ -128,6 +128,28 @@ describe("undoing", () => {
     expect(statuses(result)).toEqual(["ready", "ready", "ready"]);
   });
 
+  it("undoes nothing when a cleaner was chosen meanwhile on another device", async () => {
+    const { result } = await pasted();
+    await act(() => result.current.create());
+    const [beach, ...others] = result.current.run.created;
+    service.getServicePeriodJobs.mockResolvedValue(agenda([{ ...beach, operationalStatus: "ASSIGNED" }, ...others]));
+    await act(() => result.current.undo());
+    expect(service.archiveJob).not.toHaveBeenCalled();
+    expect(result.current.run).toMatchObject({ status: "done", undoFailed: true });
+    expect(result.current.run.created.map((job) => job.operationalStatus)).toEqual(["ASSIGNED", "UNASSIGNED", "UNASSIGNED"]);
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it("undoes nothing while the schedule cannot be read", async () => {
+    const { result } = await pasted();
+    await act(() => result.current.create());
+    service.getServicePeriodJobs.mockRejectedValue(new Error("offline"));
+    await act(() => result.current.undo());
+    expect(service.archiveJob).not.toHaveBeenCalled();
+    expect(result.current.run).toMatchObject({ status: "done", undoFailed: true });
+    expect(result.current.run.created).toHaveLength(3);
+  });
+
   it("keeps showing what could not be undone", async () => {
     const { result } = await pasted();
     await act(() => result.current.create());
