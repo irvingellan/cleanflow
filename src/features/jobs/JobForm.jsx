@@ -5,11 +5,13 @@ import { useTranslation } from "../../i18n/translations.js";
 import { maximumGuestNameLength } from "./jobCompatibility.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
 import { withHourlyServiceDefaults } from "../pricing/hourlyDefaults.js";
-import { jobPriceFormValues, readJobPriceForm } from "./jobPricingForm.js";
+import { jobPriceFormValues } from "./jobPricingForm.js";
+import { newJobInput, newJobPriceValues } from "./newJob.js";
 import { JobPriceFields } from "./JobPriceFields.jsx";
 import { serviceTypeMessage } from "./serviceTypeMessages.js";
 import { createJob } from "./jobService.js";
 import { SameHouseNotice } from "./SameHouseNotice.jsx";
+import { schedulePasteMessage } from "../schedule-paste/schedulePasteMessages.js";
 import { JobServiceTypeSelect } from "./JobServiceTypeSelect.jsx";
 
 export function CreateCleaningForm({
@@ -19,6 +21,7 @@ export function CreateCleaningForm({
   hasPropertyError = false,
   onBack,
   onCreated,
+  onPasteSchedule = null,
 }) {
   const { translate, language } = useTranslation();
   const [selectedProperty, setSelectedProperty] = useState(property);
@@ -27,14 +30,13 @@ export function CreateCleaningForm({
     serviceType: defaultServiceType,
     scheduledDate: "",
     scheduledStart: "11:00",
-    ...jobPriceFormValues(resolveJobPricing({ serviceType: defaultServiceType }, { property })),
+    ...newJobPriceValues({ property, serviceType: defaultServiceType }),
     guestName: "",
     notes: "",
     requiredCleanerCount: "1",
   }));
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  const propertyName = selectedProperty?.name ?? "";
   const clientName = selectedProperty?.clientName ?? "";
   const availableProperties = properties.filter(
     (candidate) => candidate.active !== false && !candidate.archivedAt,
@@ -113,30 +115,16 @@ export function CreateCleaningForm({
       return;
     }
 
-    const prices = readJobPriceForm(formValues);
-    const notes = formValues.notes.trim();
+    const input = newJobInput(selectedProperty, formValues);
 
-    if (!prices) {
+    if (!input) {
       setSaveError(translate("jobs.priceInvalid"));
       return;
     }
 
     setIsSaving(true);
     try {
-      const job = await createJob({
-        propertyId: selectedProperty.id,
-        propertyName,
-        ...(selectedProperty.clientId ? { clientId: selectedProperty.clientId } : {}),
-        clientName,
-        serviceType: formValues.serviceType,
-        scheduledDate: formValues.scheduledDate,
-        scheduledStart: formValues.scheduledStart,
-        ...prices,
-        notes,
-        guestName: formValues.guestName,
-        ...(Number(formValues.requiredCleanerCount) > 1
-          ? { requiredCleanerCount: Number(formValues.requiredCleanerCount) } : {}),
-      });
+      const job = await createJob(input);
 
       onCreated(job);
     } catch {
@@ -152,6 +140,12 @@ export function CreateCleaningForm({
       <h2 id="create-cleaning-title" className="panel__title">
         {translate("jobs.create")}
       </h2>
+      {!property && onPasteSchedule && (
+        <p className="form-page__shortcut">
+          {schedulePasteMessage(language, "formHint")}
+          <button className="button button--text" type="button" disabled={isSaving} onClick={onPasteSchedule}>{schedulePasteMessage(language, "title")}</button>
+        </p>
+      )}
 
       <form className="cleaning-form" noValidate onSubmit={handleSubmit}>
         <div className="form-page__columns">

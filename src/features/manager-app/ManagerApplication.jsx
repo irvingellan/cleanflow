@@ -360,6 +360,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("create-cleaning");
   }
 
+  function showPasteSchedule() {
+    setActiveSection("jobs");
+    clearProperty();
+    closeJobDetail();
+    setView("paste-schedule");
+  }
+
   function showJobsWithFilter(filter) {
     showJobList(dashboardJobListFilters(filter));
   }
@@ -571,6 +578,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function openPastedJob(job) {
+    setJobDetailInitialFocus(null);
+    setJobDetailOrigin("paste-schedule");
+    openJobDetail(job);
+    setView("job-detail");
+  }
+
   // Another service of the same house: "Back" keeps leading to the original place.
   function openRelatedJob(job) {
     setJobDetailInitialFocus(null);
@@ -694,7 +708,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       : ["job-list", "property-list", "cleaner-list", "client-list", "payout-list", "notification-inbox", "dev-center",
         "load-time-diagnostics", "weekly-close-preview", "cleaner-agenda", "payout-review", "job-detail", "checklist-run",
         "property-detail", "client-detail", "cleaner-detail",
-        "property-create", "property-edit", "create-cleaning"].includes(view) ? "wide"
+        "property-create", "property-edit", "create-cleaning", "paste-schedule"].includes(view) ? "wide"
         : "standard";
   const isInboxView = view === "notification-inbox";
   const installInvite = useInstallInvite("manager", { busy: view !== "dashboard" });
@@ -901,6 +915,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           isLoadingJobs={isLoadingJobs}
           hasJobError={hasJobError}
           showNewJob={showNewJob}
+          showPasteSchedule={showPasteSchedule}
+          openPastedJob={openPastedJob}
           jobListFilters={jobListFilters}
           cleaners={cleaners}
           jobFilterCleaners={jobFilterCleaners}

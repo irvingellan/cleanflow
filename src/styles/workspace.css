@@ -70,6 +70,16 @@
   .cf-page-context__date + span {
     display: none;
   }
+
+  /* Two actions share the row, or fill one row each when they do not fit. */
+  .cf-page-header__actions:has(> .button + .button) {
+    flex: 1 1 100%;
+  }
+
+  .cf-page-header__actions > .button + .button,
+  .cf-page-header__actions > .button:has(+ .button) {
+    flex: 1 1 auto;
+  }
 }
 
 /* ---------- Pulse: today's counts as filters, not hero metrics ---------- */

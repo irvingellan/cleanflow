@@ -16,6 +16,22 @@
   overflow-wrap: anywhere;
 }
 
+/* Another way to do the same thing, right under the title. */
+.form-page__shortcut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: -14px 0 -8px;
+  color: var(--cf-text-secondary);
+}
+
+.form-page__shortcut .button {
+  min-height: 44px;
+  color: var(--cf-brand-text);
+  font-size: inherit;
+}
+
 .form-page .cleaning-form {
   gap: 10px;
 }

@@ -42,6 +42,17 @@ describe("CreateCleaningForm", () => {
     expect(screen.getByLabelText("Cleaners needed")).toHaveValue("1");
   });
 
+  it("leads to the pasted schedule, except when it started from a property", () => {
+    const onPasteSchedule = vi.fn();
+    const form = (props) => <TranslationProvider><CreateCleaningForm onBack={vi.fn()} onCreated={vi.fn()} {...props} /></TranslationProvider>;
+    const { unmount } = render(form({ onPasteSchedule }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste schedule" }));
+    expect(onPasteSchedule).toHaveBeenCalledOnce();
+    unmount();
+    render(form({ property: { id: "property-1", name: "Pacific Beach Condo" }, onPasteSchedule }));
+    expect(screen.queryByRole("button", { name: "Paste schedule" })).not.toBeInTheDocument();
+  });
+
   it("copies only the Property's canonical client ID and passes the optional guest name", async () => {
     const onCreated = vi.fn();
     const savedJob = {

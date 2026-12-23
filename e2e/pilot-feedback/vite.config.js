@@ -52,6 +52,7 @@ export default defineConfig({
         if (firebaseBoundary.has(resolved)) return path.join(here, "providerClient.js");
         if (resolved === serverReads || source.endsWith("/services/firebase/serverReads.js")) return path.join(here, "syntheticServerReads.js");
         if (source.endsWith("checklistCapabilityService.js")) return path.join(here, "syntheticChecklistApi.js");
+        if (source.endsWith("/jobs/jobService.js") && importer?.includes("/schedule-paste/")) return path.join(here, "syntheticScheduleApi.js");
         if (source.endsWith("/clientReportService.js")) return path.join(here, "syntheticClientReportApi.js");
         return null;
       },
