@@ -39,13 +39,13 @@ export function readTableRow(line, { delimiter, columns }, { matcher, today, ord
   const timeText = foldText(read("time"));
   // In a time column, "11" alone is an hour.
   const times = [...findTimes(/^\d{1,2}$/.test(timeText) ? `at ${timeText}` : timeText), ...findTimes(dateText)].slice(0, 1).map((entry) => ({ ...entry, value: entry.time }));
-  const house = foldText(read("house"));
-  const houses = matcher.find(house);
+  const houseText = read("house").slice(0, 60);
+  const houses = matcher.find(foldText(read("house")));
   const type = foldText(read("type"));
   const serviceType = typeWords.find(([, pattern]) => pattern.test(type))?.[0];
   const dateSource = read(dateRole).match(/\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?/)?.[0] ?? "";
   return {
-    isRow: true, houses: houses.length ? houses : matcher.find(foldText(read("client"))), dates: dates.map((date) => ({ ...date, text: dateSource })), times,
-    types: serviceType ? [{ index: 0, value: serviceType }] : [], counts: [], guestName: read("guest").slice(0, 120), strongWords: [], houseText: read("house").slice(0, 60),
+    isRow: true, houses: (houses.length ? houses : matcher.find(foldText(read("client")))).map((house) => ({ ...house, text: houseText })), dates: dates.map((date) => ({ ...date, text: dateSource })), times,
+    types: serviceType ? [{ index: 0, value: serviceType }] : [], counts: [], guestName: read("guest").slice(0, 120), strongWords: [], houseText,
   };
 }

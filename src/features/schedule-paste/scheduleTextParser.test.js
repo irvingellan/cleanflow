@@ -241,6 +241,12 @@ describe("real-life messages that must not be misread", () => {
   });
 });
 
+it("keeps the words that could be more than one house", () => {
+  expect(parse("limpar o Loft 28/12").services[0]).toMatchObject({ propertyId: null, propertyOptions: ["loft1", "loft2"], houseText: "Loft" });
+  expect(parse("Casa\tData\nLoft\t28/12").services[0]).toMatchObject({ propertyId: null, houseText: "Loft" });
+  expect(parse("Cedar Ave 28/12 11h").services[0]).toMatchObject({ propertyOptions: ["loft1", "loft2"], houseText: "Cedar Ave" });
+});
+
 describe("typed in a hurry on the phone", () => {
   it("knows the usual abbreviations", () => {
     expect(rows("oi gabi amh precisa limpar a casa verde as 2 c/ 2 meninas")).toEqual(["verde 2026-12-23 14:00"]);

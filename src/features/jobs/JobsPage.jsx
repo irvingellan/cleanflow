@@ -12,6 +12,7 @@ import { jobArchiveSummary } from "./jobArchiveReason.js";
 import { assignedCleanerSummary } from "./assignmentPresentation.js";
 import { CompactServiceLifecycle } from "./CompactServiceLifecycle.jsx";
 import { serviceTypeLabel } from "./serviceTypeMessages.js";
+import { schedulePasteMessage } from "../schedule-paste/schedulePasteMessages.js";
 import "./jobArchiveControl.css";
 
 export { createJobListFilters, dashboardJobListFilters } from "./jobListFilters.js";
@@ -50,6 +51,7 @@ export function JobsPage({
   hasError,
   onSelect,
   onCreate,
+  onPasteSchedule,
   filters,
   cleaners,
   properties,
@@ -221,6 +223,10 @@ export function JobsPage({
           </div>
           <div className="cf-page-header__actions">
             {canManageExcluded && <button className="button button--small" type="button" onClick={onToggleExcluded}>{translate(showExcluded ? "archive.hideExcluded" : "archive.showExcluded")}</button>}
+            <button className="button" type="button" onClick={onPasteSchedule}>
+              <Icon name="clipboard" size={18} />
+              {schedulePasteMessage(language, "title")}
+            </button>
             <button className="button button--primary" type="button" onClick={onCreate}>
               <Icon name="plus" size={18} />
               {translate("jobs.newService")}

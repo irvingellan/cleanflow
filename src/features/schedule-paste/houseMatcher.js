@@ -124,7 +124,14 @@ export function createHouseMatcher(properties) {
     if (!candidates.length) return null;
     const best = Math.max(...candidates.map(([, score]) => score.total));
     const ids = known.map(({ id }) => id).filter((id) => candidates.some(([candidate, score]) => candidate === id && score.total > best - 0.01));
-    return ids.length > maximumOptions ? null : result(ids, offset + reach.index, offset + reach.end, isGuess);
+    if (ids.length > maximumOptions) return null;
+    // "Cedar Ave" and "Casa Verde" are whole names: take the common word beside the one that decided.
+    const belongs = (next) => next && genericWords.has(next.word) && known.some(({ id, words }) => ids.includes(id) && words.has(next.word));
+    let first = written.findIndex(({ index }) => index === reach.index);
+    let last = written.findIndex(({ end }) => end === reach.end);
+    while (belongs(written[first - 1])) first -= 1;
+    while (belongs(written[last + 1])) last += 1;
+    return result(ids, offset + written[first].index, offset + written[last].end, isGuess);
   }
 
   function findByClient(folded) {

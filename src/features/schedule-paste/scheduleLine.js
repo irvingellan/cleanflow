@@ -123,7 +123,8 @@ export function readLine(raw, { matcher, today, order, base }) {
   const times = hide(findTimes(rest)).map((entry) => ({ ...entry, value: entry.time }));
   const written = exact.reduce((current, { index, end }) => `${current.slice(0, index)}${spoken.slice(index, end)}${current.slice(end)}`, rest);
   // A client's first name points to a house only when little else is said.
-  const houses = hide(matcher.find(written).filter((house) => (!house.isGuess || !exact.length || exact.some(({ index }) => index === house.index)) && !(house.isClient && strongWordsOf(rest).length > house.wordCount)));
+  const houses = hide(matcher.find(written).filter((house) => (!house.isGuess || !exact.length || exact.some(({ index }) => index === house.index)) && !(house.isClient && strongWordsOf(rest).length > house.wordCount)))
+    .map((house) => ({ ...house, text: trimmed(source.slice(house.index, house.end)) }));
 
   /** The words between two positions that no rule understood; they may name a house that is not registered. */
   const unknownIn = (start, end) => {

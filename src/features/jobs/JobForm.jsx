@@ -11,6 +11,7 @@ import { JobPriceFields } from "./JobPriceFields.jsx";
 import { serviceTypeMessage } from "./serviceTypeMessages.js";
 import { createJob } from "./jobService.js";
 import { SameHouseNotice } from "./SameHouseNotice.jsx";
+import { schedulePasteMessage } from "../schedule-paste/schedulePasteMessages.js";
 import { JobServiceTypeSelect } from "./JobServiceTypeSelect.jsx";
 
 export function CreateCleaningForm({
@@ -20,6 +21,7 @@ export function CreateCleaningForm({
   hasPropertyError = false,
   onBack,
   onCreated,
+  onPasteSchedule = null,
 }) {
   const { translate, language } = useTranslation();
   const [selectedProperty, setSelectedProperty] = useState(property);
@@ -138,6 +140,12 @@ export function CreateCleaningForm({
       <h2 id="create-cleaning-title" className="panel__title">
         {translate("jobs.create")}
       </h2>
+      {!property && onPasteSchedule && (
+        <p className="form-page__shortcut">
+          {schedulePasteMessage(language, "formHint")}
+          <button className="button button--text" type="button" disabled={isSaving} onClick={onPasteSchedule}>{schedulePasteMessage(language, "title")}</button>
+        </p>
+      )}
 
       <form className="cleaning-form" noValidate onSubmit={handleSubmit}>
         <div className="form-page__columns">

@@ -159,6 +159,7 @@ describe("sortJobWorklist", () => {
 describe("JobsPage filters", () => {
   it("opens the existing new-service flow directly from Jobs", async () => {
     const onCreate = vi.fn();
+    const onPasteSchedule = vi.fn();
     render(
       <TranslationProvider>
         <JobsPage
@@ -167,6 +168,7 @@ describe("JobsPage filters", () => {
           hasError={false}
           onSelect={vi.fn()}
           onCreate={onCreate}
+          onPasteSchedule={onPasteSchedule}
           filters={createJobListFilters()}
           cleaners={[]}
           properties={[]}
@@ -181,6 +183,8 @@ describe("JobsPage filters", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "New service" }));
     expect(onCreate).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Paste schedule" }));
+    expect(onPasteSchedule).toHaveBeenCalledOnce();
   });
 
   it("shows the operational schedule, cleaner and lifecycle without competing financial values", () => {

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ChecklistRunDetail } from "../../checklists/ChecklistRunDetail.jsx";
 import { StateCard } from "../../../components/UiPrimitives.jsx";
 import { JobDetail } from "../../jobs/JobDetail.jsx";
@@ -5,8 +6,10 @@ import { CreateCleaningForm } from "../../jobs/JobForm.jsx";
 import { JobsPage } from "../../jobs/JobsPage.jsx";
 import { createJobListFilters } from "../../jobs/jobListFilters.js";
 import { AssignedCleanerJob, IssueForm, IssueSuccess, OfferCleaners } from "../../jobs/JobWorkflowViews.jsx";
+import { PasteSchedulePage } from "../../schedule-paste/PasteSchedulePage.jsx";
+import { forgetPastedResult } from "../../schedule-paste/usePastedSchedule.js";
 
-/** The Job screens of the manager application: new service, list, detail with the services pane, checklist, offers and the cleaner workflow. */
+/** The Job screens of the manager application: new service, pasted schedule, list, detail with the services pane, checklist, offers and the cleaner workflow. */
 export function JobViews({
   view,
   selectedProperty,
@@ -112,7 +115,16 @@ export function JobViews({
   returnToInbox,
   leaveChecklistReview,
   recordOffersCreated,
+  showPasteSchedule,
+  openPastedJob,
 }) {
+  // The pasted text stays here, in memory, while the manager looks at a service.
+  const pastedDraft = useRef(null);
+  function openPasteSchedule() {
+    forgetPastedResult(pastedDraft);
+    showPasteSchedule();
+  }
+
   return (
     <>
       {view === "create-cleaning" && (
@@ -123,6 +135,19 @@ export function JobViews({
           hasPropertyError={hasPropertyError}
           onBack={selectedProperty ? () => setView("property-detail") : returnToJobs}
           onCreated={openJob}
+          onPasteSchedule={openPasteSchedule}
+        />
+      )}
+
+      {view === "paste-schedule" && (
+        <PasteSchedulePage
+          properties={properties}
+          isLoadingProperties={isLoadingProperties}
+          hasPropertyError={hasPropertyError}
+          actorUid={currentUid}
+          draft={pastedDraft}
+          onBack={returnToJobs}
+          onOpenJob={openPastedJob}
         />
       )}
 
@@ -133,6 +158,7 @@ export function JobViews({
           hasError={hasJobError}
           onSelect={openJob}
           onCreate={showNewJob}
+          onPasteSchedule={openPasteSchedule}
           filters={jobListFilters}
           cleaners={jobFilterCleaners}
           properties={properties}
@@ -220,6 +246,7 @@ export function JobViews({
             cleaner: returnToCleanerDetail,
             "cleaner-agenda": returnToCleanerAgenda,
             "weekly-close": returnToWeeklyClose,
+            "paste-schedule": showPasteSchedule,
           }[jobDetailOrigin] ?? returnToJobs}
           onOfferToCleaners={showOfferCleaners}
           onRefreshOffers={refreshJobOffers}

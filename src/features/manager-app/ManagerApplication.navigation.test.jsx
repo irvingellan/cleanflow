@@ -51,6 +51,7 @@ vi.mock("../dashboard/Dashboard.jsx", () => ({ Dashboard: stub("Dashboard", { on
 vi.mock("../dashboard/useDashboardController.js", () => ({ useDashboardController: () => ({}) }));
 vi.mock("../jobs/JobsPage.jsx", () => ({ JobsPage: stub("Jobs list", { onSelect: fixtures.job }) }));
 vi.mock("../jobs/JobForm.jsx", () => ({ CreateCleaningForm: stub("New service", { onCreated: fixtures.job }) }));
+vi.mock("../schedule-paste/PasteSchedulePage.jsx", () => ({ PasteSchedulePage: stub("Paste schedule", { onOpenJob: fixtures.job }) }));
 vi.mock("../jobs/JobDetail.jsx", () => ({ JobDetail: stub("Job detail") }));
 vi.mock("../jobs/JobWorkflowViews.jsx", () => ({
   AssignedCleanerJob: stub("Cleaner job"),
@@ -156,7 +157,7 @@ vi.mock("../telemetry/ManagerPageLoadDiagnostics.jsx", () => ({ ManagerPageLoadD
 import { ManagerApplication } from "./ManagerApplication.jsx";
 
 const screens = [
-  "Dashboard", "Jobs list", "New service", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
+  "Dashboard", "Jobs list", "New service", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
   "Checklist", "Properties list", "Property detail", "New property", "Edit property", "Link property to client",
   "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
   "Client form", "Payouts list", "Payout review", "Weekly close", "Developer center", "Load time diagnostics", "Inbox",
@@ -326,6 +327,18 @@ describe("list, detail and back", () => {
     expectScreen("Jobs list", "jobs");
   });
 
+  it("jobs: a pasted schedule opens from the list and from the new service form", () => {
+    open();
+    press("jobs");
+    press("Jobs list", "onPasteSchedule");
+    expectScreen("Paste schedule", "jobs");
+    press("Paste schedule", "onBack");
+    expectScreen("Jobs list", "jobs");
+    press("new service");
+    press("New service", "onPasteSchedule");
+    expectScreen("Paste schedule", "jobs");
+  });
+
   it("payouts: list, review and back to the list", () => {
     open();
     press("payouts");
@@ -343,6 +356,7 @@ describe("Job detail returns to where it was opened", () => {
     ["a client", [["clients"], ["Clients list", "onSelect"]], ["Client detail", "onOpenJob"], "Client detail", "clients"],
     ["a cleaner", [["cleaners"], ["Cleaners list", "onSelect"]], ["Cleaner detail", "onOpenJob"], "Cleaner detail", "cleaners"],
     ["the cleaner agenda", [["cleaners"], ["Cleaners list", "onAgenda"]], ["Cleaner agenda", "onOpenJob"], "Cleaner agenda", "cleaners"],
+    ["a pasted schedule", [["jobs"], ["Jobs list", "onPasteSchedule"]], ["Paste schedule", "onOpenJob"], "Paste schedule", "jobs"],
     ["the new service form", [["new service"]], ["New service", "onCreated"], "Jobs list", "jobs"],
   ])("from %s", (_origin, steps, opener, origin, section) => {
     open();
