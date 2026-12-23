@@ -3,13 +3,16 @@ import { withReadDeadline } from "../../services/firebase/serverReads.js";
 import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { archiveJob, createJob, getServicePeriodJobs } from "../jobs/jobService.js";
 import { agendaPeriods, chooseHouse, reviewSchedule, rowToJobInput } from "./scheduleReview.js";
-import { parseScheduleText } from "./scheduleTextParser.js";
+import { readScheduleText } from "./scheduleTextParser.js";
 
-const emptyInput = { text: "", edits: {}, answers: {}, dateOrder: null };
+const emptyInput = { text: "", days: [], edits: {}, answers: {}, dateOrder: null };
 const idleRun = { status: "idle", done: 0, total: 0, created: [], failedCount: 0, undoFailed: false };
 const emptyAgenda = { key: "", jobs: [], isPartial: false, hasError: false };
 const typingPause = 300;
 const slowAnswer = 8_000;
+
+/** The days she wrote on this text. "Tomorrow" counts from there, not from the day she comes back to it. */
+const writtenDays = ({ text, days }) => [...new Set([...(text.trim() ? days : []), localDateKey()])];
 
 async function readAgenda(periods, signal) {
   const reads = await withReadDeadline(Promise.all(periods.map((period) => getServicePeriodJobs(period, { signal }))));
@@ -37,8 +40,8 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   const today = localDateKey();
 
   const activeProperties = useMemo(() => properties.filter((property) => property.active !== false && !property.archivedAt), [properties]);
-  const parsed = useMemo(() => parseScheduleText(input.text, { today, properties: activeProperties, dateOrder: input.dateOrder }),
-    [input.text, input.dateOrder, today, activeProperties]);
+  const parsed = useMemo(() => readScheduleText(input.text, { days: input.days, properties: activeProperties, dateOrder: input.dateOrder }),
+    [input.text, input.days, input.dateOrder, activeProperties]);
 
   const review = (jobs) => reviewSchedule({
     services: parsed.services, properties: activeProperties, edits: input.edits, answers: input.answers, today,
@@ -79,13 +82,15 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   }, [run.status, run.done]);
 
   function setText(text) {
-    setInput((current) => ({ ...current, text }));
+    setInput((current) => ({ ...current, text, days: writtenDays(current) }));
     setRun(idleRun);
   }
 
   /** A second message goes below the first; after everything was created, it starts another list. */
   function addText(text) {
-    setInput((current) => (isFinished || !current.text.trim() ? { ...emptyInput, text } : { ...current, text: `${current.text.trimEnd()}\n${text}` }));
+    setInput((current) => (isFinished || !current.text.trim()
+      ? { ...emptyInput, text, days: writtenDays(emptyInput) }
+      : { ...current, text: `${current.text.trimEnd()}\n${text}`, days: writtenDays(current) }));
     setRun(idleRun);
   }
 
@@ -125,7 +130,7 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
       }
       setAgenda({ key: periodsKey, ...fresh, hasError: false });
       const now = new Map(review(fresh.jobs).map((row) => [row.key, row.existing?.id]));
-      if (selected.some((row) => now.get(row.key) !== row.existing?.id)) {
+      if (localDateKey() !== today || selected.some((row) => now.get(row.key) !== row.existing?.id)) {
         setRun({ ...idleRun, status: "changed" });
         return;
       }

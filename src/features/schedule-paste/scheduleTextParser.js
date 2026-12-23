@@ -287,3 +287,21 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
     } : null,
   };
 }
+
+/**
+ * Reads a text she wrote on one or more `days`. A message added on another day has its own "tomorrow",
+ * so a service whose day depends on when it was written has more than one, and the manager says which.
+ */
+export function readScheduleText(text, { days, ...options }) {
+  const [first, ...others] = days.map((today) => parseScheduleText(text, { ...options, today }));
+  if (!others.length) return first ?? parseScheduleText("", options);
+  return {
+    ...first,
+    services: first.services.map((service) => {
+      const readings = [service, ...others.flatMap(({ services }) => services.filter(({ key }) => key === service.key))];
+      const dateChoices = [...new Set(readings.flatMap((reading) => [reading.date, ...reading.dateChoices]).filter(Boolean))].sort();
+      if (readings.every(({ date }) => date === service.date)) return service.date ? service : { ...service, dateChoices };
+      return { ...service, date: null, dateOptions: null, stayFrom: null, dateChoices };
+    }),
+  };
+}
