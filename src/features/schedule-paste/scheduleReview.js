@@ -10,7 +10,7 @@ const farAheadDays = 180;
 const longestPeriodDays = 31;
 const liveStatuses = new Set(["UNASSIGNED", "OFFERED", "ASSIGNED", "IN_PROGRESS", "COMPLETED"]);
 // The other notes only inform: "stay", "otherTime" and "nextDay".
-const notesToCheck = new Set(["houseGuess", "dateGuess", "cancels", "moves", "corrects", "weekdayMismatch", "arrival", "repeats", "past", "farAhead", "removedBefore", "repeated"]);
+const notesToCheck = new Set(["houseGuess", "dateGuess", "cancels", "moves", "corrects", "weekdayMismatch", "arrival", "repeats", "past", "farAhead", "removedBefore", "repeated", "unsure", "today"]);
 
 const isLive = (job) => !job.archivedAt && liveStatuses.has(job.operationalStatus);
 
@@ -62,6 +62,7 @@ export function reviewSchedule({ services, properties, jobs, edits, answers = {}
       if (existing && !isTimeAssumed && existing.scheduledStart && existing.scheduledStart !== time) notes.push("otherTime");
       if (!existing && sameDay.length) notes.push("removedBefore");
       if (date < today) notes.push("past");
+      if (date === today && isTimeAssumed) notes.push("today");
       if (daysBetween(today, date) > farAheadDays) notes.push("farAhead");
       if (planned.has(`${property.id}|${date}`)) notes.push("repeated");
       planned.add(`${property.id}|${date}`);

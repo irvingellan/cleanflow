@@ -19,6 +19,31 @@ evidence, and completion.
 A reservation date change or cancellation may require a manager to reconcile a
 related Job. It does not automatically impose an external status on the Job.
 
+## Pasting a schedule
+
+**CURRENT** — a manager can turn a message, a copied table or a list of notes into
+cleaning Jobs with "Paste schedule", from the Services list or the new-service form.
+
+1. The text is read on the device, line by line: house, day, start time, service type,
+   team size and guest name. It is never stored or sent. Access codes, phone numbers
+   and amounts are ignored, and the text never goes into the Job, because cleaners can
+   read a Job's notes.
+2. Every service found is compared with the schedule of those days. A house that already
+   has a live service on that day is shown as already scheduled and is not offered again.
+3. Only what is clear starts marked. These wait for the manager: an unknown or ambiguous
+   house, a missing or ambiguous day, a request to cancel or move, a message that may not
+   ask for a cleaning (a payment, another visit, a price question), a past day, and a day
+   whose service was deleted before.
+4. The manager corrects any field and creates the marked services. Each is an ordinary
+   unassigned Job with the house's own prices, exactly as the new-service form saves it.
+   The schedule is read again right before; if it cannot be read, nothing is created.
+   No cleaner is notified. Choosing the cleaners is the next step.
+5. Undo archives the services just created, while none of them has involved a cleaner.
+
+The reading rules are code, not an AI model: the same text always gives the same result
+and nothing leaves the device. They can misread a message, so the review is the control.
+It does not assign cleaners, move or cancel existing Jobs, or create houses.
+
 ## Offer → interest → Assignment
 
 **CURRENT:** a manager creates a Job, selects multiple cleaners, and creates

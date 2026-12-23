@@ -72,6 +72,23 @@ function shareOut(values, anchors) {
   });
 }
 
+const requests = new Set(["cancels", "moves", "corrects", "unsure"]);
+
+/** A subject, an address line and the details can all name the same cleaning: the line that says more stays. */
+function withoutEchoes(services) {
+  return services.filter((service) => {
+    if (service.time) return true;
+    const names = (other) => (service.propertyId ? service.propertyId === other.propertyId : service.propertyOptions.includes(other.propertyId));
+    const main = services.find((other) => other !== service && names(other) && (service.date ? other.time && other.date === service.date : other.date));
+    if (!main) return true;
+    main.serviceType ??= service.serviceType;
+    main.cleanerCount ??= service.cleanerCount;
+    main.guestName ||= service.guestName;
+    main.notes = [...new Set([...main.notes, ...service.notes.filter((note) => requests.has(note))])];
+    return false;
+  });
+}
+
 /**
  * Reads a pasted message, list or table and returns the services it describes. Pure and local:
  * nothing is stored or sent. Whatever is uncertain stays open for the manager to answer.
@@ -95,7 +112,11 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
     if (columns && !raw.includes(columns.delimiter)) columns = null;
     if (/^[\s|:-]+$/.test(raw)) return { isHeader: true };
     const context = { matcher, today, order, base };
-    if (!columns) return { position, ...readLine(raw, context) };
+    if (!columns) {
+      const line = readLine(raw, context);
+      base = line.weekBase ?? base;
+      return { position, ...line };
+    }
     return { position, source: raw.trim().replace(/\s*(?:\t|\|)\s*/g, " · ").replace(/^ · | · $/g, ""), ...readTableRow(raw, columns, context) };
   });
 
@@ -136,6 +157,7 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
   lines.forEach((line, position) => {
     if (line.isHeader) return;
     if (line.isBlank) { recent = []; headingIntents = []; return; }
+    if (line.weekBase || line.isEnd) { recent = []; used.add(position); return; }
     const { houses, dates, strongWords } = line;
     if (line.isRow) {
       if (houses.length || dates.length) add(line, [{ house: houses[0] ?? unknownHouse(line.houseText), date: dates.at(-1) ?? noDate, anchor: 0 }]);
@@ -187,8 +209,10 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
     }
 
     if (line.intents.length) {
-      for (const service of recent) service.notes = [...new Set([...service.notes, ...line.intents])];
-      if (line.endsWithColon) headingIntents = line.intents;
+      // "Payment received" below a booking says nothing about its cleaning; above a list it does.
+      const aboutRecent = line.intents.filter((intent) => intent !== "unsure");
+      for (const service of recent) service.notes = [...new Set([...service.notes, ...aboutRecent])];
+      if (line.endsWithColon || (!aboutRecent.length && (position === 0 || lines[position - 1].isBlank))) headingIntents = line.intents;
       if (line.intents.includes("corrects")) {
         headingIntents = ["corrects"];
         if (recent.length === 1 && line.times.length) recent[0].time = line.times[0].value;
@@ -196,19 +220,20 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
       if (recent.length) used.add(line.position);
       return;
     }
-    if (hasDetails && (!strongWords.length || (line.hasDeparture && recent.length))) {
+    const isPlain = !strongWords.length || (line.hasDeparture && recent.length > 0);
+    if (hasDetails && (isPlain || line.isDetail)) {
       for (const service of recent) {
-        service.time ??= line.times[0]?.value ?? null;
+        if (isPlain) service.time ??= line.times[0]?.value ?? null;
         service.serviceType ??= line.types[0]?.value ?? null;
         service.cleanerCount ??= line.counts[0]?.value ?? null;
         if (recent.length === 1) service.guestName ||= line.guestName;
       }
       const waiting = !recent.length && houseHeading && !houseHeading.wasUsed;
-      if (waiting) for (const detail of ["times", "types", "counts"]) if (!houseHeading[detail].length) houseHeading[detail] = line[detail];
+      if (waiting) for (const detail of isPlain ? ["times", "types", "counts"] : ["types", "counts"]) if (!houseHeading[detail].length) houseHeading[detail] = line[detail];
       if (recent.length || waiting) used.add(line.position);
       return;
     }
-    if (line.isGreeting || !isShortName(strongWords) || !(line.isBrief || line.isNamed)) return;
+    if (line.isGreeting || line.isDetail || !isShortName(strongWords) || !(line.isBrief || line.isNamed)) return;
     const isInDayList = mode === "date" && dateHeading && (hasDetails || recent.length > 0 || isHouseOnly(after[0]));
     if (isInDayList) {
       const house = unknownHouse(line.houseText);
@@ -227,11 +252,12 @@ export function parseScheduleText(text, { today, properties, dateOrder = null })
   // Days with no house under them: a client who writes only the dates. The house is asked once for all.
   const lonely = dateHeadings.filter(({ source, strongWords }) => !services.some(({ heading }) => heading === source) && !strongWords.length);
   for (const line of lonely) add(line, line.dates.map((date) => ({ house: unknownHouse(""), date, anchor: date.index })));
+  for (const { source, position } of dateHeadings) if (!services.some(({ heading, line }) => heading === source || line === position)) used.delete(position);
 
   // When a house's arrivals and departures are both listed, the cleaning is on the departure.
   const houseOf = ({ propertyId, propertyOptions, houseText }) => propertyId ?? (propertyOptions.join("|") || houseText);
   const departures = new Set(services.filter(({ notes }) => !notes.includes("arrival")).map(houseOf));
-  const cleanings = services.filter((service) => !service.notes.includes("arrival") || !departures.has(houseOf(service)))
+  const cleanings = withoutEchoes(services.filter((service) => !service.notes.includes("arrival") || !departures.has(houseOf(service))))
     .sort((first, second) => first.line - second.line || first.place - second.place);
   // The key follows the words, so an answer survives when lines are added above.
   const seen = new Map();

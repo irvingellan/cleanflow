@@ -117,9 +117,8 @@ describe("what needs the manager", () => {
 
   it("shows a repeated line only once as new", () => {
     const rows = review("Beach House 28/12 11h\nBeach House 28/12\nBeach House 28/12 15:00");
-    expect(rows.map((row) => row.status)).toEqual(["ready", "check", "check"]);
+    expect(rows.map((row) => row.status)).toEqual(["ready", "check"]);
     expect(rows[1].notes).toEqual(["repeated"]);
-    expect(rows[2].notes).toEqual(["repeated"]);
   });
 });
 
