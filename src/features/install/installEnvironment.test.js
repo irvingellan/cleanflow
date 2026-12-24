@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detachManagerManifest, detectBrowser, detectDisplayMode, detectPlatform, guideFor, isStandalone } from "./installEnvironment.js";
+import { detachManagerManifest, detectBrowser, detectDisplayMode, detectPlatform, guideFor, holdAppScale, isStandalone } from "./installEnvironment.js";
 
 const ua = {
   iphoneSafari: "Mozilla/5.0 (iPhone; CPU iPhone OS 27_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Mobile/15E148 Safari/604.1",
@@ -83,5 +83,43 @@ describe("detachManagerManifest", () => {
     expect(doc.querySelector('link[rel="manifest"]')).not.toBeNull();
     expect(detachManagerManifest("clientPortal", doc)).toBe(true);
     expect(doc.querySelector('link[rel="manifest"]')).toBeNull();
+  });
+});
+
+describe("holdAppScale", () => {
+  const declared = "width=device-width, initial-scale=1.0, viewport-fit=cover";
+  const open = ({ mode = "standalone", agent = ua.iphoneSafari } = {}) => {
+    const doc = document.implementation.createHTMLDocument("t");
+    const viewport = doc.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = declared;
+    doc.head.append(viewport);
+    return {
+      win: { document: doc, navigator: { userAgent: agent }, matchMedia: (query) => ({ matches: query === `(display-mode: ${mode})` }) },
+      scale: () => viewport.content,
+      pinch: () => !doc.dispatchEvent(new Event("gesturestart", { cancelable: true })),
+    };
+  };
+
+  it.each([
+    ["the manager app on an iPhone", "manager", { mode: "fullscreen" }],
+    ["the cleaner app on Android", "cleanerHub", { agent: ua.androidChrome }],
+  ])("stops zoom in %s", (_name, entry, device) => {
+    const page = open(device);
+    expect(holdAppScale(entry, page.win)).toBe(true);
+    expect(page.scale()).toBe(`${declared}, maximum-scale=1, user-scalable=no`);
+    // Cancelled, so a pinch that starts on a button does not end as a tap on it.
+    expect(page.pinch()).toBe(true);
+  });
+
+  it.each([
+    ["a browser tab", "manager", { mode: "browser" }],
+    ["a link page saved to the Home Screen", "clientReport", {}],
+    ["the app on a computer", "manager", { agent: ua.macSafari }],
+  ])("leaves zoom alone in %s", (_name, entry, device) => {
+    const page = open(device);
+    expect(holdAppScale(entry, page.win)).toBe(false);
+    expect(page.scale()).toBe(declared);
+    expect(page.pinch()).toBe(false);
   });
 });
