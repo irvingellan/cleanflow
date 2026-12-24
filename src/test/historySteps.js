@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 
 /**
@@ -34,6 +34,15 @@ export function trackHistorySteps() {
     }),
     vi.spyOn(window.history, "go").mockImplementation((delta) => { setTimeout(() => step(delta), 0); }),
   ];
+  /** A tap on a "#part" link. Unless the app answers it, the browser adds an entry without a state and tells the page. */
+  function follow(link) {
+    if (!fireEvent.click(link)) return;
+    leave();
+    entries = [...entries.slice(0, position + 1), { state: null, url: link.getAttribute("href") }];
+    position += 1;
+    act(() => { window.dispatchEvent(new PopStateEvent("popstate", { state: null })); });
+  }
+
   return {
     urls: () => entries.map(({ url }) => url),
     position: () => position,
@@ -41,6 +50,7 @@ export function trackHistorySteps() {
     leftAt: () => entries.map(({ leftAt }) => leftAt),
     /** What the person does. Back is -1, forward is 1: land on another entry, then tell the page. */
     step,
+    follow,
     restore: () => spies.forEach((spy) => spy.mockRestore()),
   };
 }
