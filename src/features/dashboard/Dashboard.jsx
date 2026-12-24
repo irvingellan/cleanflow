@@ -186,8 +186,9 @@ export function Dashboard({
   const todayLabel = new Intl.DateTimeFormat(localeFor(language), {
     weekday: "long", day: "numeric", month: "long",
   }).format(new Date());
-  const reviewNotices = (notices || []).filter((notice) => !notice.read && notice.openable
-    && reviewNoticeTypes.includes(notice.type));
+  // Opening a review does not finish it: the service leaves the list once it is approved.
+  const reviewNotices = (notices || []).filter((notice) => notice.openable
+    && reviewNoticeTypes.includes(notice.type) && (notice.reviewPending ?? !notice.read));
   const toneFor = (item) => item.type === "issue" ? "risk"
     : item.type === "interested" ? "attention"
       : item.type === "awaiting" ? "info"
@@ -330,7 +331,7 @@ export function Dashboard({
                 )}
               </div>
               <div className="cf-queue">
-                {reviewNotices.slice(0, 4).map((notice) => (
+                {reviewNotices.slice(0, shownReviews).map((notice) => (
                   <button key={notice.id} className="cf-queue-row cf-tone--attention" type="button"
                     onClick={() => onOpenNotice?.(notice)}>
                     <span className="cf-state"><Icon name="clipCheck" size={16} />{translate("home.notice.checklist")}</span>
@@ -340,6 +341,14 @@ export function Dashboard({
                   </button>
                 ))}
               </div>
+              {onShowInbox && reviewNotices.length > shownReviews && (
+                <button className="cf-queue-row dashboard-later cf-tone--neutral" type="button" onClick={onShowInbox}>
+                  <strong className="cf-queue-row__title">
+                    {translate("home.moreReviews", { count: reviewNotices.length - shownReviews })}
+                  </strong>
+                  <span className="cf-queue-row__action">{translate("dashboard.viewAll")} <Icon name="arrowR" size={16} /></span>
+                </button>
+              )}
             </section>
           )}
           {/* Earnings and the week summary sit where the columns balance best: here on
@@ -437,6 +446,7 @@ export function Dashboard({
 }
 
 const reviewNoticeTypes = ["CHECKLIST_READY_FOR_REVIEW"];
+const shownReviews = 4;
 
 function localeFor(language) {
   return { pt: "pt-BR", es: "es-US" }[language] || "en-US";

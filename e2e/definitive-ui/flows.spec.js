@@ -108,6 +108,23 @@ test("desktop Services pane keeps the Job open when its worklist query changes o
   }
 });
 
+// Before flow 3, which fills the only spot and so closes this decision.
+test("4 · the same decision opens from the Inbox with its own action", async ({ browser }) => {
+  const { context, page } = await managerPage(browser);
+  const run = counter("inbox to decision");
+  const inboxButton = page.getByRole("button", { name: /Caixa de entrada|Avisos/ }).first();
+  await run.tap(inboxButton, { newScreen: true });
+  await expect(page.getByRole("heading", { name: "Caixa de entrada", level: 2 })).toBeVisible();
+  const card = page.locator(".cf-notice").filter({ hasText: "Cleaner demonstrou interesse" }).first();
+  await expect(card.getByRole("button", { name: "Revisar interessadas" })).toBeVisible();
+  await expect(page.locator(".cf-notice").filter({ hasText: "Checklist pronto para revisão" }).getByRole("button", { name: "Revisar checklist" })).toBeVisible();
+  await run.tap(card.getByRole("button", { name: "Revisar interessadas" }), { newScreen: true });
+  await expect(page.getByRole("heading", { name: "Juniper Loft", level: 2 })).toBeVisible();
+  await expect(page.getByTestId("interest-decision")).toBeVisible();
+  run.save();
+  await context.close();
+});
+
 test("3 · two cleaners are interested; the manager confirms one, interest never assigns by itself", async ({ browser }) => {
   const { context, page } = await managerPage(browser);
   const run = counter("confirm one interested cleaner");
@@ -126,28 +143,15 @@ test("3 · two cleaners are interested; the manager confirms one, interest never
   await context.close();
 });
 
-test("4 · the same decision opens from the Inbox with its own action", async ({ browser }) => {
-  const { context, page } = await managerPage(browser);
-  const run = counter("inbox to decision");
-  const inboxButton = page.getByRole("button", { name: /Caixa de entrada|Avisos/ }).first();
-  await run.tap(inboxButton, { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Caixa de entrada", level: 2 })).toBeVisible();
-  const card = page.locator(".cf-notice").filter({ hasText: "Cleaner demonstrou interesse" }).first();
-  await expect(card.getByRole("button", { name: "Revisar interessadas" })).toBeVisible();
-  await expect(page.locator(".cf-notice").filter({ hasText: "Checklist pronto para revisão" }).getByRole("button", { name: "Revisar checklist" })).toBeVisible();
-  await run.tap(card.getByRole("button", { name: "Revisar interessadas" }), { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Juniper Loft", level: 2 })).toBeVisible();
-  await expect(page.getByTestId("interest-decision")).toBeVisible();
-  run.save();
-  await context.close();
-});
-
 test("5 · checklist ready for review is reachable from Home in one action", async ({ browser }) => {
   const { context, page } = await managerPage(browser);
   const run = counter("review ready checklist");
   await run.tap(page.getByRole("region", { name: "Prontos para você revisar" }).getByRole("button", { name: /Cedar Cottage/ }), { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Execução do checklist", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Revisar checklist", level: 2 })).toBeVisible();
   await expect(page.getByText("Cedar Cottage", { exact: true })).toBeVisible();
+  // Opening a review is not approving it: it is still on Home on the way back.
+  await page.getByRole("button", { name: "Voltar" }).first().click();
+  await expect(page.getByRole("region", { name: "Prontos para você revisar" }).getByRole("button", { name: /Cedar Cottage/ })).toBeVisible();
   run.save();
   await context.close();
 });
@@ -190,9 +194,12 @@ test("8 · cleaner sees every future Job by month, opens one, and nothing privat
     await expect(page.locator("[data-job-id]").filter({ hasText: name }).first()).toBeVisible();
   }
   const text = await page.locator("body").innerText();
-  for (const secret of ["synthetic-private", "180", "110", "Bia Lima", "Carla Mendes"]) expect(text).not.toContain(secret);
-  await run.tap(page.locator("[data-job-id]").first(), { newScreen: true });
-  await expect(page.getByRole("button", { name: /checklist/i }).first()).toBeVisible();
+  // The amount agreed with her is hers to see; what the client pays is not.
+  expect(text).toMatch(/US\$\s?110/);
+  for (const secret of ["synthetic-private", "180", "Bia Lima", "Carla Mendes"]) expect(text).not.toContain(secret);
+  await run.tap(page.locator(`[data-job-id="${fixture.jobId("cedarTomorrow")}"]`), { newScreen: true });
+  // Its checklist was already sent, so there is nothing left to open.
+  await expect(page.locator('[data-checklist-state="submitted"]')).toContainText("Você já enviou este checklist.");
   run.save();
   await context.close();
 });

@@ -64,5 +64,7 @@ export function useDashboardEarnings({ enabled, load = loadWeeklyClose, clock = 
   }, [enabled, run]);
 
   const reload = useCallback(() => run({ force: true }), [run]);
-  return { ...state, reload };
+  /** Reads again only what is no longer recent. */
+  const refresh = useCallback(() => run(), [run]);
+  return { ...state, reload, refresh };
 }

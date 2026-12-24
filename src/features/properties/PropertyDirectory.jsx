@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LoadError } from "../../components/LoadError.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
 import { nameSearchProps } from "../../components/nameSearch.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
@@ -7,16 +8,12 @@ import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 
-export function PropertyDirectory({ properties, isLoading, hasError, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded }) {
+export function PropertyDirectory({ properties, isLoading, hasError, onRetry, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded }) {
   const { language, translate } = useTranslation();
   const [search, setSearch] = useState("");
 
   if (isLoading) {
     return <LoadingList message={translate("properties.loading")} />;
-  }
-
-  if (hasError) {
-    return <StateCard message={translate("properties.error")} status="alert" isError />;
   }
 
   const normalizedSearch = search.trim().toLocaleLowerCase(language);
@@ -43,8 +40,10 @@ export function PropertyDirectory({ properties, isLoading, hasError, onSelect, o
         </div>
       </header>
 
+      {hasError && <LoadError message={translate("properties.error")} hasLoaded={properties.length > 0} onRetry={onRetry} />}
+
       {properties.length === 0 ? (
-        <StateCard message={translate("properties.empty")} />
+        !hasError && <StateCard message={translate("properties.empty")} />
       ) : (
         <>
           <label className="job-filters__search directory-search">

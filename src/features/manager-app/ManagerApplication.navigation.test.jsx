@@ -16,6 +16,12 @@ const fixtures = vi.hoisted(() => ({
   payoutGroup: { cleaner: { id: "cleaner-1" }, jobs: [] },
   checklistRun: { id: "run-1" },
   createChecklistRun: async () => ({ id: "run-1" }),
+  /** A save or a removal: answers at once, unless a test holds it. */
+  save: async (record) => record,
+  /** What a screen reads again when the person asks for it. */
+  read: vi.fn(),
+  readNotices: () => fixtures.read("notices"),
+  houses: { properties: [] },
   callbacks: {},
 }));
 
@@ -37,6 +43,9 @@ vi.mock("../auth/authService.js", () => ({
 }));
 vi.mock("../notifications/useOneSignalIdentity.js", () => ({ useOneSignalIdentity: () => {} }));
 vi.mock("../telemetry/useManagerPageLoadTelemetry.js", () => ({ useManagerPageLoadTelemetry: () => {} }));
+vi.mock("./PullToRefresh.jsx", () => ({
+  PullToRefresh: ({ onRefresh }) => <button type="button" onClick={onRefresh}>pull the page</button>,
+}));
 vi.mock("../../components/shell/AppShell.jsx", async () => {
   const { ScreenStage } = await import("../../components/shell/ScreenStage.jsx");
   return { AppShell: ({ items, primaryAction, inbox, screen: openScreen, record, level, home, children }) => <>
@@ -50,7 +59,7 @@ vi.mock("../../components/shell/AppShell.jsx", async () => {
   </> };
 });
 vi.mock("../notifications/NotificationInbox.jsx", () => ({
-  useNotificationInbox: () => ({ state: "ready", items: [], open: vi.fn() }),
+  useNotificationInbox: () => ({ state: "ready", items: [], open: vi.fn(), refresh: fixtures.readNotices }),
   NotificationInboxBadge: () => null,
   NotificationInbox: stub("Inbox", { onOpen: [{ kind: "JOB", jobId: "job-1" }, { initialFocus: "checklist" }] }),
 }));
@@ -70,7 +79,9 @@ vi.mock("../checklists/ChecklistRunDetail.jsx", () => ({ ChecklistRunDetail: stu
 vi.mock("../jobs/SandboxLifecyclePreview.jsx", () => ({ SandboxLifecyclePreview: stub("Lifecycle preview") }));
 vi.mock("../jobs/jobService.js", async (original) => ({ ...(await original()), getJobById: async () => fixtures.job }));
 vi.mock("../jobs/useJobsWorklist.js", () => ({
-  useJobsWorklist: () => ({ jobs: [], cleaners: [], setFilters: () => {}, resetPagination: () => {} }),
+  useJobsWorklist: () => ({
+    jobs: [], cleaners: [], setFilters: () => {}, resetPagination: () => {}, removeJob: () => {}, refresh: () => fixtures.read("services"),
+  }),
 }));
 vi.mock("../jobs/useJobDetailController.js", async () => {
   const { useRef, useState } = await import("react");
@@ -79,9 +90,15 @@ vi.mock("../jobs/useJobDetailController.js", async () => {
     const openJob = useRef(null);
     openJob.current = job;
     return {
-      job, detail: { checklistRun: fixtures.checklistRun, isLoadingChecklistRun: !fixtures.checklistRun, offers: [], assignments: [] },
+      job, detail: {
+        checklistRun: fixtures.checklistRun, isLoadingChecklistRun: !fixtures.checklistRun, offers: [], assignments: [],
+        refreshChecklistRun: (of, how) => fixtures.read("checklist", of.id, how),
+      },
       offerFlow: { availableCleaners: [], clearOffersCreatedCount: () => {}, recordOffersCreated: () => Boolean(openJob.current) },
-      actions: { createChecklistRun: async () => { const run = await fixtures.createChecklistRun(); return openJob.current && run; } },
+      actions: {
+        createChecklistRun: async () => { const run = await fixtures.createChecklistRun(); return openJob.current && run; },
+        archive: () => fixtures.save(),
+      },
       openJob: setJob, closeJob: () => setJob(null), prepareJobDetailRefresh: () => {},
     };
   } };
@@ -98,8 +115,11 @@ vi.mock("../properties/usePropertiesController.js", async () => {
   return { usePropertiesController: () => {
     const [selectedProperty, setSelectedProperty] = useState(null);
     return {
-      directory: { properties: [] },
+      directory: { ...fixtures.houses, retry: () => fixtures.read("properties") },
       selection: { selectedProperty, clearProperty: () => setSelectedProperty(null), openProperty: setSelectedProperty },
+      saveProperty: () => fixtures.save(fixtures.property),
+      linkClient: () => fixtures.save(),
+      archive: () => fixtures.save(),
     };
   } };
 });
@@ -113,11 +133,13 @@ vi.mock("../cleaners/useCleanersController.js", async () => {
   const { useState } = await import("react");
   return { useCleanersController: () => {
     const [selectedCleaner, setSelectedCleaner] = useState(null);
+    const [savedCleaner, setSavedCleaner] = useState(null);
     return {
-      directory: { cleaners: [] },
+      directory: { cleaners: [], retry: () => fixtures.read("cleaners") },
       profile: {
-        selectedCleaner, savedCleaner: null, clearCleaner: () => setSelectedCleaner(null),
-        openCleaner: setSelectedCleaner, clearSavedCleaner: () => {},
+        selectedCleaner, savedCleaner, clearCleaner: () => { setSelectedCleaner(null); setSavedCleaner(null); },
+        openCleaner: setSelectedCleaner, clearSavedCleaner: () => setSavedCleaner(null), archive: () => fixtures.save(),
+        saveCleaner: async () => setSavedCleaner(await fixtures.save({ ...fixtures.cleaner, wasCreated: true })),
       },
     };
   } };
@@ -134,8 +156,10 @@ vi.mock("../clients/useClientsController.js", async () => {
   return { useClientsController: () => {
     const [selectedClient, setSelectedClient] = useState(null);
     return {
-      directory: { clients: [] },
+      directory: { clients: [], retry: () => fixtures.read("clients") },
       detail: { selectedClient, clearClient: () => setSelectedClient(null), openClient: setSelectedClient },
+      saveClient: () => fixtures.save(fixtures.client),
+      archive: () => fixtures.save(),
     };
   } };
 });
@@ -148,7 +172,7 @@ vi.mock("../payouts/usePayoutsController.js", async () => {
   return { usePayoutsController: () => {
     const [selectedGroup, setSelectedGroup] = useState(null);
     return {
-      directory: {}, proof: {},
+      directory: { refresh: () => fixtures.read("payouts") }, proof: {},
       review: {
         selectedGroup, resetPayoutView: () => setSelectedGroup(null), openReview: setSelectedGroup,
         recordPayoutComplete: () => setSelectedGroup(null),
@@ -168,7 +192,7 @@ import { ManagerApplication } from "./ManagerApplication.jsx";
 const screens = [
   "Dashboard", "Jobs list", "New service", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
   "Checklist", "Properties list", "Property detail", "New property", "Edit property", "Link property to client",
-  "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
+  "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner saved", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
   "Client form", "Payouts list", "Payout review", "Weekly close", "Developer center", "Load time diagnostics", "Inbox",
 ];
 
@@ -199,7 +223,10 @@ afterEach(() => {
 beforeEach(() => {
   localStorage.setItem("cleanflow-language", "en");
   Object.assign(fixtures.devCenter, { authorized: false, isChecking: false });
-  Object.assign(fixtures, { checklistRun: { id: "run-1" }, createChecklistRun: async () => ({ id: "run-1" }) });
+  Object.assign(fixtures, {
+    checklistRun: { id: "run-1" }, createChecklistRun: async () => ({ id: "run-1" }),
+    save: async (record) => record, houses: { properties: [] },
+  });
 });
 
 describe("manager navigation", () => {
@@ -455,6 +482,45 @@ describe("Job detail returns to where it was opened", () => {
   });
 });
 
+describe("pulling the page down on an iPhone", () => {
+  it.each([
+    ["the notices", [["inbox"]], ["notices"]],
+    ["the services", [["jobs"]], ["services"]],
+    ["the properties", [["properties"]], ["properties"]],
+    ["the cleaners", [["cleaners"]], ["cleaners"]],
+    ["the clients", [["clients"]], ["clients"]],
+    ["the payouts", [["payouts"]], ["payouts"]],
+    ["a checklist, without losing it from view", [["Dashboard", "onOpenJob"], ["Job detail", "onOpenChecklistRun"]],
+      ["checklist", "job-1", { manual: true }]],
+  ])("reads again %s", (_what, steps, read) => {
+    open();
+    for (const step of steps) press(...step);
+    fixtures.read.mockClear();
+    press("pull the page");
+    expect(fixtures.read.mock.calls).toEqual([read]);
+  });
+
+  it("leaves the houses of the new service form alone when the reading fails", () => {
+    fixtures.houses = { properties: [], hasError: true };
+    open();
+    press("new service");
+    expect(fixtures.callbacks["New service"].hasPropertyError).toBe(true);
+    fixtures.houses = { properties: [fixtures.property], hasError: true };
+    press("jobs");
+    press("new service");
+    expect(fixtures.callbacks["New service"].hasPropertyError).toBe(false);
+  });
+
+  it.each([
+    ["a form", [["new service"]]],
+    ["a record that is already live", [["Dashboard", "onOpenJob"]]],
+  ])("is left alone on %s", (_what, steps) => {
+    open();
+    for (const step of steps) press(...step);
+    expect(screen.queryByRole("button", { name: "pull the page" })).toBeNull();
+  });
+});
+
 describe("what ends after the person left its screen", () => {
   it.each([
     ["a new service", [["new service"]], () => fixtures.callbacks["New service"].onCreated(fixtures.job)],
@@ -465,6 +531,44 @@ describe("what ends after the person left its screen", () => {
     for (const step of steps) press(...step);
     press("payouts");
     act(finish);
+    expectScreen("Payouts list", "payouts");
+  });
+
+  it("does not open another one: a payment", () => {
+    open();
+    press("payouts");
+    press("Payouts list", "onReview");
+    press("clients");
+    act(() => fixtures.callbacks["Payout review"].onRecorded({ amount: 100, jobIds: ["job-1"] }));
+    expectScreen("Clients list", "clients");
+  });
+
+  it.each([
+    ["a deleted service", [["jobs"], ["Jobs list", "onSelect"], ["Job detail", "onArchive"]], "Jobs list"],
+    ["a new house", [["properties"], ["Properties list", "onCreate"], ["New property", "onSaved"]], "Property detail"],
+    ["a new house of a client", [["clients"], ["Clients list", "onSelect"], ["Client detail", "onCreateProperty"],
+      ["New property", "onSaved"]], "Client detail"],
+    ["a house's client", [["properties"], ["Properties list", "onSelect"], ["Property detail", "onLinkClient"],
+      ["Link property to client", "onLinked"]], "Property detail"],
+    ["a deleted house", [["properties"], ["Properties list", "onSelect"], ["Property detail", "onArchive"]], "Properties list"],
+    ["a new client", [["clients"], ["Clients list", "onCreate"], ["Client form", "onSaved"]], "Clients list"],
+    ["a deleted client", [["clients"], ["Clients list", "onSelect"], ["Client detail", "onArchive"]], "Clients list"],
+    ["a new cleaner", [["cleaners"], ["Cleaners list", "onCreate"], ["Cleaner form", "onSave"]], "Cleaner saved"],
+    ["a cleaner's details", [["cleaners"], ["Cleaners list", "onSelect"], ["Cleaner detail", "onEdit"], ["Cleaner form", "onSave"]],
+      "Cleaner saved"],
+    ["a deleted cleaner", [["cleaners"], ["Cleaners list", "onSelect"], ["Cleaner detail", "onArchive"]], "Cleaners list"],
+  ])("opens the next one only for who is still there: %s", async (_what, steps, next) => {
+    let finish;
+    fixtures.save = (record) => new Promise((resolve) => { finish = () => resolve(record); });
+    open();
+    for (const step of steps) press(...step);
+    await act(async () => finish());
+    expectScreen(next);
+
+    press("dashboard");
+    for (const step of steps) press(...step);
+    press("payouts");
+    await act(async () => finish());
     expectScreen("Payouts list", "payouts");
   });
 

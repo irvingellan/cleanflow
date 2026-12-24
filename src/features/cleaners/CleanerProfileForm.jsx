@@ -17,7 +17,6 @@ export function CleanerProfileForm({
   cleaner,
   onBack,
   onSave,
-  onSaved,
 }) {
   const { translate } = useTranslation();
   const isEditing = Boolean(cleaner);
@@ -98,7 +97,7 @@ export function CleanerProfileForm({
     setFormError("");
 
     try {
-      const savedProfile = await onSave(cleaner, {
+      await onSave(cleaner, {
         name,
         phone,
         preferredLanguage: formValues.preferredLanguage,
@@ -109,8 +108,6 @@ export function CleanerProfileForm({
         preferredPaymentMethod: formValues.preferredPaymentMethod,
         paymentContact,
       });
-
-      onSaved(savedProfile);
     } catch {
       setFormError(
         translate(isEditing ? "cleaners.updateError" : "cleaners.createError"),

@@ -8,19 +8,14 @@ export function JobAccessPhotos({ t, jobId, photos, load }) {
   const loadPhoto = useCallback((photoId) => load(jobId, photoId), [jobId, load]);
   const translate = (key, params) => translateInLanguage(t.lang || t.locale?.slice(0, 2), key, params);
 
-  function close() {
-    viewer.trigger.focus();
-    setViewer(null);
-  }
-
   return <div className="hb-access-photos">
     <h4>{t("hb.access.photos")}</h4>
     <div className="access-photo-grid">
       {photos.map((photo) => <AccessPhotoPreview key={photo.id} photo={photo} loadPhoto={loadPhoto}
         translate={translate} onOpen={(src, label, trigger) => setViewer({ src, label, trigger })} />)}
     </div>
-    {viewer && <PhotoLightbox count={1} index={0} getSrc={() => viewer.src} onClose={close}
-      translate={translate} alt={viewer.label}
+    {viewer && <PhotoLightbox count={1} index={0} getSrc={() => viewer.src} getOrigin={() => viewer.trigger.querySelector("img")}
+      onClose={() => setViewer(null)} translate={translate} alt={viewer.label}
       renderActions={() => <span className="photo-lightbox__caption">{viewer.label}</span>} />}
   </div>;
 }

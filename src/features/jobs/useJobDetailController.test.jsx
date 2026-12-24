@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   getJobIssues: vi.fn(),
   getJobOffers: vi.fn(),
   getJobAssignments: vi.fn(),
+  archiveJob: vi.fn(),
+  restoreJob: vi.fn(),
   createManagerPageVisitId: vi.fn(),
   createManagerOperationTracker: vi.fn(),
   trackers: [],
@@ -69,6 +71,8 @@ vi.mock("./jobService.js", async (importOriginal) => ({
   ...(await importOriginal()),
   getJobById: mocks.getJobById,
   subscribeToJob: mocks.subscribeToJob,
+  archiveJob: mocks.archiveJob,
+  restoreJob: mocks.restoreJob,
 }));
 
 import { jobScheduleAvailability } from "./jobScheduleAvailability.js";
@@ -817,6 +821,22 @@ describe("useJobDetailController manager fast path", () => {
     await act(async () => { pending.resolve({ operationalStatus: "COMPLETED" }); await completion; });
     expect(result.current.job).toEqual(otherJob);
     expect(onJobUpdated).toHaveBeenCalledWith({ ...job, operationalStatus: "COMPLETED" });
+  });
+
+  it.each([
+    ["deletion", "archive", mocks.archiveJob, { archivedAt: "now" }],
+    ["restoration", "restore", mocks.restoreJob, { archivedAt: null }],
+  ])("does not reselect an old Job when its %s finishes after a Job switch", async (_what, action, request, change) => {
+    const pending = deferred();
+    request.mockReturnValue(pending.promise);
+    const { result, onJobUpdated } = openController();
+    let ended;
+    act(() => { ended = result.current.actions[action]({ reason: "OTHER" }); });
+    const otherJob = { id: "job-2", operationalStatus: "ASSIGNED" };
+    act(() => result.current.openJob(otherJob));
+    await act(async () => { pending.resolve(change); await ended; });
+    expect(result.current.job).toEqual(otherJob);
+    expect(onJobUpdated).toHaveBeenCalledWith({ ...job, ...change });
   });
 
   it("does not let an old capability response clear a new Job's pending issue", async () => {

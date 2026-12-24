@@ -54,6 +54,16 @@ describe("Notification Inbox", () => {
     expect(within(notice).queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
   });
 
+  it("stops asking for a review approved on this device before the server is asked again", async () => {
+    const reviews = ["a", "b"].map((id) => ({ ...items[0], id, type: "CHECKLIST_READY_FOR_REVIEW", reviewPending: true }));
+    const service = { list: vi.fn().mockResolvedValue({ items: reviews, unreadCount: 2 }) };
+    const { result } = renderHook(() => useNotificationInbox({ role: "MANAGER", sessionKey: "test", service }));
+    await act(async () => {});
+    act(() => result.current.settleReview("a"));
+    expect(result.current.items.map(({ reviewPending }) => reviewPending)).toEqual([false, true]);
+    expect(service.list).toHaveBeenCalledOnce();
+  });
+
   it("filters reads and refreshes its counter only after marking through the server", async () => {
     const service = {
       list: vi.fn().mockResolvedValueOnce({ items, unreadCount: 1, hasOlder: true })
@@ -130,6 +140,16 @@ describe("Notification Inbox", () => {
     await userEvent.click(screen.getByRole("button", { name: "Review checklist" }));
     expect(onPosition).toHaveBeenCalledExactlyOnceWith({ scrollY: 0, filter: "unread" });
     expect(onOpen).toHaveBeenCalledExactlyOnceWith({ kind: "JOB", jobId: "fresh-job" }, { initialFocus: "checklist" });
+  });
+
+  it.each([
+    ["still waiting", true, "Review checklist", true],
+    ["already approved", false, "View checklist", false],
+    ["from a server that does not tell", undefined, "Review checklist", true],
+  ])("asks for a review only while it is due: %s", (_case, reviewPending, label, isMain) => {
+    const item = { ...items[0], type: "CHECKLIST_READY_FOR_REVIEW", reviewPending };
+    render(<NotificationInbox inbox={{ state: "ready", items: [item], loadedUnreadCount: 1, refresh: vi.fn() }} language="en" onOpen={vi.fn()} />);
+    expect(screen.getByRole("button", { name: label }).classList.contains("button--primary")).toBe(isMain);
   });
 
   it("comes back to the same filter and place, with a one-time notice", async () => {

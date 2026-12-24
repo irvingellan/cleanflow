@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { bringIntoView } from "../../components/bringIntoView.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { formatDate } from "../../lib/presentation.js";
@@ -39,6 +40,7 @@ export function ClientReportControls({
   revokeReport = revokeClientReport,
   updateReport = updateClientReport,
   getContact = getClientContact,
+  isMainAction = true,
 }) {
   const { language, translate } = useTranslation();
   const [capability, setCapability] = useState({ state: "LOADING" });
@@ -215,7 +217,7 @@ export function ClientReportControls({
         <>
           {presentationForm}
           <div className="button-row">
-            <button className="button button--primary" type="button" disabled={Boolean(action)} onClick={() => createOrReplace(false)}>
+            <button className={`button button--${isMainAction ? "primary" : "secondary"}`} type="button" disabled={Boolean(action)} onClick={() => createOrReplace(false)}>
               {action === "create" ? translate("clientReport.creating") : translate("clientReport.create")}
             </button>
           </div>
@@ -262,7 +264,7 @@ export function ClientReportControls({
           </div>
           {!contact?.phone && <p className="cf-block__subtitle">{translate("clientReport.noPhone")}</p>}
           {openedChannel && (
-            <div className="completion-confirmation">
+            <div className="completion-confirmation" ref={bringIntoView}>
               <p>{translate("clientReport.confirmSentQuestion")}</p>
               <div className="button-row">
                 <button className="button button--primary" type="button" disabled={Boolean(action)} onClick={() => markSent(openedChannel)}>
@@ -318,7 +320,7 @@ export function ClientReportControls({
       )}
 
       {isReplaceConfirmationVisible && active && (
-        <div className="completion-confirmation">
+        <div className="completion-confirmation" ref={bringIntoView}>
           <p role="alert">{translate("clientReport.replaceWarning")}</p>
           <div className="button-row">
             <button className="button" type="button" disabled={Boolean(action)} onClick={() => setIsReplaceConfirmationVisible(false)}>

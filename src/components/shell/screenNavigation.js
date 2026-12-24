@@ -54,6 +54,22 @@ function historyStep() {
   return window.history.state?.[stepKey] || 0;
 }
 
+/**
+ * A link to a part of the same screen. The browser would add an entry of its own
+ * for it, without a step, which looks like the way back to the first screen.
+ */
+function goToPart(event) {
+  const link = event.target.closest?.('a[href^="#"]');
+  if (!link || event.defaultPrevented) return;
+  event.preventDefault();
+  const part = document.getElementById(link.getAttribute("href").slice(1));
+  if (!part) return;
+  part.scrollIntoView();
+  // The keyboard and screen readers go on from there, as with the browser's own jump.
+  part.tabIndex = -1;
+  part.focus({ preventScroll: true });
+}
+
 /** Once per update: React can close one thing and open another in the same one. */
 function followSoon() {
   if (!browserHistory || isFollowQueued) return;
@@ -166,10 +182,12 @@ export function useBackGesture(fallback, depth) {
     }
 
     window.addEventListener("popstate", onPopState);
+    document.addEventListener("click", goToPart);
     browserHistory = { enter, follow };
     follow();
     return () => {
       window.removeEventListener("popstate", onPopState);
+      document.removeEventListener("click", goToPart);
       clearTimeout(ownStep);
       browserHistory = null;
       screenDepth = 0;

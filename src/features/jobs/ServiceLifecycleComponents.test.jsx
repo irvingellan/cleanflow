@@ -101,6 +101,14 @@ describe("service lifecycle presentation components", () => {
     expect(screen.getByText("No saved update recorded yet")).toBeVisible();
   });
 
+  it.each([
+    ["ASSIGNED", "Stale · needs attention", true],
+    ["COMPLETED", "Closed with the service", false],
+  ])("warns about an old link only while the service is open: %s", (operationalStatus, text, isWarning) => {
+    renderPresentation({ job: { operationalStatus }, capability: { state: "STALE" }, checklistRun: { status: "DRAFT" } });
+    expect(screen.getByText(text).classList.contains("service-checklist-summary__warning")).toBe(isWarning);
+  });
+
   it("does not render cached progress when the latest Run load fails", () => {
     renderPresentation({ runError: true, capabilityError: true, capability: { state: "ACTIVE" }, checklistRun: {
       status: "DRAFT", draft: { progress: { checklist: { total: 18, done: 18, notApplicable: 0, unanswered: 0 } } },
@@ -131,7 +139,7 @@ describe("service lifecycle presentation components", () => {
       ...["UNASSIGNED", "OFFERED", "ASSIGNED", "IN_PROGRESS", "COMPLETED"].map((state) => `stage.${state}`),
       ...["completed", "current", "future", "skipped", "unknown-past"].map((state) => `position.${state}`),
       ...["NONE", "LOADING", "UNKNOWN", "DRAFT", "READY_FOR_REVIEW", "ABANDONED", "SAVED"].map((state) => `checklist.${state}`),
-      ...["NONE", "LOADING", "UNKNOWN", "ACTIVE", "STALE", "REVOKED", "EXPIRED", "UNAVAILABLE"].map((state) => `link.${state}`)];
+      ...["NONE", "LOADING", "UNKNOWN", "ACTIVE", "STALE", "REVOKED", "EXPIRED", "UNAVAILABLE", "CLOSED"].map((state) => `link.${state}`)];
     for (const language of ["en", "pt", "es"]) for (const suffix of keys) {
       const key = `lifecycle.${suffix}`;
       expect(translateInLanguage(language, key, { count: 1, saved: 7, total: 18 })).not.toBe(key);

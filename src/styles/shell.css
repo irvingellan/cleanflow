@@ -120,8 +120,10 @@ body {
   transition: background-color 160ms var(--cf-ease);
 }
 
-.cf-sidebar__primary:hover {
-  background: #e6f5eb;
+@media (hover: hover) {
+  .cf-sidebar__primary:hover {
+    background: #e6f5eb;
+  }
 }
 
 :root[data-theme="dark"] .cf-sidebar__primary {
@@ -129,8 +131,10 @@ body {
   background: var(--cf-brand);
 }
 
-:root[data-theme="dark"] .cf-sidebar__primary:hover {
-  background: var(--cf-brand-hover);
+@media (hover: hover) {
+  :root[data-theme="dark"] .cf-sidebar__primary:hover {
+    background: var(--cf-brand-hover);
+  }
 }
 
 .cf-nav {
@@ -157,9 +161,11 @@ body {
   transition: background-color 140ms var(--cf-ease), color 140ms var(--cf-ease);
 }
 
-.cf-nav-item:hover {
-  color: #fff;
-  background: var(--cf-shell-raised);
+@media (hover: hover) {
+  .cf-nav-item:hover {
+    color: #fff;
+    background: var(--cf-shell-raised);
+  }
 }
 
 .cf-nav-item.is-active {
@@ -237,9 +243,14 @@ body {
   cursor: pointer;
 }
 
-.cf-account-button:hover,
 .cf-account-button[aria-expanded="true"] {
   background: var(--cf-shell-raised);
+}
+
+@media (hover: hover) {
+  .cf-account-button:hover {
+    background: var(--cf-shell-raised);
+  }
 }
 
 .cf-avatar {
@@ -433,9 +444,11 @@ body {
   cursor: pointer;
 }
 
-.cf-account-panel .header-sign-out:hover {
-  border-color: var(--cf-risk-border);
-  background: var(--cf-risk-bg);
+@media (hover: hover) {
+  .cf-account-panel .header-sign-out:hover {
+    border-color: var(--cf-risk-border);
+    background: var(--cf-risk-bg);
+  }
 }
 
 /* Theme switch */
@@ -621,6 +634,7 @@ body {
 /* ---------- Compact: top bar + bottom tabs ---------- */
 .cf-app--compact {
   --cf-topbar: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  --cf-tabbar: calc(max(6px, env(safe-area-inset-bottom)) + 61px);
   padding-top: var(--cf-topbar);
 }
 
@@ -699,6 +713,68 @@ body {
 
 .cf-app--compact .cf-main__inner {
   padding: 18px 16px calc(96px + env(safe-area-inset-bottom));
+}
+
+/* Pull to refresh, in the installed iPhone app. iOS opens a space between the top
+   bar and the page: the mark comes out from behind the bar and stays in its middle.
+   `--pull` is the height of that space in pixels. */
+.cf-pull {
+  --pull: 0;
+  position: fixed;
+  z-index: 39;
+  top: var(--cf-topbar, env(safe-area-inset-top));
+  left: calc(50% - 18px);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--cf-border);
+  border-radius: 50%;
+  color: var(--cf-brand-text);
+  background: var(--cf-surface);
+  pointer-events: none;
+  transform: translateY(min(calc(var(--pull) * 1px - 44px), calc(var(--pull) * 0.5px - 18px)));
+  transition: scale 180ms var(--cf-ease), color 150ms, background-color 150ms, border-color 150ms;
+}
+
+.cf-pull .cf-icon {
+  transform: rotate(calc(var(--pull) * 3deg));
+}
+
+/* Far enough: letting go reads the screen again. */
+.cf-pull:is([data-phase="ready"], [data-phase="reading"]) {
+  border-color: var(--cf-brand);
+  color: var(--cf-on-brand);
+  background: var(--cf-brand);
+}
+
+.cf-pull[data-phase="ready"] {
+  scale: 1.12;
+}
+
+.cf-pull[data-phase="reading"] {
+  transform: translateY(13px);
+  transition: transform 260ms var(--cf-ease), scale 260ms var(--cf-ease);
+}
+
+/* While it reads, part of the space stays open: the mark never covers the title. */
+.cf-main__inner:has(> .cf-pull) {
+  transition: margin-top 260ms var(--cf-ease);
+}
+
+.cf-main__inner:has(> .cf-pull[data-phase="reading"]) {
+  margin-top: 44px;
+}
+
+.cf-pull[data-phase="reading"] .cf-icon {
+  animation: cf-turn 0.8s linear infinite;
+}
+
+/* Back behind the bar, together with the space that closes. */
+.cf-pull[data-phase="rest"] {
+  opacity: 0;
+  transform: translateY(-44px);
+  transition: transform 260ms var(--cf-ease), opacity 200ms;
 }
 
 .cf-tabbar {
@@ -843,6 +919,11 @@ body {
   min-height: 48px;
 }
 
+@keyframes cf-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}
+
 @keyframes cf-fade {
   from { opacity: 0; }
 }
@@ -859,6 +940,12 @@ body {
     animation: none;
   }
 
+  .cf-pull .cf-icon {
+    animation: none !important;
+  }
+
+  .cf-pull,
+  .cf-main__inner:has(> .cf-pull),
   .theme-toggle__thumb,
   .theme-toggle__track {
     transition: none;

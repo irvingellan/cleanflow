@@ -46,6 +46,30 @@ it.each([["en", "Needs review: hours"], ["pt", "Precisa de revisão: horas"], ["
   },
 );
 
+it("keeps the amounts on screen, marked as old, when reading them again fails", async () => {
+  localStorage.setItem("cleanflow-language", "en");
+  const onRefresh = vi.fn();
+  const group = { cleaner: { id: "a", name: "Example Cleaner" }, jobs: [{ id: "job" }], total: 120 };
+  const view = (state) => (
+    <TranslationProvider>
+      <PayoutDirectory payoutGroups={[group]} recentPayouts={[]} onRefresh={onRefresh} formatPrice={String} formatCreatedAt={String} {...state} />
+    </TranslationProvider>
+  );
+  const { rerender } = render(view({ hasError: true, hasLoaded: true }));
+  expect(screen.getByText("Example Cleaner")).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent("Unable to refresh. This is the last information loaded.");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(onRefresh).toHaveBeenCalledOnce();
+
+  rerender(view({ hasLoaded: true, isRefreshing: true }));
+  expect(screen.getByText("Example Cleaner")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
+
+  rerender(view({ hasError: true, hasLoaded: false }));
+  expect(screen.queryByText("Example Cleaner")).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent("Unable to load");
+});
+
 it("reviews one cleaner's exact share of the completed team Job", () => {
   render(<TranslationProvider><PayoutReview cleaner={{ id: "first", name: "Example First" }}
     jobs={[{ id: "team", propertyName: "Example Property", cleanerPayout: 100, payoutShareCents: 3334 }]}

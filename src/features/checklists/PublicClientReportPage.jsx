@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { PhotoLightbox } from "../../components/PhotoLightbox.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
@@ -73,6 +73,8 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
   const photoSrc = useCallback((index) => photoUrl(token, evidenceIds[index] || undefined), [token, photoUrl, evidenceIds]);
   const photoPlaceholder = useCallback((index) => photoUrl(token, evidenceIds[index] || undefined, { thumbnail: true }), [token, photoUrl, evidenceIds]);
   const openViewer = useCallback((index) => setViewerEvidenceId(evidenceIds[index]), [evidenceIds]);
+  const galleryRef = useRef(null);
+  const getOrigin = useCallback((index) => galleryRef.current?.children[index]?.querySelector("img"), []);
 
   useEffect(() => {
     if (viewerIndex < 0) closeViewer();
@@ -179,7 +181,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
         {photos.length > 0 && (
           <section className="client-report__section" id="client-report-photos" tabIndex={-1}>
             <h2><Icon name="camera" size={18} />{translate("clientReport.photosTitle", { count: photos.length })}</h2>
-            <ul className="client-report__gallery">
+            <ul className="client-report__gallery" ref={galleryRef}>
               {photos.map((item, index) => (
                 <li key={item.evidenceId || "single"}>
                   <button type="button" className="client-report__thumb" onClick={() => openViewer(index)}
@@ -241,7 +243,7 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
         )}
       </article>
       {viewerIndex >= 0 && (
-        <PhotoLightbox count={photos.length} index={viewerIndex} getSrc={photoSrc} getPlaceholderSrc={photoPlaceholder} onIndexChange={openViewer}
+        <PhotoLightbox count={photos.length} index={viewerIndex} getSrc={photoSrc} getPlaceholderSrc={photoPlaceholder} getOrigin={getOrigin} onIndexChange={openViewer}
           onClose={closeViewer} translate={translate} alt={translate("clientReport.savedEvidence")} />
       )}
     </main>

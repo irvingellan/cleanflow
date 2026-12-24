@@ -30,6 +30,8 @@ function App({ start = ["home"] }) {
       <button type="button" onClick={() => setPath(["home"])}>go home</button>
       <button type="button" onClick={() => setPhotoOpen(true)}>open photo</button>
       {current === "record" && <BackButton onClick={() => setPath(path.slice(0, -1))} />}
+      <a href="#end">go to the end</a>
+      <section id="end">the end</section>
       {isPhotoOpen && <Photo onClose={() => setPhotoOpen(false)} />}
     </main>
   );
@@ -101,6 +103,20 @@ describe("the phone's back gesture", () => {
 
     expect(ask).toHaveBeenCalledTimes(1);
     expect(history.position()).toBe(1);
+  });
+
+  it("stays on the screen when a link goes to another part of it", () => {
+    render(<App start={["home", "record"]} />);
+    const end = document.getElementById("end");
+    end.scrollIntoView = vi.fn();
+
+    history.follow(screen.getByRole("link", { name: "go to the end" }));
+    expect(shown()).toBe("record");
+    expect(end.scrollIntoView).toHaveBeenCalledOnce();
+    expect(end).toHaveFocus();
+
+    history.step(-1);
+    expect(shown()).toBe("home");
   });
 
   it("stops listening when the app is closed", () => {

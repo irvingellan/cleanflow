@@ -6,6 +6,7 @@ import { CleanerDirectory } from "../features/cleaners/CleanerDirectory.jsx";
 import { ClientDirectory } from "../features/clients/ClientDirectory.jsx";
 import { createJobListFilters } from "../features/jobs/jobListFilters.js";
 import { JobsPage } from "../features/jobs/JobsPage.jsx";
+import { PropertyDirectory } from "../features/properties/PropertyDirectory.jsx";
 
 const record = { id: "a", name: "Example", propertyName: "Example", active: true, operationalStatus: "ASSIGNED" };
 
@@ -18,6 +19,7 @@ const lists = [
   )],
   ["cleaners", "Unable to load cleaners.", (items, props) => <CleanerDirectory cleaners={items} {...props} />],
   ["clients", "Unable to load clients.", (items, props) => <ClientDirectory clients={items} {...props} />],
+  ["properties", "Unable to load properties.", (items, props) => <PropertyDirectory properties={items} {...props} />],
 ];
 
 function renderList(list, items, onRetry) {

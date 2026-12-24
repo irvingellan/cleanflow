@@ -62,6 +62,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView,
     homeNoticeRequest,
     currentView,
+    isStillOpen,
     jobDetailOrigin,
     setJobDetailOrigin,
     jobDetailInitialFocus,
@@ -117,6 +118,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     isLoading: isLoadingJobs,
     isRefreshing: isRefreshingJobs,
     hasError: hasJobError,
+    refresh: refreshJobs,
     retry: retryJobs,
     filters: jobListFilters,
     cleaners: jobFilterCleaners,
@@ -250,6 +252,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       pendingHoursJobs, missingAgreementJobs,
       recentPayouts,
       isLoading: isLoadingPayouts,
+      isRefreshing: isRefreshingPayouts,
+      hasLoaded: hasLoadedPayouts,
       hasError: hasPayoutsError,
       refresh: refreshPayouts,
     },
@@ -270,7 +274,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     directory: {
       properties,
       isLoading: isLoadingProperties,
+      isRefreshing: isRefreshingProperties,
       hasError: hasPropertyError,
+      retry: retryProperties,
     },
     selection: {
       selectedProperty,
@@ -293,10 +299,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     pageStates: {
       dashboard: { isLoading: isLoadingDashboard, hasError: hasDashboardError },
       jobs: { isLoading: isLoadingJobs || isRefreshingJobs, hasError: hasJobError },
-      properties: { isLoading: isLoadingProperties, hasError: hasPropertyError },
+      properties: { isLoading: isLoadingProperties || isRefreshingProperties, hasError: hasPropertyError },
       clients: { isLoading: isLoadingClients || isRefreshingClients, hasError: hasClientsError },
       cleaners: { isLoading: isLoadingDirectoryCleaners || isRefreshingDirectoryCleaners, hasError: hasDirectoryCleanersError },
-      payouts: { isLoading: isLoadingPayouts, hasError: hasPayoutsError },
+      payouts: { isLoading: isLoadingPayouts || isRefreshingPayouts, hasError: hasPayoutsError },
     },
   });
 
@@ -482,8 +488,11 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   }
 
   function showRecordedPayout(payout) {
+    const isBackOnList = currentView.current === "payout-list";
+    if (!isStillOpen() && !isBackOnList) return;
     recordPayoutComplete(payout);
-    setView("payout-list");
+    if (isBackOnList) refreshPayouts(); // It was read before the payment was recorded.
+    else setView("payout-list");
   }
 
   function showClients() {
@@ -656,6 +665,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
 
   // A checklist opened straight from a notice goes back to where the manager was.
   function leaveChecklistReview(approved = false) {
+    if (approved && checklistReview?.noticeId) inbox.settleReview(checklistReview.noticeId);
     if (checklistReview?.origin === "inbox") returnToInbox(approved ? "inbox.checklistApproved" : null);
     else showDashboard();
   }
@@ -678,7 +688,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         }
         if (presentation?.initialFocus === "checklist") {
           // The review screen opens at once; it falls back to the service if there is no checklist.
-          setChecklistReview({ jobId: job.id, origin: fromInbox ? "inbox" : "dashboard" });
+          setChecklistReview({ jobId: job.id, origin: fromInbox ? "inbox" : "dashboard", noticeId: presentation.noticeId });
           setView("checklist-run");
         }
         return true;
@@ -696,9 +706,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       const result = await inbox.open(item.id);
       if (!canNavigate()) return;
       if (result?.state === "opened") {
-        const opened = await openInboxTarget(result.destination,
-          { CLEANER_INTERESTED: { initialFocus: "interest" }, CHECKLIST_READY_FOR_REVIEW: { initialFocus: "checklist" } }[item.type],
-          canNavigate);
+        const opened = await openInboxTarget(result.destination, {
+          CLEANER_INTERESTED: { initialFocus: "interest" },
+          CHECKLIST_READY_FOR_REVIEW: { initialFocus: "checklist", noticeId: item.id },
+        }[item.type], canNavigate);
         if (opened !== false) return;
       }
     } catch {
@@ -888,6 +899,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           missingAgreementJobs={missingAgreementJobs}
           recentPayouts={recentPayouts}
           isLoadingPayouts={isLoadingPayouts}
+          isRefreshingPayouts={isRefreshingPayouts}
+          hasLoadedPayouts={hasLoadedPayouts}
           hasPayoutsError={hasPayoutsError}
           paidPayoutSummary={paidPayoutSummary}
           refreshPayouts={refreshPayouts}
@@ -929,7 +942,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           view={view}
           properties={properties}
           isLoadingProperties={isLoadingProperties}
+          isRefreshingProperties={isRefreshingProperties}
           hasPropertyError={hasPropertyError}
+          retryProperties={retryProperties}
           openProperty={openProperty}
           showNewProperty={showNewProperty}
           canManageExcludedRecords={canManageExcludedRecords}
@@ -942,6 +957,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           saveProperty={saveProperty}
           clearProperty={clearProperty}
           setView={setView}
+          isStillOpen={isStillOpen}
           selectProperty={selectProperty}
           selectedProperty={selectedProperty}
           showEditProperty={showEditProperty}
@@ -962,8 +978,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           selectedProperty={selectedProperty}
           properties={properties}
           isLoadingProperties={isLoadingProperties}
-          hasPropertyError={hasPropertyError}
+          // A new service can still choose from a list that only failed to refresh.
+          hasPropertyError={hasPropertyError && properties.length === 0}
           setView={setView}
+          isStillOpen={isStillOpen}
           returnToJobs={returnToJobs}
           leaveNewJob={leaveNewJob}
           openCreatedJob={openCreatedJob}
@@ -972,6 +990,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           jobs={jobs}
           isLoadingJobs={isLoadingJobs}
           hasJobError={hasJobError}
+          refreshJobs={refreshJobs}
           retryJobs={retryJobs}
           showNewJob={showNewJob}
           showPasteSchedule={showPasteSchedule}
@@ -1076,6 +1095,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           directoryCleaners={directoryCleaners}
           isLoadingDirectoryCleaners={isLoadingDirectoryCleaners}
           hasDirectoryCleanersError={hasDirectoryCleanersError}
+          isRefreshingDirectoryCleaners={isRefreshingDirectoryCleaners}
           retryCleaners={retryCleaners}
           openCleaner={openCleaner}
           showNewCleaner={showNewCleaner}
@@ -1094,6 +1114,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           restoreCleanerRecord={restoreCleanerRecord}
           saveCleaner={saveCleaner}
           setView={setView}
+          isStillOpen={isStillOpen}
           showCleanerDetail={showCleanerDetail}
           savedCleaner={savedCleaner}
         />
@@ -1103,6 +1124,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           clients={clients}
           isLoadingClients={isLoadingClients}
           hasClientsError={hasClientsError}
+          isRefreshingClients={isRefreshingClients}
           retryClients={retryClients}
           showNewClient={showNewClient}
           openClient={openClient}
@@ -1125,6 +1147,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           restoreClientRecord={restoreClientRecord}
           showJobsForClient={showJobsForClient}
           setView={setView}
+          isStillOpen={isStillOpen}
           saveClientEdit={saveClientEdit}
           saveClient={saveClient}
         />

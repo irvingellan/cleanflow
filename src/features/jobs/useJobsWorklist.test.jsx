@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { returnToAppAfter } from "../../test/returnToApp.js";
 import { useJobsWorklist } from "./useJobsWorklist.js";
 
 const mocks = vi.hoisted(() => ({ getJobs: vi.fn(), getAllCleaners: vi.fn() }));
@@ -151,6 +152,65 @@ describe("Services pane worklist queries", () => {
     act(() => result.current.setFilters((current) => ({ ...current, status: "completed" })));
     rerender({ view: "job-list", preserveLoadedJobs: false });
     expect(result.current).toMatchObject({ isLoading: true, isRefreshing: false });
+  });
+
+  describe("coming back to the app", () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+    afterEach(() => vi.useRealTimers());
+
+    async function openList(firstPage) {
+      mocks.getJobs.mockResolvedValueOnce(firstPage);
+      const hook = renderHook((props) => useJobsWorklist(props), { initialProps: { view: "job-list" } });
+      await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+      return hook;
+    }
+
+    it("shows the list as it is now, without blanking it", async () => {
+      const { result } = await openList(page("finished-meanwhile"));
+      const refresh = deferred();
+      mocks.getJobs.mockReturnValueOnce(refresh.promise);
+      await returnToAppAfter(10 * 60_000);
+      expect(result.current).toMatchObject({ isLoading: false, isRefreshing: true, jobs: [{ id: "finished-meanwhile" }] });
+      await act(async () => refresh.resolve(page("open-now")));
+      expect(result.current).toMatchObject({ isRefreshing: false, jobs: [{ id: "open-now" }] });
+      expect(mocks.getJobs).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the pages the manager had already loaded", async () => {
+      const { result } = await openList(page("first", "cursor"));
+      mocks.getJobs.mockResolvedValueOnce(page("second"));
+      await act(async () => result.current.loadMore());
+      mocks.getJobs.mockResolvedValueOnce(page("first", "cursor"));
+      await returnToAppAfter(10 * 60_000);
+      expect(mocks.getJobs).toHaveBeenCalledTimes(3);
+      expect(result.current.jobs.map(({ id }) => id)).toEqual(["first", "second"]);
+
+      // Asking for it by hand starts over, as before.
+      mocks.getJobs.mockResolvedValueOnce(page("first", "cursor"));
+      await act(async () => result.current.retry());
+      expect(result.current.jobs.map(({ id }) => id)).toEqual(["first"]);
+    });
+
+    it("reads nothing while the list is not on screen", async () => {
+      const { rerender } = await openList(page("one"));
+      rerender({ view: "dashboard" });
+      await returnToAppAfter(10 * 60_000);
+      expect(mocks.getJobs).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("starts the list over when asked, also after a page that failed", async () => {
+    mocks.getJobs.mockResolvedValueOnce(page("first", "cursor"));
+    const { result } = renderHook(() => useJobsWorklist({ view: "job-list" }));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    mocks.getJobs.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => result.current.loadMore());
+    expect(result.current.hasError).toBe(true);
+
+    mocks.getJobs.mockResolvedValueOnce(page("newest", "cursor"));
+    await act(async () => result.current.refresh());
+    expect(mocks.getJobs).toHaveBeenLastCalledWith(expect.any(Object), { includeArchived: false });
+    expect(result.current).toMatchObject({ hasError: false, jobs: [{ id: "newest" }] });
   });
 
   it("does not load a hidden pane for Jobs opened from other surfaces", () => {

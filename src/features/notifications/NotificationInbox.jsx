@@ -152,6 +152,10 @@ export function useNotificationInbox({ role, sessionKey, service = notificationI
     ...data, items, refresh,
     loadOlder: () => data.nextCursor && load(data.nextCursor),
     mark: (id) => action("mark", id), open: (id) => action("open", id),
+    // Approved on this device: the Home stops asking before the next list arrives.
+    settleReview: (id) => setSnapshot((previous) => ({
+      ...previous, items: previous.items.map((item) => item.id === id ? { ...item, reviewPending: false } : item),
+    })),
     respondToReschedule: role === "CLEANER" ? respondToReschedule : null,
   };
 }
@@ -295,6 +299,7 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
               ? [formatDate(automatic.scheduledDate, null, language), automatic.scheduledStart].filter(Boolean).join(" · ")
               : null;
             const decision = item.reschedule?.state;
+            const isReviewed = item.reviewPending === false;
             return (
               <li key={item.id} className={`cf-notice cf-tone--${look.tone}${item.read ? "" : " is-unread"}`}>
                 <span className="cf-notice__icon" aria-hidden="true"><Icon name={look.icon} size={20} /></span>
@@ -318,8 +323,8 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
                   {!item.openable && !removedLabel && decision !== "DECLINED" && <p className="cf-notice__unavailable">{t(item.type === "PUSH_TEST" ? "inbox.testNotice" : "inbox.targetUnavailable")}</p>}
                 </div>
                 <div className="cf-notice__actions">
-                  {item.openable && <button type="button" className={`button${item.read ? "" : " button--primary"}`} disabled={busyId !== null} onClick={() => act("open", item.id)}>
-                    {t(look.action)}
+                  {item.openable && <button type="button" className={`button${item.read || isReviewed ? "" : " button--primary"}`} disabled={busyId !== null} onClick={() => act("open", item.id)}>
+                    {t(isReviewed ? "inbox.action.viewChecklist" : look.action)}
                   </button>}
                   {!item.read && <button type="button" className="button button--text" disabled={busyId !== null} onClick={() => act("mark", item.id)}>{t("inbox.markRead")}</button>}
                 </div>

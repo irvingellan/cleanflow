@@ -1,7 +1,10 @@
+import { useEffect, useRef } from "react";
 import { NotificationInbox } from "../../notifications/NotificationInbox.jsx";
 import { notificationInboxEnabled } from "../../notifications/notificationInboxMode.js";
 import { Dashboard } from "../../dashboard/Dashboard.jsx";
 import { useDashboardEarnings } from "../../dashboard/useDashboardEarnings.js";
+import { useReturnRefresh } from "../../../lib/returnRefresh.js";
+import { PullToRefresh } from "../PullToRefresh.jsx";
 
 /** The home screens of the manager application: the Inbox and the Dashboard. */
 export function HomeViews({
@@ -25,21 +28,40 @@ export function HomeViews({
   setView,
   showWeeklyCloseFor,
 }) {
+  const isHome = view === "dashboard";
   // Earnings read only after the dashboard's own read has landed, so the queue
   // a manager acts on always loads first.
-  const earnings = useDashboardEarnings({ enabled: view === "dashboard" && Boolean(dashboardData) });
+  const earnings = useDashboardEarnings({ enabled: isHome && Boolean(dashboardData) });
   const refreshHome = () => {
     refreshDashboard();
     earnings.reload();
+    void inbox.refresh();
   };
+  // The notices already read themselves again on the way back to the app.
+  useReturnRefresh(() => {
+    refreshDashboard();
+    earnings.refresh();
+  }, isHome);
+  // The app reads the notices once on arrival. Coming back to Home reads them again,
+  // so a review approved meanwhile leaves the list.
+  const wasHome = useRef(true);
+  const refreshNotices = inbox.refresh;
+  useEffect(() => {
+    if (isHome && !wasHome.current) void refreshNotices();
+    wasHome.current = isHome;
+  }, [isHome, refreshNotices]);
   return (
     <>
       {notificationInboxEnabled() && view === "notification-inbox" && (
-        <NotificationInbox inbox={inbox} language={language} onBack={showDashboard} onOpen={openInboxTarget}
-          restore={inboxReturn} onRestored={clearInboxReturn} onPosition={rememberInboxPosition} />
+        <>
+          <PullToRefresh onRefresh={inbox.refresh} />
+          <NotificationInbox inbox={inbox} language={language} onBack={showDashboard} onOpen={openInboxTarget}
+            restore={inboxReturn} onRestored={clearInboxReturn} onPosition={rememberInboxPosition} />
+        </>
       )}
 
-      {view === "dashboard" && (
+      {isHome && <PullToRefresh onRefresh={refreshHome} isRefreshing={isLoadingDashboard} />}
+      {isHome && (
         <Dashboard
           dashboardData={dashboardData}
           isLoading={isLoadingDashboard}

@@ -50,6 +50,10 @@ export function useManagerNavigation() {
     homeNoticeRequest.current += 1;
   }
   useEffect(() => () => { homeNoticeRequest.current += 1; }, []);
+  // A save or a removal can answer after the person went somewhere else. What it does
+  // next asks this first: true while the screen that started it is still the open one.
+  const visit = homeNoticeRequest.current;
+  const isStillOpen = () => homeNoticeRequest.current === visit;
   const [jobDetailOrigin, setJobDetailOrigin] = useState("jobs");
   const [jobDetailInitialFocus, setJobDetailInitialFocus] = useState(null);
   const [jobsScrollRestore, setJobsScrollRestore] = useState(null);
@@ -93,6 +97,7 @@ export function useManagerNavigation() {
     setView,
     homeNoticeRequest,
     currentView,
+    isStillOpen,
     jobDetailOrigin,
     setJobDetailOrigin,
     jobDetailInitialFocus,

@@ -1,6 +1,7 @@
 import { PayoutDirectory, PayoutReview } from "../../payouts/PayoutViews.jsx";
 import { WeeklyClosePreview } from "../../weekly-close/WeeklyClosePreview.jsx";
 import { formatCreatedAt, formatDate, formatPrice } from "../../../lib/presentation.js";
+import { PullToRefresh } from "../PullToRefresh.jsx";
 
 /** The payout screens of the manager application: weekly close, list and review. */
 export function PayoutViews({
@@ -10,6 +11,8 @@ export function PayoutViews({
   pendingHoursJobs, missingAgreementJobs,
   recentPayouts,
   isLoadingPayouts,
+  isRefreshingPayouts,
+  hasLoadedPayouts,
   hasPayoutsError,
   paidPayoutSummary,
   refreshPayouts,
@@ -31,6 +34,7 @@ export function PayoutViews({
         <WeeklyClosePreview onBack={showPayouts} initialSelection={weeklyCloseSelection} onOpenJob={openWeeklyCloseJob} />
       )}
 
+      {view === "payout-list" && <PullToRefresh onRefresh={refreshPayouts} isRefreshing={isLoadingPayouts || isRefreshingPayouts} />}
       {view === "payout-list" && (
         <PayoutDirectory
           payoutGroups={payoutGroups}
@@ -38,6 +42,8 @@ export function PayoutViews({
           missingAgreementJobs={missingAgreementJobs}
           recentPayouts={recentPayouts}
           isLoading={isLoadingPayouts}
+          isRefreshing={isRefreshingPayouts}
+          hasLoaded={hasLoadedPayouts}
           hasError={hasPayoutsError}
           paidSummary={paidPayoutSummary}
           onRefresh={refreshPayouts}

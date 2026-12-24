@@ -1,6 +1,5 @@
 export default {
   en: {
-  "checklists.savedEvidence": "Saved evidence",
   "checklists.photoForRequirement": "Photo for {requirement}",
   "checklists.photoLoading": "Loading saved photo…",
   "checklists.photoUnavailable": "Saved photo is unavailable.",
@@ -178,7 +177,6 @@ export default {
   "devCenter.deliveryStatusUNKNOWN": "Unknown delivery outcome",
   },
   pt: {
-  "checklists.savedEvidence": "Evidência salva",
   "checklists.photoForRequirement": "Foto de {requirement}",
   "checklists.photoLoading": "Carregando foto salva…",
   "checklists.photoUnavailable": "A foto salva não está disponível.",
@@ -356,7 +354,6 @@ export default {
   "devCenter.deliveryStatusUNKNOWN": "Resultado de entrega desconhecido",
   },
   es: {
-  "checklists.savedEvidence": "Evidencia guardada",
   "checklists.photoForRequirement": "Foto de {requirement}",
   "checklists.photoLoading": "Cargando foto guardada…",
   "checklists.photoUnavailable": "La foto guardada no está disponible.",
