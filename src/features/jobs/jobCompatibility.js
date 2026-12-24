@@ -145,6 +145,18 @@ export function normalizeJobRecord(data = {}, id) {
   return job;
 }
 
+/** Fields in one order, so that two copies of a record read the same. Timestamps and dates write their value. */
+function recordContent(record) {
+  return JSON.stringify(record, (_key, value) => (value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([first], [second]) => (first < second ? -1 : 1)))
+    : value));
+}
+
+/** Two copies of the same Job, with nothing changed between them. */
+export function isSameJobRecord(first, second) {
+  return first?.id === second?.id && recordContent(first) === recordContent(second);
+}
+
 export function buildCurrentJobCreateData({
   organizationId,
   propertyId,

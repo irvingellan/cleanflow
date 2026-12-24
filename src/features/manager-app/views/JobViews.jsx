@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ChecklistRunDetail } from "../../checklists/ChecklistRunDetail.jsx";
-import { StateCard } from "../../../components/UiPrimitives.jsx";
+import { BackButton, StateCard } from "../../../components/UiPrimitives.jsx";
 import { JobDetail } from "../../jobs/JobDetail.jsx";
 import { CreateCleaningForm } from "../../jobs/JobForm.jsx";
 import { JobsPage } from "../../jobs/JobsPage.jsx";
@@ -18,18 +18,23 @@ export function JobViews({
   hasPropertyError,
   setView,
   returnToJobs,
+  leaveNewJob,
+  openCreatedJob,
   openJob,
   openRelatedJob,
   jobs,
   isLoadingJobs,
   hasJobError,
+  retryJobs,
   showNewJob,
   jobListFilters,
   cleaners,
   jobFilterCleaners,
+  loadedCleanerNames,
   setJobListFilters,
   hasMoreJobs,
   isLoadingMoreJobs,
+  isRefreshingJobs,
   loadMoreJobs,
   jobsScrollRestore,
   setJobsScrollRestore,
@@ -114,7 +119,7 @@ export function JobViews({
   returnToJobDetail,
   returnToInbox,
   leaveChecklistReview,
-  recordOffersCreated,
+  showSentOffers,
   showPasteSchedule,
   openPastedJob,
 }) {
@@ -125,6 +130,11 @@ export function JobViews({
     showPasteSchedule();
   }
 
+  function leaveChecklist() {
+    if (leaveChecklistReview) leaveChecklistReview(false);
+    else setView("job-detail");
+  }
+
   return (
     <>
       {view === "create-cleaning" && (
@@ -133,8 +143,8 @@ export function JobViews({
           properties={properties}
           isLoadingProperties={isLoadingProperties}
           hasPropertyError={hasPropertyError}
-          onBack={selectedProperty ? () => setView("property-detail") : returnToJobs}
-          onCreated={openJob}
+          onBack={selectedProperty ? () => setView("property-detail") : leaveNewJob}
+          onCreated={openCreatedJob}
           onPasteSchedule={openPasteSchedule}
         />
       )}
@@ -146,7 +156,7 @@ export function JobViews({
           hasPropertyError={hasPropertyError}
           actorUid={currentUid}
           draft={pastedDraft}
-          onBack={returnToJobs}
+          onBack={leaveNewJob}
           onOpenJob={openPastedJob}
         />
       )}
@@ -156,6 +166,7 @@ export function JobViews({
           jobs={jobs}
           isLoading={isLoadingJobs}
           hasError={hasJobError}
+          onRetry={retryJobs}
           onSelect={openJob}
           onCreate={showNewJob}
           onPasteSchedule={openPasteSchedule}
@@ -168,6 +179,7 @@ export function JobViews({
           onClearFilters={() => setJobListFilters(createJobListFilters())}
           hasMore={hasMoreJobs}
           isLoadingMore={isLoadingMoreJobs}
+          isRefreshing={isRefreshingJobs}
           onLoadMore={loadMoreJobs}
           restoreScroll={jobsScrollRestore}
           onScrollRestored={() => setJobsScrollRestore(null)}
@@ -181,13 +193,14 @@ export function JobViews({
       {view === "job-detail" && selectedJob && (
         <div className={`cf-split${showServicesPane ? " cf-split--with-list" : ""}`}>
           {showServicesPane && (
-            <aside className="cf-split__list" aria-label={translate("navigation.jobs")}>
+            <aside className="cf-split__list" data-scroll-pane="" aria-label={translate("navigation.jobs")}>
             <JobsPage
               variant="pane"
               selectedJobId={selectedJob.id}
               jobs={jobs}
               isLoading={isLoadingJobs}
               hasError={hasJobError}
+              onRetry={retryJobs}
               onSelect={openJob}
               onCreate={showNewJob}
               filters={jobListFilters}
@@ -199,6 +212,7 @@ export function JobViews({
               onClearFilters={() => setJobListFilters(createJobListFilters())}
               hasMore={hasMoreJobs}
               isLoadingMore={isLoadingMoreJobs}
+              isRefreshing={isRefreshingJobs}
               onLoadMore={loadMoreJobs}
               currentUid={currentUid}
               canManageExcluded={canManageExcludedRecords}
@@ -207,12 +221,13 @@ export function JobViews({
             />
             </aside>
           )}
-          <div className="cf-split__detail">
+          <div className="cf-split__detail" data-stage-focus={showServicesPane ? "" : undefined}>
         <JobDetail
           job={selectedJob}
           initialFocus={jobDetailInitialFocus}
           property={properties.find((candidate) => candidate.id === selectedJob.propertyId) || null}
           knownCleaners={directoryCleaners}
+          loadedCleanerNames={loadedCleanerNames}
           availableCleaners={cleaners}
           isLoadingCleaners={isLoadingCleaners}
           hasCleanerError={hasCleanerError}
@@ -247,6 +262,7 @@ export function JobViews({
             "cleaner-agenda": returnToCleanerAgenda,
             "weekly-close": returnToWeeklyClose,
             "paste-schedule": showPasteSchedule,
+            "new-job": leaveNewJob,
           }[jobDetailOrigin] ?? returnToJobs}
           onOfferToCleaners={showOfferCleaners}
           onRefreshOffers={refreshJobOffers}
@@ -290,7 +306,10 @@ export function JobViews({
       )}
 
       {view === "checklist-run" && selectedJob && !checklistRun && (
-        <StateCard message={translate("checklists.loading")} status="status" />
+        <section className="panel checklist-run">
+          <BackButton onClick={leaveChecklist} />
+          <StateCard message={translate("checklists.loading")} status="status" />
+        </section>
       )}
 
       {view === "checklist-run" && selectedJob && checklistRun && (
@@ -304,7 +323,7 @@ export function JobViews({
           onApproveAndComplete={approveChecklistRun}
           onSubmitForReview={submitChecklistRunForReview}
           onAbandonAndComplete={abandonChecklistRunAndCompleteJob}
-          onBack={leaveChecklistReview ? () => leaveChecklistReview(false) : () => setView("job-detail")}
+          onBack={leaveChecklist}
           onApproved={leaveChecklistReview ? () => leaveChecklistReview(true) : undefined}
         />
       )}
@@ -322,10 +341,7 @@ export function JobViews({
           property={properties.find((candidate) => candidate.id === selectedJob.propertyId) || null}
           onBack={returnToJobDetail}
           onOpenJob={openRelatedJob}
-          onSent={(count, updatedJob) => {
-            recordOffersCreated(count, updatedJob);
-            returnToJobDetail();
-          }}
+          onSent={showSentOffers}
         />
       )}
 

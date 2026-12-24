@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../Icon.jsx";
+import { scrollPageToTop } from "./pageScroll.js";
+import { ScreenStage } from "./ScreenStage.jsx";
+import { markNavigation, useCloseOnBack } from "./screenNavigation.js";
 import { useMediaQuery } from "./useMediaQuery.js";
 
 export const compactShellQuery = "(max-width: 719px)";
@@ -12,6 +15,8 @@ export const compactShellQuery = "(max-width: 719px)";
  * - 720–1099 px: the same sidebar as an icon rail with short labels.
  * - <720 px: top bar + bottom tabs (first destinations) + "More" sheet.
  * Only one navigation landmark is rendered at a time.
+ *
+ * `screen`, `record`, `level` and `home` name the open screen for ScreenStage.
  */
 export function AppShell({
   brandName,
@@ -25,6 +30,10 @@ export function AppShell({
   closeLabel,
   mobileTabKeys = [],
   width = "standard",
+  screen,
+  record,
+  level = 0,
+  home,
   children,
 }) {
   const isCompact = useMediaQuery(compactShellQuery);
@@ -33,6 +42,18 @@ export function AppShell({
   const accountRef = useRef(null);
   const accountButtonRef = useRef(null);
   const panelId = useId();
+
+  function closeAccount() {
+    // The focus must not stay on a control that is no longer on screen.
+    if (accountRef.current?.contains(document.activeElement)) accountButtonRef.current?.focus();
+    setIsAccountOpen(false);
+  }
+
+  // What was open over the old screen, which the browser's Back can change under it.
+  useEffect(() => {
+    closeAccount();
+    setIsMoreOpen(false);
+  }, [screen, record]);
 
   useEffect(() => {
     if (!isAccountOpen) return undefined;
@@ -64,6 +85,9 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [isMoreOpen]);
 
+  useCloseOnBack(closeAccount, isCompact && isAccountOpen);
+  useCloseOnBack(() => setIsMoreOpen(false), isCompact && isMoreOpen);
+
   const tabItems = items.filter((item) => mobileTabKeys.includes(item.key));
   const moreItems = items.filter((item) => !mobileTabKeys.includes(item.key));
   const isMoreActive = moreItems.some((item) => item.active);
@@ -71,6 +95,8 @@ export function AppShell({
   function choose(item) {
     setIsMoreOpen(false);
     setIsAccountOpen(false);
+    // The item that is already open goes back to the top of its page.
+    markNavigation("menu", { onUnused: scrollPageToTop });
     item.onSelect();
   }
 
@@ -98,7 +124,7 @@ export function AppShell({
       className={`cf-nav-item cf-nav-item--inbox${inbox.active ? " is-active" : ""}`}
       type="button"
       aria-current={inbox.active ? "page" : undefined}
-      onClick={() => { setIsMoreOpen(false); inbox.onSelect(); }}
+      onClick={() => choose(inbox)}
     >
       <span className="cf-nav-item__icon"><Icon name="inbox" size={20} />{inbox.badge}</span>
       <span className="cf-nav-item__label">
@@ -170,7 +196,7 @@ export function AppShell({
         <div className="cf-account-panel__identity">
           <span className="cf-avatar cf-avatar--large" aria-hidden="true">{account.initials}</span>
           <span><strong>{account.name}</strong>{account.detail && <span>{account.detail}</span>}</span>
-          <button className="cf-icon-button" type="button" aria-label={closeLabel} onClick={() => setIsAccountOpen(false)}>
+          <button className="cf-icon-button" type="button" aria-label={closeLabel} onClick={closeAccount}>
             <Icon name="x" />
           </button>
         </div>
@@ -179,7 +205,7 @@ export function AppShell({
       {isCompact && isAccountOpen && <div className="cf-scrim" aria-hidden="true" onClick={() => setIsAccountOpen(false)} />}
 
       <main className={`cf-main cf-main--${width}`}>
-        <div className="cf-main__inner">{children}</div>
+        <ScreenStage className="cf-main__inner" screen={screen} record={record} level={level} home={home}>{children}</ScreenStage>
       </main>
 
       {isCompact && (
@@ -201,7 +227,7 @@ export function AppShell({
               className={`cf-tab${inbox.active ? " is-active" : ""}`}
               type="button"
               aria-current={inbox.active ? "page" : undefined}
-              onClick={() => { setIsMoreOpen(false); inbox.onSelect(); }}
+              onClick={() => choose(inbox)}
             >
               <span className="cf-tab__icon"><Icon name="inbox" size={22} />{inbox.badge}</span>
               <span>{inbox.shortLabel || inbox.label}</span>

@@ -144,6 +144,48 @@ describe("useJobDetailController reschedule readback", () => {
   });
 });
 
+describe("useJobDetailController live copy of the Job", () => {
+  const at = (seconds) => ({ seconds, nanoseconds: 0 });
+  const job = {
+    id: "job-a", schemaVersion: 2, operationalStatus: "ASSIGNED", assignedCleanerIds: ["ana"], createdAt: at(10),
+    scheduleConfirmation: { revision: 1, byCleaner: { ana: { state: "PENDING" } } },
+  };
+
+  async function openWithListener() {
+    const onJobUpdated = vi.fn();
+    const hook = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated }));
+    act(() => hook.result.current.openJob(job));
+    await waitFor(() => expect(hook.result.current.detail.isLoadingChecklistRun).toBe(false));
+    return { ...hook, onJobUpdated, receive: mocks.subscribeToJob.mock.lastCall[1] };
+  }
+
+  it("does not load the service again when the live copy says the same", async () => {
+    const { result, receive, onJobUpdated } = await openWithListener();
+    // The same content in another order, as the server may send it.
+    const copy = Object.fromEntries(Object.entries(structuredClone(job)).reverse());
+    act(() => receive(copy));
+
+    expect(result.current.detail).toMatchObject({ isLoadingChecklistRun: false, isLoadingOffers: false, isLoadingAssignments: false });
+    [mocks.getJobOffers, mocks.getJobIssues, mocks.getJobAssignments, mocks.getChecklistRun, mocks.getChecklistCapability]
+      .forEach((read) => expect(read).toHaveBeenCalledTimes(1));
+    expect(onJobUpdated).toHaveBeenLastCalledWith(copy); // the list may hold an older copy
+  });
+
+  it.each([
+    ["status", { operationalStatus: "IN_PROGRESS" }],
+    ["nested value", { scheduleConfirmation: { revision: 1, byCleaner: { ana: { state: "CONFIRMED" } } } }],
+    ["time", { createdAt: at(11) }],
+    ["removed field", { scheduleConfirmation: undefined }],
+  ])("loads it again when the live copy brings another %s", async (_what, change) => {
+    const { result, receive } = await openWithListener();
+    act(() => receive({ ...job, ...change }));
+
+    expect(result.current.job).toEqual({ ...job, ...change });
+    await waitFor(() => expect(mocks.getChecklistRun).toHaveBeenCalledTimes(2));
+    expect(mocks.getJobAssignments).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("useJobDetailController offer refresh isolation", () => {
   it.each(["success", "failure"])("ignores an old Job's late %s after the new Job's offers arrive", async (outcome) => {
     const first = deferred();
@@ -574,6 +616,23 @@ describe("useJobDetailController manager fast path", () => {
       .toBeLessThan(mocks.issueChecklistCapability.mock.invocationCallOrder[0]);
     expect(reminder).toEqual(issued);
     expect(result.current.detail.checklistRun).toEqual(draftRun);
+  });
+
+  it("has nothing to open when the checklist or the offers arrive after the manager left the service", async () => {
+    const creation = deferred();
+    mocks.createChecklistRun.mockReturnValue(creation.promise);
+    const { result } = openController(vi.fn(), "job-detail");
+    await waitFor(() => expect(result.current.detail.isLoadingChecklistRun).toBe(false));
+    let created;
+    act(() => { created = result.current.actions.createChecklistRun(); });
+    act(() => result.current.closeJob());
+    await act(async () => creation.resolve(draftRun));
+
+    await expect(created).resolves.toBeNull();
+    let isShown;
+    act(() => { isShown = result.current.offerFlow.recordOffersCreated(2, { ...job, operationalStatus: "OFFERED" }); });
+    expect(isShown).toBe(false);
+    expect(result.current.job).toBeNull();
   });
 
   it("reuses an existing Draft Run when preparing a reminder", async () => {

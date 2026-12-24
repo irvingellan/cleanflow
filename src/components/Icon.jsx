@@ -17,6 +17,7 @@ export const iconPaths = {
   calendar: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4",
   arrowR: "M5 12h14M13 6l6 6-6 6",
   arrowL: "M19 12H5M11 6l-6 6 6 6",
+  arrowUpRight: "M7 17 17 7M8 7h9v9",
   chevronR: "m9 6 6 6-6 6",
   chevronL: "m15 6-6 6 6 6",
   chevronD: "m6 9 6 6 6-6",

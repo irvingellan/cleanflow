@@ -1,12 +1,19 @@
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CleanerHubApp, normalizeHubTheme } from "./CleanerHubApp.jsx";
 import { localDateKey, addDaysToKey } from "./cleanerAgendaModel.js";
+import { hubTranslate } from "./cleanerHubMessages.js";
+import { dayHeading } from "../../lib/presentation.js";
+import { trackHistorySteps } from "../../test/historySteps.js";
 import { cleanerStartupTimeoutMs, serverVerifyIntervalMs, useCleanerHub } from "./useCleanerHub.js";
 
 const today = localDateKey(new Date());
 const tomorrow = addDaysToKey(today, 1);
+const dayTitle = (date) => {
+  const { title, detail } = dayHeading(date, today, "pt");
+  return `${title} ${detail}`;
+};
 
 function fakeService({ session = { status: "signed-in", uid: "u1", organizationId: "org", cleanerId: "ana", sessionId: "session-a" } } = {}) {
   const handlers = {};
@@ -54,7 +61,8 @@ describe("CleanerHubApp (live data boundary)", () => {
     const card = screen.getByRole("button", { name: /Pós-obra/ });
     expect(card).toHaveTextContent(entry.address);
     const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(`${tomorrow}T12:00:00`));
-    expect(card).toHaveTextContent(date);
+    if (entry.kind === "OFFER") expect(card).toHaveTextContent(date);
+    else expect(within(card.closest("section")).getByRole("heading")).toHaveTextContent(dayTitle(tomorrow));
     expect(card).toHaveTextContent("14:30");
     if (entry.kind === "ASSIGNED") expect(card).toHaveTextContent(/US\$\s*132,75/);
 
@@ -279,7 +287,7 @@ describe("CleanerHubApp (live data boundary)", () => {
     expect(service.signOutCleaner).not.toHaveBeenCalled();
 
     act(() => handlers.membership({ state: "active", displayName: "Ana", preferredLanguage: "pt" }));
-    expect(screen.getByText("Agenda atualizada")).toBeInTheDocument();
+    expect(screen.getByText("Atualizada")).toBeInTheDocument();
     expect(screen.getByText("Maple Example House")).toBeInTheDocument();
   });
 
@@ -312,9 +320,9 @@ describe("CleanerHubApp (live data boundary)", () => {
     expect(service.subscribeAgenda).toHaveBeenCalledTimes(2);
     expect(service.subscribeCleanerSession).toHaveBeenCalledTimes(1);
     act(() => abandoned({ entries, fromCache: false }));
-    expect(screen.queryByText("Agenda atualizada")).not.toBeInTheDocument();
+    expect(screen.queryByText("Atualizada")).not.toBeInTheDocument();
     act(() => handlers.agenda({ entries, fromCache: false }));
-    expect(screen.getByText("Agenda atualizada")).toBeInTheDocument();
+    expect(screen.getByText("Atualizada")).toBeInTheDocument();
     expect(screen.getByText("Maple Example House")).toBeInTheDocument();
   });
 
@@ -333,7 +341,7 @@ describe("CleanerHubApp (live data boundary)", () => {
     expect(service.subscribeAgenda).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert")).toBeInTheDocument();
     act(() => handlers.agenda({ entries, fromCache: false }));
-    expect(screen.getByText("Agenda atualizada")).toBeInTheDocument();
+    expect(screen.getByText("Atualizada")).toBeInTheDocument();
   });
 
   it("retries a stalled agenda after the browser restores the page", () => {
@@ -349,7 +357,7 @@ describe("CleanerHubApp (live data boundary)", () => {
     act(() => window.dispatchEvent(restored));
     expect(service.subscribeAgenda).toHaveBeenCalledTimes(2);
     act(() => handlers.agenda({ entries, fromCache: false }));
-    expect(screen.getByText("Agenda atualizada")).toBeInTheDocument();
+    expect(screen.getByText("Atualizada")).toBeInTheDocument();
   });
 
   it("signs in once with a pasted access code, normalised", async () => {
@@ -389,7 +397,7 @@ describe("CleanerHubApp (live data boundary)", () => {
     render(<CleanerHubApp hubOptions={{ service }} />);
     act(() => handlers.agenda({ entries, fromCache: false }));
     expect(screen.getByRole("heading", { name: "Olá, Ana" })).toBeInTheDocument();
-    expect(screen.getByText("Agenda atualizada")).toBeInTheDocument();
+    expect(screen.getByText("Atualizada")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Mudanças recentes" })).not.toBeInTheDocument();
     expect(screen.queryByText("Cedar Example Loft")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Caixa de entrada/ })).toBeVisible();
@@ -890,13 +898,17 @@ describe("CleanerHubApp agenda return", () => {
   const card = (jobId) => document.querySelector(`[data-job-id="${jobId}"]`);
   const main = () => document.getElementById("hb-main");
   const back = () => userEvent.click(screen.getByRole("button", { name: "Voltar", exact: true }));
+  let pressed = 0; // A card under the finger is this much smaller on each side.
 
   beforeEach(() => {
+    pressed = 0;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
       const index = Number(this.dataset.jobId?.split("-").at(-1));
+      const inset = this.dataset.jobId ? pressed : 0;
       const top = this.id === "hb-main" ? 60 : this.dataset.jobId
-        ? 60 + 240 + index * 110 - main().scrollTop : 0;
-      return { top, bottom: top + 110, left: 0, right: 375, width: 375, height: this.id === "hb-main" ? 550 : 110 };
+        ? 60 + 240 + index * 110 - main().scrollTop + inset : 0;
+      const height = this.id === "hb-main" ? 550 : 110 - inset * 2;
+      return { top, bottom: top + height, left: 0, right: 375, width: 375, height };
     });
     Object.defineProperty(HTMLElement.prototype, "scrollTo", {
       configurable: true,
@@ -936,6 +948,16 @@ describe("CleanerHubApp agenda return", () => {
     expect.soft(main().scrollTop).toBe(715);
     expect.soft(card(jobId)?.getBoundingClientRect().top - main().getBoundingClientRect().top).toBe(offset);
     expect.soft(card(jobId)).toHaveFocus();
+  });
+
+  it("returns to the exact place although the card was pressed when it opened", async () => {
+    await openAgenda();
+    main().scrollTop = 715;
+    pressed = 1;
+    await userEvent.click(card("future-1-7"));
+    pressed = 0;
+    await back();
+    expect(main().scrollTop).toBe(715);
   });
 
   it("falls back safely when the opened service and its month disappear", async () => {
@@ -1055,5 +1077,173 @@ describe("CleanerHubApp install invite", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("Toque em ⋯ na barra do Safari e depois em Compartilhar.")).toBeInTheDocument();
   });
+
+  it("opens each step of the first run, and the agenda after it, at the top", async () => {
+    const setTop = vi.fn(function (_x, y) { this.scrollTop = y; });
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: setTop });
+    try {
+      vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(iphone);
+      window.localStorage.removeItem("cleanflow.cleanerHub.onboarded");
+      const { service, handlers } = fakeService();
+      render(<CleanerHubApp hubOptions={{ service }} />);
+      act(() => handlers.agenda({ entries: [], fromCache: false }));
+      const main = () => document.getElementById("hb-main");
+      for (const name of ["Continuar", /Fazer depois/, "Ver minha agenda"]) {
+        const button = await screen.findByRole("button", { name });
+        main().scrollTop = 240;
+        await userEvent.click(button);
+        expect.soft(main().scrollTop, String(name)).toBe(0);
+      }
+      expect(screen.getByRole("navigation")).toBeInTheDocument();
+    } finally {
+      delete HTMLElement.prototype.scrollTo;
+    }
+  });
 });
 
+describe("CleanerHubApp agenda without repetition", () => {
+  const assigned = { ...entries[0], serviceType: "POST_CONSTRUCTION", address: "Rua de Exemplo, unidade fictícia" };
+  const shortDate = (date) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(`${date}T12:00:00`));
+
+  it("names each day once, as a title, and leaves only the time on its services", async () => {
+    const { service, handlers } = fakeService();
+    const later = addDaysToKey(today, 5);
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [
+      assigned, { ...assigned, id: "ana__j3", jobId: "j3", scheduledStart: "15:45" },
+      { ...assigned, id: "ana__j4", jobId: "j4", scheduledDate: later },
+      { ...assigned, id: "ana__j5", jobId: "j5", scheduledDate: null, scheduledStart: null },
+    ], fromCache: false }));
+
+    const day = screen.getByRole("region", { name: dayTitle(tomorrow) });
+    expect(within(day).getAllByRole("button").map((card) => card.dataset.jobId)).toEqual(["j1", "j3"]);
+    expect(within(day).getAllByRole("button")[1]).toHaveTextContent("15:45");
+    expect(day).not.toHaveTextContent(shortDate(tomorrow));
+    expect(screen.getByRole("region", { name: dayTitle(later) })).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Data a confirmar" })).getByRole("button")).toHaveTextContent("Horário a combinar");
+  });
+
+  it("says that the agenda is confirmed in one place, and keeps the notice for when it is not", () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries, fromCache: false }));
+    expect(within(document.querySelector(".hb-bar")).getByText("Atualizada")).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveTextContent(/atualizada|Conectada/i);
+    expect(screen.queryByTestId("scheduled-summary")).not.toBeInTheDocument();
+
+    act(() => handlers.agenda({ entries, fromCache: true }));
+    expect(within(screen.getByRole("main")).getByRole("status")).toHaveTextContent("Sem confirmação agora");
+    expect(screen.getByTestId("scheduled-summary")).toHaveTextContent("pode faltar algum");
+  });
+
+  it("shows the shape of the agenda, not a count of zero, while the first answer is on its way", () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    expect(screen.getByText("Carregando sua agenda…")).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveTextContent(/0 limpeza|Nenhuma limpeza/);
+    expect(screen.queryByRole("button", { name: /^Agendadas/ })).not.toBeInTheDocument();
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    expect(screen.getByText("Nenhuma limpeza confirmada pela frente.")).toBeVisible();
+    expect(screen.queryByText("Carregando sua agenda…")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["pt", "Você tem 1 limpeza confirmada pela frente.", "Você tem 2 limpezas confirmadas pela frente."],
+    ["en", "You have 1 confirmed cleaning ahead.", "You have 2 confirmed cleanings ahead."],
+    ["es", "Tiene 1 limpieza confirmada por delante.", "Tiene 2 limpiezas confirmadas por delante."],
+  ])("counts one and many in %s", (lang, one, many) => {
+    expect(hubTranslate(lang, "hb.helloSub", { count: 1 })).toBe(one);
+    expect(hubTranslate(lang, "hb.helloSub", { count: 2 })).toBe(many);
+  });
+});
+
+describe("CleanerHubApp worked time", () => {
+  it.each([
+    ["ASSIGNED", "Minhas horas"], // Nothing to fill in yet.
+    ["IN_PROGRESS", "Informar minhas horas"],
+  ])("asks for the hours only when they can be sent (%s)", async (jobStatus, title) => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({
+      entries: [{ ...entries[0], jobStatus, workedTime: { reportedMinutes: null, approvedMinutes: null, payoutCents: null } }],
+      fromCache: false,
+    }));
+    await userEvent.click(document.querySelector('[data-job-id="j1"]'));
+    const hours = within(document.querySelector("[data-worked-time]"));
+    expect(hours.getByRole("heading")).toHaveTextContent(new RegExp(`^${title}$`));
+    expect(hours.queryAllByRole("button")).toHaveLength(jobStatus === "ASSIGNED" ? 0 : 1);
+  });
+});
+
+describe("CleanerHubApp address", () => {
+  const address = "117 Example Street, Demo City";
+  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+  it.each([
+    ["service", "Agendadas", { ...entries[0], address }],
+    ["offer", "Ofertas", { ...entries[1], offerStatus: "PENDING", address }],
+  ])("opens the address of a %s on the map", async (_kind, tab, entry) => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [entry], fromCache: false }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${tab}`) }));
+    await userEvent.click(document.querySelector(`[data-job-id="${entry.jobId}"]`));
+    const link = screen.getByRole("link", { name: `${address} Abrir no mapa` });
+    expect(link).toHaveAttribute("href", mapUrl);
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("offers no map for a service without an address", async () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [entries[0]], fromCache: false }));
+    await userEvent.click(document.querySelector('[data-job-id="j1"]'));
+    expect(screen.queryByRole("link", { name: /Abrir no mapa/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("CleanerHubApp and the phone's back gesture", () => {
+  let browserHistory;
+  beforeEach(() => { browserHistory = trackHistorySteps(); });
+  afterEach(() => browserHistory.restore());
+
+  async function openAgenda() {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries, fromCache: false }));
+    return handlers;
+  }
+
+  it("closes an open service instead of leaving the app", async () => {
+    await openAgenda();
+    await userEvent.click(document.querySelector('[data-job-id="j1"]'));
+    expect(screen.getByRole("heading", { name: "Maple Example House" })).toBeVisible();
+    browserHistory.step(-1);
+    expect(screen.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  });
+
+  it("keeps one history entry per step back, also when Back is a button", async () => {
+    await openAgenda();
+    await userEvent.click(document.querySelector('[data-job-id="j1"]'));
+    expect(browserHistory.position()).toBe(1);
+    await userEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(browserHistory.position()).toBe(0));
+
+    await userEvent.click(screen.getByRole("button", { name: /^Ofertas/ }));
+    await userEvent.click(document.querySelector("[data-job-id]"));
+    expect(browserHistory.position()).toBe(2);
+    browserHistory.step(-1);
+    expect(screen.getByRole("heading", { name: "Ofertas" })).toBeVisible();
+    expect(browserHistory.position()).toBe(1);
+  });
+
+  it("goes from another tab to the agenda, and from there leaves the app", async () => {
+    await openAgenda();
+    expect(browserHistory.position()).toBe(0);
+    await userEvent.click(screen.getByRole("button", { name: "Conta" }));
+    expect(browserHistory.position()).toBe(1);
+    browserHistory.step(-1);
+    expect(screen.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+    expect(browserHistory.position()).toBe(0);
+  });
+});

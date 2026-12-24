@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanerMessagingWorkerPath, cleanerPushReceiptEvent } from "./cleanerPushBinding.js";
 import { Icon } from "../../components/Icon.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { BackButton } from "../../components/UiPrimitives.jsx";
 import { formatDate, removedServiceLabel, removedServiceParts } from "../../lib/presentation.js";
 import { RescheduleResponse } from "../cleaner-hub/RescheduleResponse.jsx";
 import { inboxMessage } from "./notificationInboxMessages.js";
@@ -258,7 +260,7 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
 
   return (
     <section className="panel cf-inbox" aria-labelledby="notification-inbox-title">
-      {onBack && <button type="button" className="back-button" onClick={onBack}><Icon name="arrowL" size={16} />{t("inbox.back")}</button>}
+      {onBack && <BackButton onClick={onBack} label={t("inbox.back")} />}
       <header className="cf-page-header cf-inbox__header">
         <div className="cf-page-header__text">
           <h2 className="panel__title" id="notification-inbox-title">{t("inbox.title")}</h2>
@@ -275,11 +277,7 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
         </button>)}
       </div>
       {notice && <p className="cf-inbox__note" role="status"><Icon name="checkCircle" size={16} />{t(notice)}</p>}
-      {inbox.state === "loading" && <div className="cf-inbox__loading" role="status">
-        <span className="visually-hidden">{t("inbox.loading")}</span>
-        {[0, 1, 2].map((key) => <span key={key} className="cf-skeleton-row" aria-hidden="true"><span /><span /></span>)}
-        <p aria-hidden="true">{t("inbox.loading")}</p>
-      </div>}
+      {inbox.state === "loading" && <LoadingList message={t("inbox.loading")} rows={3} />}
       {inbox.state === "error" && <div className="cf-banner cf-banner--risk" role="alert">
         <Icon name="alert" size={18} /><p>{t("inbox.loadError")}</p>
       </div>}

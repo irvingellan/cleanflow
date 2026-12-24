@@ -14,8 +14,7 @@ export function ServiceLifecycleRail({ lifecycle }) {
         className={`service-lifecycle__stage service-lifecycle__stage--${stage.state}`}
         aria-label={translate("lifecycle.accessibleStage", { stage: translate(stage.labelKey), position: translate(`lifecycle.position.${stage.state}`) })}
         aria-current={stage.state === "current" ? "step" : undefined}>
-        <span className="service-lifecycle__segment" aria-hidden="true">{stage.state === "completed" ? "✓"
-          : stage.state === "skipped" ? "–" : stage.state === "unknown-past" ? "?" : null}</span>
+        <span className="service-lifecycle__segment" aria-hidden="true" />
         <span className="service-lifecycle__label">{translate(stage.labelKey)}</span>
       </li>)}
     </ol>

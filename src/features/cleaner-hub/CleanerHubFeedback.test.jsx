@@ -50,11 +50,22 @@ describe("FB02 — every future Job is reachable", () => {
     const { service, handlers } = fakeService();
     render(<CleanerHubApp hubOptions={{ service }} />);
     act(() => handlers.agenda({ entries: nine, fromCache: false }));
-    const segment = screen.getByRole("button", { name: "Agendadas depois de hoje: 9 serviço(s)" });
+    const segment = screen.getByRole("button", { name: "Agendadas depois de hoje: 9 serviços" });
     await userEvent.click(segment);
-    expect(screen.getByTestId("scheduled-summary")).toHaveTextContent("9 serviço(s) confirmado(s) depois de hoje. Todos aparecem abaixo.");
     expect(jobIds()).toEqual(nine.map((entry) => entry.jobId));
     expect(document.querySelectorAll(".hb-month")).toHaveLength(3);
+  });
+
+  it("offers the view by month only while there is more than one month", async () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: nine, fromCache: false }));
+    await userEvent.click(screen.getByRole("button", { name: /^Agendadas/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Por mês" }));
+    act(() => handlers.agenda({ entries: nine.slice(0, 4), fromCache: false }));
+    expect(screen.queryByRole("button", { name: "Por mês" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("month-nav")).not.toBeInTheDocument();
+    expect(jobIds()).toEqual(nine.slice(0, 4).map((entry) => entry.jobId));
   });
 
   it("steps month by month without skipping or duplicating a Job", async () => {
@@ -81,7 +92,7 @@ describe("FB02 — every future Job is reachable", () => {
     act(() => handlers.agenda({ entries: nine, fromCache: false }));
     act(() => handlers.agenda({ entries: nine, fromCache: true }));
     await userEvent.click(screen.getByRole("button", { name: /^Agendadas/ }));
-    expect(screen.getByTestId("scheduled-summary")).toHaveTextContent("pode faltar algum");
+    expect(screen.getByTestId("scheduled-summary")).toHaveTextContent("9 serviços confirmados depois de hoje. A agenda não está confirmada agora: pode faltar algum.");
   });
 });
 
@@ -99,7 +110,7 @@ describe("FB04 — checklist situation from the server summary", () => {
     render(<CleanerHubApp hubOptions={{ service }} />);
     act(() => handlers.agenda({ entries, fromCache: false }));
     const notice = screen.getByTestId("checklist-pending");
-    expect(notice).toHaveTextContent("2 checklist(s) para preencher");
+    expect(notice).toHaveTextContent("2 checklists para preencher");
     expect(notice).toHaveTextContent("Example House 1");
     expect(notice).toHaveTextContent("Example House 2");
     expect(notice).not.toHaveTextContent("Example House 3");
@@ -183,6 +194,20 @@ describe("FB01 — access information and reduced repetition", () => {
     expect(await screen.findByText("100 Example Lane, Demo City")).toBeVisible();
     expect(screen.getByText("FICTITIOUS-1234")).toBeVisible();
     expect(document.querySelector(".hb-access")).toHaveAttribute("data-access-state", "available");
+  });
+
+  it("opens the shared address on the map and does not repeat the one already on the screen", async () => {
+    const getMyJobAccess = vi.fn(async () => ({ state: "available", address: "100 Example Lane,  Demo City ", items: [{ kind: "door", value: "FICTITIOUS-1234" }] }));
+    const { service, handlers } = fakeService({ getMyJobAccess });
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [job(1, today)], fromCache: false }));
+    await userEvent.click(document.querySelector('[data-job-id="j1"]'));
+    expect(await screen.findByRole("link", { name: /^100 Example Lane,\s+Demo City\s+Abrir no mapa$/ })).toBeVisible();
+
+    act(() => handlers.agenda({ entries: [job(1, today, { address: "100 example lane, Demo City" })], fromCache: false }));
+    expect(screen.getAllByRole("link", { name: /Abrir no mapa/ })).toHaveLength(1);
+    expect(document.querySelector(".hb-access")).not.toHaveTextContent(/Example Lane/i);
+    expect(document.querySelector(".hb-access")).toHaveTextContent("FICTITIOUS-1234");
   });
 
   it("does not request access data for a completed Job", async () => {

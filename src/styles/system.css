@@ -89,15 +89,21 @@ time,
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), color 140ms var(--cf-ease);
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), color 140ms var(--cf-ease), var(--cf-press);
 }
 
-.button:hover:not(:disabled) {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-selected);
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-selected);
+  }
 }
 
 .button:active:not(:disabled) {
+  scale: var(--cf-press-control);
+}
+
+.button:active:not(:disabled, .button--primary, .button--danger) {
   background: var(--cf-surface-sunken);
 }
 
@@ -114,9 +120,16 @@ time,
   background: var(--cf-brand);
 }
 
-.button--primary:hover:not(:disabled) {
+@media (hover: hover) {
+  .button--primary:hover:not(:disabled) {
+    border-color: var(--cf-brand-hover);
+    color: var(--cf-on-brand);
+    background: var(--cf-brand-hover);
+  }
+}
+
+.button--primary:active:not(:disabled) {
   border-color: var(--cf-brand-hover);
-  color: var(--cf-on-brand);
   background: var(--cf-brand-hover);
 }
 
@@ -163,9 +176,45 @@ time,
   cursor: pointer;
 }
 
-.back-button:hover {
-  color: var(--cf-brand-text);
-  background: var(--cf-surface-sunken);
+@media (hover: hover) {
+  .back-button:hover {
+    color: var(--cf-brand-text);
+    background: var(--cf-surface-sunken);
+  }
+}
+
+/* ---------- Touch ----------
+   A press answers at once, under the finger, and lets go with it. A mouse already gets its
+   answer from the hover styles, so there only the buttons give, not whole cards. */
+:where(button, a, label, summary, select) {
+  touch-action: manipulation; /* two quick taps are two answers, not a zoom */
+}
+
+/* In place of the browser's own patch: dark grey on iPhones, light blue on Android. */
+:root,
+.hb-root {
+  -webkit-tap-highlight-color: var(--cf-tap);
+}
+
+@media (hover: none) {
+  :is(.cf-job-row.job-card, .cf-queue-row, .cf-timeline__row, .cf-compact-row, button.summary-card,
+    .property-card, .cleaner-directory-card, .client-card, .payout-directory-card, .hb-job) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :is(.cf-job-row.job-card, .cf-queue-row, .cf-timeline__row, .cf-compact-row, button.summary-card,
+    .property-card, .cleaner-directory-card, .client-card, .payout-directory-card, .hb-job):active {
+    scale: var(--cf-press-card);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cf-press: scale 0s;
+    --cf-press-control: none;
+    --cf-press-card: none;
+    --cf-press-icon: none;
+  }
 }
 
 /* Form controls */
@@ -218,6 +267,16 @@ input[type="radio"] {
   background-color: var(--cf-surface);
   font-size: var(--cf-text-sm);
   font-weight: 600;
+}
+
+/* An iPhone zooms the whole page when a field under 16px takes focus. */
+@media (max-width: 719px) {
+  input,
+  select,
+  textarea,
+  .language-selector {
+    font-size: 1rem;
+  }
 }
 
 /* Badges, states */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useCloseOnBack } from "./shell/screenNavigation.js";
 
 const swipeThreshold = 50;
 
@@ -22,6 +23,7 @@ export function PhotoLightbox({
   const failed = Boolean(src) && failedSrc === src;
   const placeholder = getPlaceholderSrc?.(index) || null;
 
+  useCloseOnBack(onClose);
   const move = useCallback((step) => onIndexChange((index + step + count) % count), [count, index, onIndexChange]);
 
   useEffect(() => {

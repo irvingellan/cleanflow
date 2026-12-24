@@ -12,7 +12,7 @@
 .checklist-public-page .checklist-photo-gallery label.button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .checklist-public-page .checklist-photo-gallery__formats { color: var(--cf-text-muted); font-size: 0.875rem; }
 .checklist-public-page .checklist-photo-gallery .checklist-photo-gallery__refresh { justify-self: start; min-height: 44px; border-color: transparent; padding-inline: 8px; color: var(--cf-brand-text); background: transparent; font-size: 0.9375rem; }
-.checklist-public-page .checklist-photo-gallery .checklist-photo-gallery__refresh:hover:not(:disabled) { background: var(--cf-surface-selected); }
+@media (hover: hover) { .checklist-public-page .checklist-photo-gallery .checklist-photo-gallery__refresh:hover:not(:disabled) { background: var(--cf-surface-selected); } }
 .checklist-public-page .checklist-photo-gallery .visually-hidden:focus { position: static; width: auto; height: 44px; clip-path: none; }
 .checklist-public-page .checklist-photo-gallery img { max-width: 100%; height: auto; }
 
@@ -28,6 +28,7 @@
 
 /* One tile per photo; it fills in with the picture and its state while sending. */
 .checklist-public-page .checklist-photo-gallery__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.checklist-public-page .checklist-photo-gallery__list:empty { display: none; }
 .checklist-public-page .checklist-photo-tile { display: grid; align-content: start; gap: 4px; min-width: 0; color: var(--cf-text-secondary); font-size: 0.8125rem; line-height: 1.3; }
 .checklist-public-page .checklist-photo-gallery .checklist-photo-tile__face { position: relative; display: block; width: 100%; min-height: 0; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--cf-border); border-radius: 12px; padding: 0; color: var(--cf-text-secondary); background: var(--cf-surface-sunken); font: inherit; }
 .checklist-public-page button.checklist-photo-tile__face { cursor: pointer; }

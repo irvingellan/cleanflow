@@ -66,6 +66,38 @@ describe("client portal page", () => {
     expect(screen.getByRole("heading", { name: "Your properties" })).toBeVisible();
   });
 
+  it("leads with the house, shows each day once and keeps the full date for screen readers", async () => {
+    const day = (distance) => {
+      const date = new Date();
+      date.setDate(date.getDate() + distance);
+      return { key: date.toLocaleDateString("en-CA"), tile: `${date.getDate()}${date.toLocaleDateString("en-US", { month: "short" })}`,
+        weekday: date.toLocaleDateString("en-US", { weekday: "short" }), full: date.toLocaleDateString("en-US", { dateStyle: "medium" }) };
+    };
+    const [first, second, longAgo] = [day(10), day(11), day(-400)];
+    const visit = { propertyId: "p1", propertyName: "Seaside House", start: "14:30", serviceType: "DEEP_CLEANING" };
+    getPublicClientPortal.mockResolvedValue({
+      ...portal,
+      coming: [
+        { ...visit, date: first.key },
+        { ...visit, propertyId: "p2", propertyName: "Garden Flat", date: first.key, start: "16:00" },
+        { ...visit, date: second.key, start: null },
+      ],
+      reports: [{ jobId: "job-1", propertyId: "p1", propertyName: "Seaside House", date: longAgo.key }],
+    });
+    renderPage();
+    const coming = await screen.findByRole("region", { name: "Coming cleanings" });
+    const rows = within(coming).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("strong").textContent)).toEqual(["Seaside House", "Garden Flat", "Seaside House"]);
+    expect(rows.map((row) => row.querySelector(".client-portal__day")?.textContent ?? "")).toEqual([first.tile, "", second.tile]);
+    expect(within(rows[1]).getByText(`${first.weekday}, 16:00`)).toBeVisible();
+    expect(within(rows[2]).getByText(second.weekday)).toBeVisible();
+    expect(within(rows[1]).getByText(first.full)).toHaveClass("visually-hidden");
+    // A far-away day needs its year in sight, not the day of the week.
+    const report = within(screen.getByRole("region", { name: "Cleaning reports" })).getByRole("listitem");
+    expect(within(report).getByText(longAgo.full)).not.toHaveClass("visually-hidden");
+    expect(within(report).queryByText(longAgo.weekday)).not.toBeInTheDocument();
+  });
+
   it("opens one report through the portal link and comes back", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Open the report for Seaside House/ }));

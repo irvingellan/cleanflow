@@ -28,6 +28,7 @@ export function useClientsController({ view, actorUid, includeArchived = false }
   const [clients, setClients] = useState([]);
   const [isLoadingDirectory, setIsLoadingDirectory] = useState(false);
   const [hasDirectoryError, setHasDirectoryError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [selectedClient, setSelectedClient] = useState(null);
   const [detail, setDetail] = useState(emptyClientDetail);
 
@@ -63,7 +64,7 @@ export function useClientsController({ view, actorUid, includeArchived = false }
     return () => {
       isCurrent = false;
     };
-  }, [view, includeArchived]);
+  }, [view, includeArchived, attempt]);
 
   useEffect(() => {
     if (view !== "client-detail" || !selectedClient) {
@@ -179,8 +180,11 @@ export function useClientsController({ view, actorUid, includeArchived = false }
   return {
     directory: {
       clients,
-      isLoading: isLoadingDirectory,
+      // A loaded list stays on screen while it refreshes, and when that fails.
+      isLoading: isLoadingDirectory && clients.length === 0,
+      isRefreshing: isLoadingDirectory && clients.length > 0,
       hasError: hasDirectoryError,
+      retry: () => setAttempt((current) => current + 1),
     },
     detail: {
       selectedClient,

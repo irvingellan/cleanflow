@@ -11,7 +11,7 @@ describe("FB07 property checklist editor", () => {
   it("renames, removes, makes optional, adds items and photos, previews, and saves a template", async () => {
     const onSave = vi.fn(async () => {});
     renderIn(<PropertyChecklistEditor property={{ id: "p", checklistSettings: {} }} onSave={onSave} />);
-    expect(screen.getByText(/0 change\(s\) from the standard checklist/)).toBeVisible();
+    expect(screen.getByText(/changes to the standard checklist: 0/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Edit checklist" }));
     expect(screen.getByText(/To update a service whose checklist has not been started, create a new cleaner link/)).toBeVisible();
     fireEvent.click(screen.getByText("Bedrooms & linens"));

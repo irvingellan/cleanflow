@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { translateInLanguage } from "../i18n/translations.js";
-import { formatOperationalStatus, formatStatus, removedServiceLabel } from "./presentation.js";
+import { dayHeading, formatOperationalStatus, formatStatus, removedServiceLabel } from "./presentation.js";
 
 const knownStatuses = {
   UNASSIGNED: "status.unassigned",
@@ -63,5 +63,37 @@ describe("removed service description", () => {
     expect(removedServiceLabel({ scheduledStart: "14:45" }, "pt")).toBe("14:45");
     expect(removedServiceLabel({ address: "Synthetic lane", notes: "Synthetic task", offeredCompensation: 123 }, "pt")).toBeFalsy();
     expect(removedServiceLabel(null, "pt")).toBeFalsy();
+  });
+});
+
+describe("day heading", () => {
+  const today = "2026-12-23";
+
+  it.each([
+    ["pt", "2026-12-23", "Hoje", "quarta-feira, 23 de dezembro"],
+    ["pt", "2026-12-24", "Amanhã", "quinta-feira, 24 de dezembro"],
+    ["pt", "2026-12-22", "Ontem", "terça-feira, 22 de dezembro"],
+    ["pt", "2026-12-26", "Sábado", "26 de dezembro"],
+    ["en", "2026-12-23", "Today", "Wednesday, December 23"],
+    ["en", "2027-01-02", "Saturday", "January 2"],
+    ["es", "2026-12-24", "Mañana", "jueves, 24 de diciembre"],
+  ])("%s %s starts with the nearest name and completes the date", (language, date, title, detail) => {
+    expect(dayHeading(date, today, language)).toMatchObject({ title, detail });
+  });
+
+  it("writes the year only when the day is far away", () => {
+    expect(dayHeading("2027-08-02", today, "pt").detail).toBe("2 de agosto de 2027");
+    expect(dayHeading("2026-05-02", today, "pt").detail).toBe("2 de maio de 2026");
+    expect(dayHeading("2027-02-02", today, "pt").detail).toBe("2 de fevereiro");
+  });
+
+  it("says how long ago an earlier day was", () => {
+    expect(dayHeading("2026-12-19", today, "pt").ago).toBe("há 4 dias");
+    expect(dayHeading("2026-12-22", today, "pt").ago).toBe("");
+    expect(dayHeading("2026-12-26", today, "pt").ago).toBe("");
+  });
+
+  it.each(["", undefined, "soon", "2026-13-40"])("has nothing to say about %j", (date) => {
+    expect(dayHeading(date, today, "pt")).toBeNull();
   });
 });

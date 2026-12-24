@@ -30,16 +30,18 @@
   background: var(--cf-surface);
   box-shadow: var(--cf-shadow-raise);
   text-align: left;
-  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease);
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
 }
 
-.property-card:hover,
-.cleaner-directory-card:hover,
-.client-card:hover {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-subtle);
-  transform: none;
-  box-shadow: var(--cf-shadow-raise);
+@media (hover: hover) {
+  .property-card:hover,
+  .cleaner-directory-card:hover,
+  .client-card:hover {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-subtle);
+    transform: none;
+    box-shadow: var(--cf-shadow-raise);
+  }
 }
 
 .property-card__title,
@@ -281,6 +283,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.payout-directory-card .button .cf-icon {
+  display: none;
+}
+
 .payout-history-item__proof {
   display: flex;
   flex-wrap: wrap;
@@ -299,16 +305,69 @@
 }
 
 @media (max-width: 719px) {
+  /* Name and amount, then the count and what to do next. The whole card opens the review. */
   .payout-directory-card {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 10px;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding: 13px 14px;
+    transition: var(--cf-press);
+  }
+
+  .payout-directory-card > div {
+    display: contents;
+  }
+
+  .payout-directory-card > div > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .payout-directory-card > div > span {
+    grid-area: 2 / 1;
+  }
+
+  .payout-directory-card__amount {
+    grid-area: 1 / 2;
+    text-align: right;
   }
 
   .payout-directory-card .button {
-    grid-column: auto;
+    grid-area: 2 / 2;
+    justify-self: end;
+    gap: 2px;
     width: auto;
-    min-height: 36px;
-    padding-inline: 12px;
+    min-height: 0;
+    border: 0;
+    padding: 0;
+    color: var(--cf-brand-text);
+    background: none;
+    font-size: var(--cf-text-sm);
+    scale: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .payout-directory-card .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .payout-directory-card .button:focus-visible {
+    outline: none;
+  }
+
+  .payout-directory-card .button:focus-visible::after {
+    outline: 2px solid var(--cf-focus);
+    outline-offset: -3px;
+    border-radius: var(--cf-radius-lg);
+  }
+
+  .payout-directory-card .button .cf-icon {
+    display: block;
+    margin-right: -4px;
   }
 
   .payout-history-item {

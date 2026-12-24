@@ -26,7 +26,8 @@ for (const width of [1440, 390]) for (const surface of ["dashboard", "jobs"]) {
       expect((await card.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await expect(card).toHaveAccessibleDescription(/Atual/);
     }
-    await expect(page.locator(".compact-lifecycle__stage--unknown-past").first()).toContainText("?");
+    const unknown = page.locator(".compact-lifecycle__stage--unknown-past").first();
+    await expect(unknown).toHaveAccessibleName(/Histórico não verificado/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]); expect(external).toEqual([]);
     await page.screenshot({ path: `artifacts/visual-smoke/compact-${surface}-${width}.png`, fullPage: true });

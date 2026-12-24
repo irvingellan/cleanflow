@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
+import { useCloseOnBack } from "../../components/shell/screenNavigation.js";
 import { appVersion } from "../../appVersion.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { submitFeedback } from "./feedbackService.js";
@@ -47,6 +48,8 @@ export function FeedbackPanel({ screen }) {
     setIsOpen(false);
     window.requestAnimationFrame(() => triggerRef.current?.focus());
   }
+
+  useCloseOnBack(closePanel, isOpen);
 
   async function handleSubmit(event) {
     event.preventDefault();

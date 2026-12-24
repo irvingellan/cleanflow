@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { CreateCleaningForm } from "./JobForm.jsx";
@@ -40,6 +41,18 @@ describe("CreateCleaningForm", () => {
     expect(screen.getByLabelText("Service type")).toHaveValue("STANDARD");
     expect(screen.queryByDisplayValue("Unassigned")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Cleaners needed")).toHaveValue("1");
+  });
+
+  it("does not create the service when Enter is pressed in the property search", async () => {
+    render(
+      <TranslationProvider>
+        <CreateCleaningForm property={{ id: "property-1", name: "Pacific Beach Condo" }} onBack={vi.fn()} onCreated={vi.fn()} />
+      </TranslationProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-09-01" } });
+    await userEvent.type(screen.getByRole("searchbox"), "beach{Enter}");
+    expect(createJob).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("leads to the pasted schedule, except when it started from a property", () => {

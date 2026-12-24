@@ -21,5 +21,11 @@
 .property-rates .property-rates__editor { padding: .75rem 0; }
 @media (max-width: 600px) {
   .property-rates__fields { grid-template-columns: minmax(0, 1fr); }
-  .property-rates th, .property-rates td { padding-inline: .35rem; }
+  /* Columns follow their longest word, so an amount is never cut in two. */
+  .property-rates table { table-layout: auto; }
+  .property-rates th, .property-rates td { padding-inline: .3rem; overflow-wrap: break-word; }
+}
+@media (max-width: 359px) {
+  .property-rates table { font-size: var(--cf-text-xs); }
+  .property-rates th, .property-rates td { padding-inline: .2rem; }
 }

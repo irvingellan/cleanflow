@@ -1,10 +1,9 @@
 import { serviceTypeLabel } from "./serviceTypeMessages.js";
-import { ServiceLifecycleRail } from "./ServiceLifecycleRail.jsx";
-import { ChecklistProgressSummary } from "./ChecklistProgressSummary.jsx";
 import { BackButton } from "../../components/UiPrimitives.jsx";
-import { formatDate } from "../../lib/presentation.js";
+import { dayHeading, formatDate } from "../../lib/presentation.js";
+import { serviceToday } from "../weekly-close/weeklyCloseModel.js";
 
-/** The head of Job Detail: back button, title, context, the attention list, the lifecycle rail, the cleaner summary and the checklist progress summary. */
+/** The head of Job Detail: back button, title, context and what needs attention. */
 export function JobDetailHead({
   job,
   translate,
@@ -18,10 +17,10 @@ export function JobDetailHead({
   issuesSectionRef,
   checklistSectionRef,
   chooseJobIntent,
-  isLoadingAssignments,
-  hasAssignmentsError,
-  summaryCleanerNames,
 }) {
+  // "Today" or the weekday first: a date alone takes a second to place.
+  const day = dayHeading(job.scheduledDate, serviceToday(), language)?.title;
+  const date = formatDate(job.scheduledDate, translate, language);
   return (
     <div className="cf-job__head">
     <BackButton onClick={onBack} />
@@ -31,7 +30,7 @@ export function JobDetailHead({
     </h2>
 
     <p className="job-detail__context">
-      <span>{formatDate(job.scheduledDate, translate, language)}</span>
+      <span>{day ? `${day}, ${date}` : date}</span>
       {job.scheduledStart && <span>{job.scheduledStart}</span>}
       <span>{serviceTypeLabel(language, job.serviceType)}</span>
       <span>{job.clientName || translate("common.notProvided")}</span>
@@ -51,16 +50,6 @@ export function JobDetailHead({
         </button>}
       </div>)}
     </aside>}
-    <ServiceLifecycleRail lifecycle={lifecyclePresentation.lifecycle} />
-
-    <div className="service-cleaner-summary">
-      <span>{translate("common.cleaner")}</span>
-      <strong>{isLoadingAssignments ? translate("offers.loadingCleaners")
-        : hasAssignmentsError ? translate("common.notProvided")
-          : summaryCleanerNames.length ? summaryCleanerNames.join(", ")
-            : job.assignedCleanerName || translate("dashboard.notAssigned")}</strong>
-    </div>
-    <ChecklistProgressSummary checklist={lifecyclePresentation.checklist} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { nameSearchProps } from "../../components/nameSearch.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { currentCleanerName } from "../cleaners/cleanerIdentity.js";
 import {
@@ -90,7 +91,7 @@ export function JobAssignmentRoster({
                 <>
                   <label className="cleaner-name-search">
                     {translate("cleaners.search")}
-                    <input type="search" value={directCleanerSearch}
+                    <input {...nameSearchProps} value={directCleanerSearch}
                       onChange={(event) => setDirectCleanerSearch(event.target.value)} />
                   </label>
                   <SameHouseNotice jobId={job.id} propertyId={job.propertyId} scheduledDate={job.scheduledDate}

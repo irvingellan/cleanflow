@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useBackGesture } from "../../components/shell/screenNavigation.js";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { trackHistorySteps } from "../../test/historySteps.js";
 
 const { createJobOffers, respondToJobOffer, createIssue } = vi.hoisted(() => ({
   createJobOffers: vi.fn(),
@@ -14,7 +16,7 @@ vi.mock("../issues/issueService.js", () => ({ createIssue }));
 const { setRequiredCleanerCount } = vi.hoisted(() => ({ setRequiredCleanerCount: vi.fn() }));
 vi.mock("./assignmentService.js", () => ({ setRequiredCleanerCount }));
 
-import { OfferCleaners } from "./JobWorkflowViews.jsx";
+import { IssueSuccess, OfferCleaners } from "./JobWorkflowViews.jsx";
 import * as jobService from "./jobService.js";
 
 beforeEach(() => {
@@ -43,6 +45,19 @@ function renderOfferCleaners(onSent = vi.fn(), language = "en", job = {}) {
   };
 }
 
+it("the phone's back gesture leaves the sent issue as its button does", () => {
+  const history = trackHistorySteps();
+  const onBackToCleaning = vi.fn();
+  function App() {
+    useBackGesture(null, 1);
+    return <IssueSuccess onBackToCleaning={onBackToCleaning} />;
+  }
+  render(<TranslationProvider><App /></TranslationProvider>);
+  history.step(-1);
+  expect(onBackToCleaning).toHaveBeenCalledOnce();
+  history.restore();
+});
+
 describe("OfferCleaners name search", () => {
   it("retains selections hidden by filtering and creates the selected cleaner offers", async () => {
     const user = userEvent.setup();
@@ -67,6 +82,18 @@ describe("OfferCleaners name search", () => {
       });
       expect(onSent).toHaveBeenCalledWith(2, { id: "job-1" });
     });
+  });
+
+  it("does not send the offer when Enter is pressed in the search", async () => {
+    const user = userEvent.setup();
+    const { onSent } = renderOfferCleaners();
+
+    await user.click(screen.getByLabelText("Ana"));
+    await user.type(screen.getByRole("searchbox", { name: "Search cleaners by name" }), "bea{Enter}");
+
+    expect(screen.getByLabelText("Beatríz")).toBeVisible();
+    expect(createJobOffers).not.toHaveBeenCalled();
+    expect(onSent).not.toHaveBeenCalled();
   });
 
   it("shows an explicit no-match state while retaining the offer form", async () => {

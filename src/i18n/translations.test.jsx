@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, beforeEach } from "vitest";
-import { TranslationProvider, usePublicTranslation } from "./translations.js";
+import { TranslationProvider, messages, translateInLanguage, usePublicTranslation } from "./translations.js";
 
 function PublicLanguageProbe({ preferredLanguage }) {
   const { language, setLanguage, translate } = usePublicTranslation(preferredLanguage);
@@ -43,5 +43,22 @@ describe("public cleaner language", () => {
     expect(await screen.findByText("en")).toBeVisible();
     expect(screen.getByText("Cleaning opportunity")).toBeVisible();
     expect(window.localStorage.getItem("cleanflow-language")).toBe("es");
+  });
+});
+
+describe("counts", () => {
+  it("uses the sentence for one when there is one", () => {
+    expect(translateInLanguage("pt", "jobs.photoCount", { count: 1 })).toBe("1 foto");
+    expect(translateInLanguage("pt", "jobs.photoCount", { count: 2 })).toBe("2 fotos");
+    expect(translateInLanguage("en", "jobs.results", { count: 1 })).toBe("1 service");
+    expect(translateInLanguage("es", "interest.title", { count: 1 })).toBe("1 cleaner con interés");
+    expect(translateInLanguage("pt", "photoViewer.counter", { index: 1, count: 1 })).toBe("Foto 1 de 1");
+  });
+
+  it("never leaves the plural in brackets", () => {
+    const bracketed = Object.values(messages).flatMap((texts) => (
+      Object.entries(texts).filter(([, text]) => /\p{L}\((s|es|as|os|is|ns|ões)\)/iu.test(text)).map(([key]) => key)
+    ));
+    expect(bracketed).toEqual([]);
   });
 });

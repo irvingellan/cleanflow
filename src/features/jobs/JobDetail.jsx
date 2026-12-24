@@ -21,6 +21,7 @@ import { useJobScheduleEdit } from "./useJobScheduleEdit.js";
 import { useJobRosterEdit } from "./useJobRosterEdit.js";
 import { useJobExecution } from "./useJobExecution.js";
 import { JobDetailHead } from "./JobDetailHead.jsx";
+import { JobDetailOverview } from "./JobDetailOverview.jsx";
 import { InterestDecisionPanel, decidableInterestedOffers } from "./InterestDecisionPanel.jsx";
 import { isJobFilled, maxCleanersPerJob, offerManagerDecisions, requiredCleanerCount } from "./offerSlots.js";
 import { serviceLifecyclePresentation } from "./serviceLifecyclePresentation.js";
@@ -64,6 +65,7 @@ export function JobDetail({
   job,
   property,
   knownCleaners,
+  loadedCleanerNames,
   availableCleaners = [],
   isLoadingCleaners = false,
   hasCleanerError = false,
@@ -264,7 +266,7 @@ export function JobDetail({
   const knownCleanerLanguages = Object.fromEntries(
     knownCleaners.map((cleaner) => [cleaner.id, cleaner.preferredLanguage]),
   );
-  const cleanerNamesById = { ...resolvedCleanerNames, ...knownCleanerNames };
+  const cleanerNamesById = { ...loadedCleanerNames, ...resolvedCleanerNames, ...knownCleanerNames };
   const cleanerPhonesById = { ...resolvedCleanerPhones, ...knownCleanerPhones };
   const cleanerLanguagesById = { ...resolvedCleanerLanguages, ...knownCleanerLanguages };
   const scheduleRevision = currentScheduleRevision(job);
@@ -337,10 +339,10 @@ export function JobDetail({
     issues, issuesLoading: isLoadingIssues, issuesError: hasIssuesError,
   });
   const summaryCleanerIds = isAssignmentAware ? assignedCleanerIds : [job.assignedCleanerId].filter(Boolean);
-  const summaryCleanerNames = summaryCleanerIds.map((id) => currentCleanerName(
-    id, activeAssignments.find((assignment) => assignment.cleanerId === id)?.cleanerName,
-    cleanerNamesById, translate("common.notProvided"),
+  const currentCleanerNames = summaryCleanerIds.map((id) => currentCleanerName(
+    id, activeAssignments.find((assignment) => assignment.cleanerId === id)?.cleanerNameSnapshot, cleanerNamesById,
   ));
+  const summaryCleanerNames = currentCleanerNames.map((name) => name || translate("common.notProvided"));
   // On an adjusted Job, wait for verified amounts so the margin never disagrees with the weekly close.
   const adjustedMargin = !job.hasPayAdjustments ? undefined
     : isLoadingAssignments || isLoadingOffers || hasAssignmentsError || hasOffersError ? null
@@ -451,7 +453,7 @@ export function JobDetail({
         : (job.operationalStatus === "UNASSIGNED" || job.operationalStatus === "OFFERED") && pendingInterest.length
           ? { intent: "interest", label: pendingInterest.length === 1 ? "jobs.intentConfirmInterested" : "jobs.intentReviewInterested" }
           : job.operationalStatus === "OFFERED" && canManageOffers
-            ? { intent: "offers", label: isLoadingOffers || hasOffersError ? "jobs.intentSeeOffers" : "jobs.intentAwaitingResponses" }
+            ? { intent: "offers", label: hasOffersError ? "jobs.intentSeeOffers" : "jobs.intentAwaitingResponses" }
             : job.operationalStatus === "UNASSIGNED" && canOfferToCleaners
               ? { intent: "offers", label: "offers.offerCleaningToCleaners" }
               : job.operationalStatus === "UNASSIGNED" || job.operationalStatus === "OFFERED"
@@ -459,6 +461,9 @@ export function JobDetail({
           : job.operationalStatus === "ASSIGNED"
             ? { intent: "reminder", label: "jobs.intent.reminder" }
             : { intent: "completion", label: "jobs.intent.completion" };
+  // The step depends on these. Until they load, its button would change under the finger.
+  const isLoadingPrimaryIntent = !job.archivedAt && !isCompleted && (isLoadingChecklistRun
+    || (isLoadingOffers && !checklistRun && ["UNASSIGNED", "OFFERED"].includes(job.operationalStatus)));
 
   function focusIntentSection(ref) {
     // Wait for an existing form/preview to render; ignore a switched/unmounted Job.
@@ -844,15 +849,13 @@ export function JobDetail({
         issuesSectionRef={issuesSectionRef}
         checklistSectionRef={checklistSectionRef}
         chooseJobIntent={chooseJobIntent}
-        isLoadingAssignments={isLoadingAssignments}
-        hasAssignmentsError={hasAssignmentsError}
-        summaryCleanerNames={summaryCleanerNames}
       />
       <div className="cf-job__layout">
       <aside className="cf-job__rail" aria-label={translate("jobs.intentTitle")}>
       <JobIntentLayer
         key={job.id}
         primary={primaryIntent}
+        isLoadingPrimary={isLoadingPrimaryIntent}
         scheduleLoading={scheduleBlock === "jobs.scheduleCheckingChecklist"}
         showOperationalIntents={!job.archivedAt && !isCompleted}
         onIntent={chooseJobIntent}
@@ -878,6 +881,14 @@ export function JobDetail({
         onAssignManually={canDirectAssign ? () => chooseJobIntent("assignment") : null}
       />}
       </aside>
+      <JobDetailOverview
+        job={job}
+        translate={translate}
+        lifecyclePresentation={lifecyclePresentation}
+        // A name the app already has does not wait for the assignment, nor goes away when that cannot load.
+        isLoadingCleanerNames={isLoadingAssignments && !currentCleanerNames.every(Boolean)}
+        summaryCleanerNames={summaryCleanerNames}
+      />
       <div className="cf-job__sections">
       {scheduleResponses.length > 0 && (
         <JobScheduleConfirmation key={`${job.id}:${scheduleRevision}`}

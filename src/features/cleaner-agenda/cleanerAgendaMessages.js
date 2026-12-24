@@ -4,7 +4,8 @@ const messages = {
   en: {
     open: "Weekly agenda", title: "Cleaner agenda", readOnly: "Read only",
     intro: "Each cleaner's services, services still missing a cleaner, and completed services for the weekly payment.",
-    thisWeek: "This week", nextWeek: "Next week", lastWeek: "Last week",
+    week: "Week", thisWeek: "This week", nextWeek: "Next week", lastWeek: "Last week",
+    chooseDates: "Choose dates", filters: "Filters",
     start: "From", end: "Through", apply: "Apply dates", refresh: "Refresh",
     invalidPeriod: "Choose a valid start and end date, up to 31 days inclusive.",
     tabSchedule: "By cleaner", tabUnassigned: "Without cleaner", tabCompleted: "Completed (payment)",
@@ -29,7 +30,8 @@ const messages = {
   pt: {
     open: "Agenda da semana", title: "Agenda das cleaners", readOnly: "Somente leitura",
     intro: "Os serviços de cada cleaner, os serviços que ainda estão sem cleaner e as limpezas concluídas para o pagamento da semana.",
-    thisWeek: "Esta semana", nextWeek: "Próxima semana", lastWeek: "Semana passada",
+    week: "Semana", thisWeek: "Esta semana", nextWeek: "Próxima", lastWeek: "Anterior",
+    chooseDates: "Escolher datas", filters: "Filtros",
     start: "De", end: "Até", apply: "Aplicar datas", refresh: "Atualizar",
     invalidPeriod: "Escolha datas válidas de início e fim, com até 31 dias no total.",
     tabSchedule: "Por cleaner", tabUnassigned: "Sem cleaner", tabCompleted: "Concluídas (pagamento)",
@@ -54,7 +56,8 @@ const messages = {
   es: {
     open: "Agenda de la semana", title: "Agenda de las cleaners", readOnly: "Solo lectura",
     intro: "Los servicios de cada cleaner, los servicios que aún no tienen cleaner y las limpiezas completadas para el pago de la semana.",
-    thisWeek: "Esta semana", nextWeek: "Próxima semana", lastWeek: "Semana pasada",
+    week: "Semana", thisWeek: "Esta semana", nextWeek: "Próxima", lastWeek: "Anterior",
+    chooseDates: "Elegir fechas", filters: "Filtros",
     start: "Desde", end: "Hasta", apply: "Aplicar fechas", refresh: "Actualizar",
     invalidPeriod: "Elige fechas válidas de inicio y fin, con un máximo de 31 días en total.",
     tabSchedule: "Por cleaner", tabUnassigned: "Sin cleaner", tabCompleted: "Completadas (pago)",

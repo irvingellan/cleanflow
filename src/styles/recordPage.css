@@ -9,6 +9,7 @@
 
 .record-page > .back-button {
   justify-self: start;
+  margin: 0; /* the grid gap already parts it from the title */
 }
 
 /* ---------- Head ---------- */

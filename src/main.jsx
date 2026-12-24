@@ -29,7 +29,7 @@ import { TranslationProvider } from './i18n/translations.js'
 import { EnvironmentBanner } from './components/EnvironmentBanner.jsx'
 import { installGlobalRuntimeErrorCapture, recordRuntimeError } from './features/telemetry/runtimeErrorCapture.js'
 import { captureInstallPrompt } from './features/install/installPrompt.js'
-import { detachManagerManifest } from './features/install/installEnvironment.js'
+import { detachManagerManifest, holdAppScale } from './features/install/installEnvironment.js'
 
 preloadCurrentEntry()
 installGlobalRuntimeErrorCapture({ getEntry: currentEntryName })
@@ -37,6 +37,7 @@ installGlobalRuntimeErrorCapture({ getEntry: currentEntryName })
 captureInstallPrompt()
 // A link page (owner portal, report, checklist, offer) must not install as the manager app.
 detachManagerManifest(currentEntryName())
+holdAppScale(currentEntryName())
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

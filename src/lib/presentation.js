@@ -33,6 +33,42 @@ export function formatDate(value, translate = null, language = "en") {
   }).format(date);
 }
 
+const dayMilliseconds = 86_400_000;
+const farAwayDays = 180;
+
+function utcDay(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
+}
+
+/**
+ * One day as a list title: the nearest name ("Today", "Saturday") and the rest of the date.
+ * `ago` is filled for days before yesterday. Returns null for a value that is not a day.
+ */
+export function dayHeading(value, today, language = "en") {
+  const date = utcDay(value);
+  const reference = utcDay(today);
+  if (!date || !reference) return null;
+
+  const locale = localeByLanguage[language] || "en-US";
+  const distance = Math.round((date - reference) / dayMilliseconds);
+  const isNear = Math.abs(distance) <= 1;
+  const format = (options) => new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(date);
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(distance, "day");
+  const title = isNear ? relative : format({ weekday: "long" });
+
+  return {
+    title: title.charAt(0).toLocaleUpperCase(locale) + title.slice(1),
+    detail: format({
+      day: "numeric", month: "long",
+      ...(isNear && { weekday: "long" }),
+      ...(Math.abs(distance) > farAwayDays && { year: "numeric" }),
+    }),
+    ago: distance < -1 ? new Intl.RelativeTimeFormat(locale).format(distance, "day") : "",
+  };
+}
+
 /** Identify a previous service using only details already shared with its recipient. */
 export function removedServiceLabel(service, language = "en") {
   if (!service) return "";

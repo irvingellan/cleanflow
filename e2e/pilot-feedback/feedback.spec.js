@@ -9,7 +9,7 @@ test.describe("FB03 — manager decision on interested cleaners", () => {
     await expect(page.getByRole("button", { name: "Próximo passo: Confirmar cleaner interessada" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Próximo passo: Atribuir cleaner/ })).toHaveCount(0);
     const panel = page.getByTestId("interest-decision");
-    await expect(panel).toContainText("1 cleaner(s) com interesse");
+    await expect(panel).toContainText("1 cleaner com interesse");
     await expect(panel).toContainText("Interesse não atribui o serviço.");
     await expect(panel).not.toContainText("Bia Exemplo");
     await page.getByRole("button", { name: "Próximo passo: Confirmar cleaner interessada" }).click();
@@ -54,9 +54,10 @@ test.describe("FB02/FB04/FB01 — cleaner hub", () => {
 
   test("every future service is reachable, all together or month by month", async ({ page }) => {
     const external = watchNetwork(page);
-    await expect(page.getByRole("button", { name: "Agendadas depois de hoje: 8 serviço(s)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Agendadas depois de hoje: 8 serviços" })).toBeVisible();
     await page.getByRole("button", { name: /^Agendadas/ }).click();
-    await expect(page.getByTestId("scheduled-summary")).toContainText("8 serviço(s) confirmado(s) depois de hoje. Todos aparecem abaixo.");
+    // The summary only speaks when the schedule is not confirmed; the tab already says how many there are.
+    await expect(page.getByTestId("scheduled-summary")).toHaveCount(0);
     const ids = () => page.locator(".hb-main [data-job-id]").evaluateAll((els) => els.map((el) => el.getAttribute("data-job-id")));
     const all = await ids();
     expect(all).toHaveLength(8);
@@ -78,7 +79,7 @@ test.describe("FB02/FB04/FB01 — cleaner hub", () => {
     await page.goto("/?screen=hub&lang=pt&checklistPreview=1&scenario=submitted");
     await expect(page.getByTestId("synthetic-strip")).toContainText("contrato futuro não publicado");
     const notice = page.getByTestId("checklist-pending");
-    await expect(notice).toContainText("2 checklist(s) para preencher");
+    await expect(notice).toContainText("2 checklists para preencher");
     await expect(notice).not.toContainText(/atrasad/i);
     await expect(page.locator('[data-job-id="job-1"] [data-checklist-state="available"]')).toContainText("Checklist disponível");
     await page.getByRole("button", { name: /^Agendadas/ }).click();
@@ -118,7 +119,7 @@ test.describe("FB02/FB04/FB01 — cleaner hub", () => {
   test("Inbox job link opens the safe updated detail and shows an at-least unread count", async ({ page }) => {
     await page.goto("/?screen=hub&lang=pt&inbox=1");
     await expect(page.getByRole("heading", { name: "Caixa de entrada" })).toBeVisible();
-    await expect(page.getByText("2+ não lido(s)").last()).toBeVisible();
+    await expect(page.getByText("2+ não lidos").last()).toBeVisible();
     await expect(page.getByText(/avisos anteriores por carregar/)).toHaveCount(0);
     await page.locator("li").filter({ has: page.getByRole("heading", { name: "Serviço confirmado", exact: true }) }).getByRole("button", { name: "Ver serviço", exact: true }).click();
     await expect(page.getByRole("button", { name: "Abrir checklist" })).toBeVisible();

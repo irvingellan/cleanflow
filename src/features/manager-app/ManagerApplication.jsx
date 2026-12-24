@@ -3,6 +3,7 @@ import { appVersion } from "../../appVersion.js";
 import { content } from "../../app/content.js";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { AppShell } from "../../components/shell/AppShell.jsx";
+import { useBackGesture } from "../../components/shell/screenNavigation.js";
 import { useMediaQuery } from "../../components/shell/useMediaQuery.js";
 import { Icon } from "../../components/Icon.jsx";
 import {
@@ -34,7 +35,7 @@ import { useTranslation } from "../../i18n/translations.js";
 import { useManagerPageLoadTelemetry } from "../telemetry/useManagerPageLoadTelemetry.js";
 import { DeveloperEnvironmentControls } from "../../components/EnvironmentBanner.jsx";
 import { usePropertiesController } from "../properties/usePropertiesController.js";
-import { useManagerNavigation } from "./useManagerNavigation.js";
+import { screenLevel, useManagerNavigation } from "./useManagerNavigation.js";
 import { PropertyViews } from "./views/PropertyViews.jsx";
 import { CleanerViews } from "./views/CleanerViews.jsx";
 import { PayoutViews } from "./views/PayoutViews.jsx";
@@ -69,6 +70,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setJobsScrollRestore,
     propertyDetailOrigin,
     setPropertyDetailOrigin,
+    newJobOrigin,
+    setNewJobOrigin,
     showPropertyClientLink,
     showEditProperty,
     showEditClient,
@@ -112,7 +115,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const {
     jobs,
     isLoading: isLoadingJobs,
+    isRefreshing: isRefreshingJobs,
     hasError: hasJobError,
+    retry: retryJobs,
     filters: jobListFilters,
     cleaners: jobFilterCleaners,
     hasMore: hasMoreJobs,
@@ -199,7 +204,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     directory: {
       cleaners: directoryCleaners,
       isLoading: isLoadingDirectoryCleaners,
+      isRefreshing: isRefreshingDirectoryCleaners,
       hasError: hasDirectoryCleanersError,
+      retry: retryCleaners,
     },
     profile: {
       selectedCleaner,
@@ -217,7 +224,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     directory: {
       clients,
       isLoading: isLoadingClients,
+      isRefreshing: isRefreshingClients,
       hasError: hasClientsError,
+      retry: retryClients,
     },
     detail: {
       selectedClient,
@@ -283,10 +292,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     view,
     pageStates: {
       dashboard: { isLoading: isLoadingDashboard, hasError: hasDashboardError },
-      jobs: { isLoading: isLoadingJobs, hasError: hasJobError },
+      jobs: { isLoading: isLoadingJobs || isRefreshingJobs, hasError: hasJobError },
       properties: { isLoading: isLoadingProperties, hasError: hasPropertyError },
-      clients: { isLoading: isLoadingClients, hasError: hasClientsError },
-      cleaners: { isLoading: isLoadingDirectoryCleaners, hasError: hasDirectoryCleanersError },
+      clients: { isLoading: isLoadingClients || isRefreshingClients, hasError: hasClientsError },
+      cleaners: { isLoading: isLoadingDirectoryCleaners || isRefreshingDirectoryCleaners, hasError: hasDirectoryCleanersError },
       payouts: { isLoading: isLoadingPayouts, hasError: hasPayoutsError },
     },
   });
@@ -303,6 +312,12 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       setView("job-detail");
     }
   }, [checklistReview, view, selectedJob?.id, checklistRun, isLoadingChecklistRun]);
+
+  // Names that Home and the services already brought: a service shows its cleaner before its own reads end.
+  const loadedCleanerNames = {
+    ...dashboardData?.cleanerNamesById,
+    ...Object.fromEntries(jobFilterCleaners.map(({ id, name }) => [id, name])),
+  };
 
   function showProperties() {
     setActiveSection("properties");
@@ -355,12 +370,39 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   }
 
   function showNewJob() {
+    // Pressed again on the form it opened, it keeps the place that form returns to.
+    if (view !== "create-cleaning" || selectedProperty) {
+      setNewJobOrigin(screenLevel(view) === 0 && view !== "job-list" ? { view, section: activeSection } : null);
+    }
     setActiveSection("jobs");
     clearProperty();
     setView("create-cleaning");
   }
 
+  // The form, the schedule pasted from it and the service it creates all lead back to where it was opened.
+  function leaveNewJob() {
+    if (!newJobOrigin) {
+      returnToJobs();
+      return;
+    }
+    setActiveSection(newJobOrigin.section);
+    closeJobDetail();
+    setView(newJobOrigin.view);
+  }
+
+  function openCreatedJob(job) {
+    // Saving can end after the manager left the form.
+    if (currentView.current !== "create-cleaning") return;
+    if (selectedProperty) {
+      openPropertyJob(job);
+      return;
+    }
+    openJob(job);
+    if (newJobOrigin) setJobDetailOrigin("new-job");
+  }
+
   function showPasteSchedule() {
+    if (view === "job-list") setNewJobOrigin(null);
     setActiveSection("jobs");
     clearProperty();
     closeJobDetail();
@@ -416,7 +458,6 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   function showWeeklyClose() {
     setWeeklyCloseSelection(null);
     showPayouts();
-    window.history.pushState(window.history.state, "", "/weekly-close-preview");
     setView("weekly-close-preview");
   }
 
@@ -437,7 +478,6 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
 
   function returnToWeeklyClose() {
     closeJobDetail();
-    window.history.replaceState(window.history.state, "", "/weekly-close-preview");
     setView("weekly-close-preview");
   }
 
@@ -690,6 +730,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function showSentOffers(count, updatedJob) {
+    if (recordOffersCreated(count, updatedJob)) returnToJobDetail();
+  }
+
   async function createAndOpenChecklistRun() {
     const checklistRun = await createJobChecklistRun();
     if (checklistRun) {
@@ -710,6 +754,14 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         "property-detail", "client-detail", "cleaner-detail",
         "property-create", "property-edit", "create-cleaning", "paste-schedule"].includes(view) ? "wide"
         : "standard";
+  const level = screenLevel(view);
+  const openRecord = level === 0 ? null
+    : view.startsWith("property-") ? selectedProperty
+      : view.startsWith("client-") ? selectedClient
+        : view === "cleaner-detail" || view === "cleaner-edit" ? selectedCleaner
+          : level > 2 ? selectedJob : null;
+  // On a menu screen the phone's back gesture goes Home first, as phone apps do.
+  useBackGesture(view === "dashboard" ? null : showDashboard);
   const isInboxView = view === "notification-inbox";
   const installInvite = useInstallInvite("manager", { busy: view !== "dashboard" });
   const installPlatform = detectPlatform();
@@ -739,6 +791,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       moreLabel={translate("shell.more")}
       closeLabel={translate("shell.close")}
       width={shellWidth}
+      screen={view}
+      record={openRecord?.id}
+      level={level}
+      home="dashboard"
       primaryAction={{ label: translate("jobs.newService"), onSelect: showNewJob }}
       inbox={notificationInboxEnabled() ? {
         label: inboxMessage(language, "inbox.title"),
@@ -909,20 +965,25 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           hasPropertyError={hasPropertyError}
           setView={setView}
           returnToJobs={returnToJobs}
+          leaveNewJob={leaveNewJob}
+          openCreatedJob={openCreatedJob}
           openJob={openJob}
           openRelatedJob={openRelatedJob}
           jobs={jobs}
           isLoadingJobs={isLoadingJobs}
           hasJobError={hasJobError}
+          retryJobs={retryJobs}
           showNewJob={showNewJob}
           showPasteSchedule={showPasteSchedule}
           openPastedJob={openPastedJob}
           jobListFilters={jobListFilters}
           cleaners={cleaners}
           jobFilterCleaners={jobFilterCleaners}
+          loadedCleanerNames={loadedCleanerNames}
           setJobListFilters={setJobListFilters}
           hasMoreJobs={hasMoreJobs}
           isLoadingMoreJobs={isLoadingMoreJobs}
+          isRefreshingJobs={isRefreshingJobs}
           loadMoreJobs={loadMoreJobs}
           jobsScrollRestore={jobsScrollRestore}
           setJobsScrollRestore={setJobsScrollRestore}
@@ -1007,7 +1068,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           returnToJobDetail={returnToJobDetail}
           returnToInbox={returnToInbox}
           leaveChecklistReview={checklistReview ? leaveChecklistReview : null}
-          recordOffersCreated={recordOffersCreated}
+          showSentOffers={showSentOffers}
         />
 
         <CleanerViews
@@ -1015,6 +1076,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           directoryCleaners={directoryCleaners}
           isLoadingDirectoryCleaners={isLoadingDirectoryCleaners}
           hasDirectoryCleanersError={hasDirectoryCleanersError}
+          retryCleaners={retryCleaners}
           openCleaner={openCleaner}
           showNewCleaner={showNewCleaner}
           canManageExcludedRecords={canManageExcludedRecords}
@@ -1041,6 +1103,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           clients={clients}
           isLoadingClients={isLoadingClients}
           hasClientsError={hasClientsError}
+          retryClients={retryClients}
           showNewClient={showNewClient}
           openClient={openClient}
           canManageExcludedRecords={canManageExcludedRecords}

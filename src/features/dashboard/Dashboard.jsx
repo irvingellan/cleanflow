@@ -1,9 +1,12 @@
 import { isJobFilled, manualOfferAvailability } from "../jobs/offerSlots.js";
 import { jobReminderState } from "../jobs/cleanerReminderLog.js";
 import { pendingScheduleConfirmationCount, scheduleConfirmationMessage } from "../jobs/scheduleConfirmation.js";
+import { DayHeading } from "../../components/DayHeading.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { OperationalIcon } from "../../components/OperationalIcon.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
+import { LoadError } from "../../components/LoadError.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { currentCleanerName } from "../cleaners/cleanerIdentity.js";
 import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
@@ -13,6 +16,7 @@ import {
   issueIconName,
 } from "../issues/issuePresentation.js";
 import {
+  dayHeading,
   formatCreatedAt,
   formatDate,
   formatOperationalStatus,
@@ -38,11 +42,17 @@ export function Dashboard({
 }) {
   const { language } = useTranslation();
 
-  if (isLoading) {
-    return <StateCard message={translate("dashboard.loading")} status="status" />;
+  // Loaded information stays on screen while it refreshes: going back to Home does not blank it.
+  if (isLoading && !dashboardData) {
+    return (
+      <LoadingList message={translate("dashboard.loading")} rows={5}>
+        <span className="cf-loading__title" aria-hidden="true" />
+        <span className="cf-loading__bar" aria-hidden="true" />
+      </LoadingList>
+    );
   }
 
-  if (hasError) {
+  if (hasError && !dashboardData) {
     return (
       <section className="dashboard-state" aria-live="polite">
         <StateCard message={translate("dashboard.error")} status="alert" isError />
@@ -169,6 +179,7 @@ export function Dashboard({
     attentionItems.length > visibleAttentionItems.length ||
     counts.needsAssignment > attentionJobs.length ||
     visibleAttentionItems.length === 5;
+  const today = localDateKeyForDashboard(new Date());
   const next48HourGroups = groupNext48HourJobs(next48HoursJobs, translate);
   const upcomingAwaitingConfirmation = next48HoursJobs.filter((job) => pendingScheduleConfirmationCount(job) > 0).length;
 
@@ -194,11 +205,13 @@ export function Dashboard({
             <span>{translate("dashboard.subtitle")}</span>
           </p>
         </div>
-        <button className="button button--small" type="button" onClick={onRefresh}>
+        <button className="button button--small" type="button" aria-busy={isLoading || undefined} onClick={onRefresh}>
           <Icon name="refresh" size={16} />
-          {translate("dashboard.refresh")}
+          <span>{translate("dashboard.refresh")}</span>
         </button>
       </header>
+
+      {hasError && <LoadError hasLoaded />}
 
       <div className="dashboard-summary cf-pulse" aria-label={translate("dashboard.operation")}>
         <SummaryCard
@@ -240,7 +253,7 @@ export function Dashboard({
             <div className="cf-block__header">
               <div>
                 <h3 id="attention-title">{translate("dashboard.needsAttention")}</h3>
-                <p className="cf-block__subtitle">{translate("dashboard.needsAttentionDescription")}</p>
+                <p className="cf-block__subtitle cf-block__subtitle--help">{translate("dashboard.needsAttentionDescription")}</p>
               </div>
               {hasMoreAttention && (
                 <button className="button button--small" type="button" onClick={onShowJobs}>
@@ -355,9 +368,10 @@ export function Dashboard({
               <p className="dashboard-empty cf-empty">{translate("dashboard.noNext48Hours")}</p>
             ) : (
               <div className="dashboard-next-list cf-timeline">
-                {next48HourGroups.map(({ day, jobs }) => (
+                {next48HourGroups.map(({ day, date, jobs }) => (
                   <section key={day} className="dashboard-next-group cf-timeline__day" aria-label={day}>
-                    <h4>{day} <span>{jobs.length}</span></h4>
+                    <DayHeading level="h4" isHeld={false} {...dayHeading(date, today, language)}
+                      count={translate(jobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: jobs.length })} />
                     {jobs.map((job) => (
                       <DashboardNextJob
                         key={job.id}
@@ -404,8 +418,7 @@ export function Dashboard({
                       )}
                     </span>
                     <small>
-                      {formatCreatedAt(job.completedAt, language) ||
-                        translate("dashboard.completionUnavailable")}
+                      {finishedAt(job, language) || translate("dashboard.completionUnavailable")}
                     </small>
                   </button>
                 ))}
@@ -431,6 +444,13 @@ function localeFor(language) {
 
 function capitalize(text) {
   return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
+}
+
+/** The row already shows the day of the job: finished on that same day, only the time is news. */
+function finishedAt(job, language) {
+  const finished = job.completedAt?.toDate?.();
+  if (!finished || localDateKeyForDashboard(finished) !== job.scheduledDate) return formatCreatedAt(job.completedAt, language);
+  return new Intl.DateTimeFormat(localeFor(language), { timeStyle: "short" }).format(finished);
 }
 
 function formatNoticeTime(ms, language) {
@@ -495,6 +515,7 @@ function DashboardWeekSummary({ summary, placement }) {
     { key: "completed", icon: "check-circle", label: translate("dashboard.weeklyCompleted") },
   ];
   const maxDailyLoad = Math.max(1, ...summary.dailyLoad.map(({ count }) => count));
+  const today = localDateKeyForDashboard(new Date());
 
   return (
     <section className={`dashboard-week dashboard-week--${placement}`} aria-labelledby={`this-week-title-${placement}`}>
@@ -521,10 +542,10 @@ function DashboardWeekSummary({ summary, placement }) {
         <span className="dashboard-week__load-title">{translate("dashboard.dailyLoad")}</span>
         <div className="dashboard-week__days">
           {summary.dailyLoad.map(({ date, count }) => (
-            <div key={date} className="dashboard-week__day">
+            <div key={date} className="dashboard-week__day" aria-current={date === today ? "date" : undefined}>
               <strong>{count}</strong>
               <span className="dashboard-week__bar" aria-hidden="true">
-                <span style={{ height: `${(count / maxDailyLoad) * 100}%` }} />
+                {count > 0 && <span style={{ height: `${(count / maxDailyLoad) * 100}%` }} />}
               </span>
               <span>{formatShortWeekday(date, language)}</span>
             </div>
@@ -565,6 +586,7 @@ function groupNext48HourJobs(jobs, translate) {
     .filter((groupKey) => groups.has(groupKey))
     .map((groupKey) => ({
       day: translate(groupKey),
+      date: groups.get(groupKey)[0].scheduledDate,
       jobs: groups.get(groupKey),
     }));
 }

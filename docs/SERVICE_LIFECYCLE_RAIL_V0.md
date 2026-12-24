@@ -1,7 +1,7 @@
 # Service Lifecycle Rail V0 — Issue #71
 
-Presentation only, on the real Job Detail: operational stage, separate saved
-checklist progress, existing suggested next action, then financial snapshots.
+Presentation only, on the real Job Detail: existing suggested next action,
+operational stage, separate saved checklist progress, then financial snapshots.
 No state machine, mutation, authorization or backend contract is introduced.
 
 - Rail: `UNASSIGNED → OFFERED → ASSIGNED → IN_PROGRESS → COMPLETED`. The current
@@ -10,9 +10,11 @@ No state machine, mutation, authorization or backend contract is introduced.
   loaded Offers; loaded-empty Offers means skipped, unavailable evidence means
   unknown-past. ASSIGNED uses current/later Job status or the existing assignment
   relationship. Past IN_PROGRESS needs `startedAt`; completion without it shows
-  skipped. Unknown Job status does not mark any stage completed. The compact
-  segments distinguish completion/current/future/skipped/unknown-past by shape,
-  weight and accessible text, not color alone.
+  skipped. Unknown Job status does not mark any stage completed. On the Job, a
+  filled bar is a stage that happened or is current, an empty bar is a future one,
+  and an open dashed or dotted line is skipped or not proven. The compact segments
+  in lists show position only: each segment's title and accessible name say when a
+  past stage is not verified, and the status chip names the current stage.
 - Checklist: only the manager Run projection's saved checklist counts are used;
   the bar measures checklist items, not photos, labor duration or complete
   submission requirements. READY_FOR_REVIEW never fabricates progress.

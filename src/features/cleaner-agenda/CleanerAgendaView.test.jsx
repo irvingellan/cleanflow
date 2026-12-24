@@ -76,6 +76,25 @@ describe("CleanerAgendaView", () => {
   });
 });
 
+describe("CleanerAgendaView period", () => {
+  it("marks the week on screen, and no week once other dates are chosen", async () => {
+    render(<TranslationProvider><CleanerAgendaView onBack={() => {}} onOpenJob={() => {}} /></TranslationProvider>);
+    await screen.findByRole("article", { name: "Ana Example" });
+    const week = (name) => within(screen.getByRole("group", { name: "Week" })).getByRole("button", { name });
+    expect(week("This week")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(week("Next week"));
+    expect(week("Next week")).toHaveAttribute("aria-pressed", "true");
+    expect(week("This week")).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-02" } });
+    fireEvent.change(screen.getByLabelText("Through"), { target: { value: "2026-11-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply dates" }));
+    for (const name of ["Last week", "This week", "Next week"]) expect(week(name)).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(week("This week"));
+    await screen.findByRole("article", { name: "Ana Example" });
+  });
+});
+
 describe("CleanerAgendaView house and client filters", () => {
   it("narrows the agenda to one house or one client and clears back", async () => {
     const two = [
@@ -100,7 +119,12 @@ describe("CleanerAgendaView house and client filters", () => {
     let group = await screen.findByRole("article", { name: "Ana Example" });
     expect(within(group).getAllByRole("listitem")).toHaveLength(2);
 
+    const filters = screen.getByRole("button", { name: "Filters" });
+    expect(filters).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(filters);
+    expect(filters).toHaveAttribute("aria-expanded", "true");
     fireEvent.change(screen.getByLabelText(/^(House|Casa)$/), { target: { value: "p2" } });
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toBeVisible();
     group = screen.getByRole("article", { name: "Ana Example" });
     expect(within(group).getAllByRole("listitem")).toHaveLength(1);
     expect(within(group).getByText("Garden Studio")).toBeTruthy();
@@ -111,6 +135,35 @@ describe("CleanerAgendaView house and client filters", () => {
     expect(within(group).getAllByRole("listitem")).toHaveLength(1);
     expect(within(group).getByText("Lake House")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /clear filters|limpar filtros/i }));
+  });
+
+  it("counts the cleaner filter only where it narrows the list", async () => {
+    loadCleanerAgenda.mockImplementation(async (period) => {
+      const source = {
+        period,
+        jobs: [
+          { id: "h1", propertyId: "p1", operationalStatus: "ASSIGNED", schemaVersion: 2, assignedCleanerIds: ["c1"], dataProvenance: "REAL" },
+          { id: "h2", propertyId: "p2", operationalStatus: "ASSIGNED", schemaVersion: 2, assignedCleanerIds: ["c2"], dataProvenance: "REAL" },
+          { id: "h3", propertyId: "p2", operationalStatus: "UNASSIGNED", schemaVersion: 2, assignedCleanerIds: [], dataProvenance: "REAL" },
+        ].map((job) => ({ ...job, scheduledDate: period.start })),
+        cleaners: [{ id: "c1", name: "Ana Example" }, { id: "c2", name: "Bia Example" }],
+        properties: [{ id: "p1", name: "Lake House" }, { id: "p2", name: "Garden Studio" }],
+        clients: [],
+      };
+      return { ...buildCleanerAgenda(source), source, coverage: { truncated: false, limit: 200 }, jobsById: new Map() };
+    });
+    render(<TranslationProvider><CleanerAgendaView onBack={() => {}} onOpenJob={() => {}} /></TranslationProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /^by cleaner/i }));
+    fireEvent.change(await screen.findByLabelText("Cleaner"), { target: { value: "c1" } });
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: /^without cleaner/i }));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^by cleaner/i }));
+    expect(screen.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
   });
 });
 

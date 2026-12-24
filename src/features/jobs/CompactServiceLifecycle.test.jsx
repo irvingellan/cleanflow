@@ -26,6 +26,11 @@ describe("compact truthful lifecycle without provider reads", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     expect(container.querySelectorAll("button,a,progress")).toHaveLength(0);
   });
+  it("draws plain segments: the words are in the chip and in each segment's own title", () => {
+    const { container } = show({ job });
+    expect(container.querySelector(".compact-lifecycle__rail")).toHaveTextContent(/^$/);
+    expect(screen.getAllByRole("listitem")[1]).toHaveAttribute("title", "Offered: History not verified");
+  });
   it.each(["UNASSIGNED", "OFFERED", "ASSIGNED", "IN_PROGRESS", "COMPLETED"])("%s chip carries its own stage for colour", (operationalStatus) => {
     const { container } = show({ job: { ...job, operationalStatus } });
     expect(container.querySelector(".compact-lifecycle__status")).toHaveAttribute("data-stage", operationalStatus);
