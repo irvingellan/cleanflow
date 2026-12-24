@@ -92,9 +92,11 @@ h1 {
   cursor: pointer;
 }
 
-.header-sign-out:hover:not(:disabled) {
-  color: var(--color-brand);
-  text-decoration: underline;
+@media (hover: hover) {
+  .header-sign-out:hover:not(:disabled) {
+    color: var(--color-brand);
+    text-decoration: underline;
+  }
 }
 
 .header-sign-out:focus-visible {
@@ -121,9 +123,11 @@ h1 {
   cursor: pointer;
 }
 
-.feedback-trigger:hover {
-  border-color: var(--color-brand);
-  background: var(--color-surface-subtle);
+@media (hover: hover) {
+  .feedback-trigger:hover {
+    border-color: var(--color-brand);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .whats-new-trigger {
@@ -141,9 +145,11 @@ h1 {
   cursor: pointer;
 }
 
-.whats-new-trigger:hover {
-  border-color: var(--color-brand);
-  background: var(--color-surface-subtle);
+@media (hover: hover) {
+  .whats-new-trigger:hover {
+    border-color: var(--color-brand);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .whats-new-trigger__indicator {
@@ -200,9 +206,11 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.notification-control:hover:not(:disabled) {
-  border-color: var(--color-brand);
-  background: var(--color-surface-subtle);
+@media (hover: hover) {
+  .notification-control:hover:not(:disabled) {
+    border-color: var(--color-brand);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .notification-control--enabled {
@@ -350,8 +358,10 @@ h1 {
   cursor: pointer;
 }
 
-.whats-new-close:hover {
-  background: var(--color-surface-subtle);
+@media (hover: hover) {
+  .whats-new-close:hover {
+    background: var(--color-surface-subtle);
+  }
 }
 
 .release-notes-list {

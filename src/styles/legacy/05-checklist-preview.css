@@ -330,9 +330,11 @@
   cursor: pointer;
 }
 
-.theme-toggle:hover {
-  border-color: var(--color-focus);
-  background: var(--color-surface-subtle);
+@media (hover: hover) {
+  .theme-toggle:hover {
+    border-color: var(--color-focus);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .theme-toggle:focus-visible {

@@ -28,7 +28,7 @@ export function ChecklistProgressSummary({ checklist }) {
     </p> : progress && <p className="service-checklist-summary__secondary">{translate("lifecycle.noSavedTime")}</p>}
     <p className="service-checklist-summary__link">
       <span>{translate("lifecycle.cleanerLink")}</span>
-      <strong className={checklist.capabilityState === "STALE" ? "service-checklist-summary__warning" : undefined}>
+      <strong className={checklist.capabilityKey === "lifecycle.link.STALE" ? "service-checklist-summary__warning" : undefined}>
         {translate(checklist.capabilityKey)}
       </strong>
     </p>

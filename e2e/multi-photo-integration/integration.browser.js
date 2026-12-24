@@ -28,7 +28,7 @@ function restrictBrowser(page) {
 }
 async function openPhoto(page, name) {
   await page.getByRole('button', { name, exact: true }).click();
-  await expect(page.locator('.photo-lightbox__image.is-loaded')).toBeVisible();
+  await expect(page.locator('.photo-lightbox__slide:not([aria-hidden]) .photo-lightbox__image.is-loaded')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.photo-lightbox')).toHaveCount(0);
 }

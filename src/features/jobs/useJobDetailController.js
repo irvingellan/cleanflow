@@ -619,19 +619,16 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
   }
 
   async function archive(archiveReason) {
-    if (!selectedJob) return;
-    const archived = await archiveJob(selectedJob.id, actorUid, archiveReason);
-    const archivedJob = { ...selectedJob, ...archived };
-    updateSelectedJob(archivedJob);
-    await refreshChecklistCapability(archivedJob);
+    const archivedJob = await updateJob(async (job) => ({ ...job, ...await archiveJob(job.id, actorUid, archiveReason) }));
+    if (archivedJob) await refreshChecklistCapability(archivedJob);
   }
 
   async function restore() {
-    if (!selectedJob) return;
-    await restoreJob(selectedJob.id, actorUid);
-    const restored = { ...selectedJob, archivedAt: null };
-    updateSelectedJob(restored);
-    await refreshChecklistCapability(restored);
+    const restored = await updateJob(async (job) => {
+      await restoreJob(job.id, actorUid);
+      return { ...job, archivedAt: null };
+    });
+    if (restored) await refreshChecklistCapability(restored);
     return restored;
   }
 

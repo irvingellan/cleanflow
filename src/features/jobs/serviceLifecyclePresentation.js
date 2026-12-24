@@ -102,8 +102,10 @@ export function serviceLifecyclePresentation({
     : capabilityError || runError || checklistRun === undefined ? "UNKNOWN"
       : LINK_STATES.includes(capability?.state) ? capability.state : "UNKNOWN";
   const runKnown = RUN_STATES.includes(runState);
+  // Every link ends as STALE once its service does: it only matters while the service is open.
+  const isLinkClosed = capabilityState === "STALE" && (job?.operationalStatus === "COMPLETED" || Boolean(job?.archivedAt));
   const attention = [];
-  if (capabilityState === "STALE") attention.push({ kind: "stale-link", key: "lifecycle.attention.staleLink" });
+  if (capabilityState === "STALE" && !isLinkClosed) attention.push({ kind: "stale-link", key: "lifecycle.attention.staleLink" });
   if (runState === "READY_FOR_REVIEW" && job?.operationalStatus !== "COMPLETED" && !job?.archivedAt) {
     attention.push({ kind: "review", key: "lifecycle.attention.review" });
   }
@@ -128,7 +130,7 @@ export function serviceLifecyclePresentation({
       progress: runKnown ? savedChecklistProgress(checklistRun) : null,
       lastSavedAt: runKnown ? savedTimestamp(checklistRun?.draft?.lastSavedAt) : null,
       capabilityState,
-      capabilityKey: `lifecycle.link.${capabilityState}`,
+      capabilityKey: `lifecycle.link.${isLinkClosed ? "CLOSED" : capabilityState}`,
     },
     attention,
   };

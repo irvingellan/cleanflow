@@ -44,6 +44,9 @@ function renderChecklistRun(runOverrides = {}) {
   );
 }
 
+const room = (name) => screen.getByText(name, { selector: "summary *" }).closest("details");
+const openRoom = (name) => fireEvent.click(room(name).querySelector("summary"));
+
 describe("ChecklistRunDetail", () => {
   it("shows twenty photos as a grid, loads only what is near the screen and opens a swipeable viewer", async () => {
     const pending = [];
@@ -94,8 +97,8 @@ describe("ChecklistRunDetail", () => {
       </TranslationProvider>,
     );
 
-    expect(screen.getByText("Assigned cleaner")).toBeVisible();
     expect(screen.getByText("Ana")).toBeVisible();
+    expect(screen.getByText("Ana").parentElement).toHaveTextContent("Assigned cleaner: Ana");
 
     rerender(
       <TranslationProvider>
@@ -113,12 +116,11 @@ describe("ChecklistRunDetail", () => {
   it("renders the persisted manager snapshot summary without server-only configuration", () => {
     renderChecklistRun();
 
-    expect(screen.getByRole("heading", { name: "Checklist run" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Checklist" })).toBeVisible();
     expect(screen.getByText("Snapshot Property")).toBeVisible();
-    expect(screen.getByText("28 items")).toBeVisible();
-    expect(screen.getByText("13 items")).toBeVisible();
-    expect(screen.getByText("2 types")).toBeVisible();
     expect(screen.getByText("Balcony · up to 2")).toBeVisible();
+    expect(screen.getByText("Check the balcony.")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("heading", { name: "Cleaner instructions" }));
     expect(screen.getByText("Check the balcony.")).toBeVisible();
     expect(screen.getByText("Draft")).toBeVisible();
     expect(screen.queryByText("private-code")).not.toBeInTheDocument();
@@ -165,7 +167,7 @@ describe("ChecklistRunDetail", () => {
       draft: { issueNotes: "  ", generalNotes: "" },
     });
 
-    expect(screen.getByText("Checklist: 1 done · 1 not applicable · 1 unanswered")).toBeVisible();
+    expect(screen.getByText("1 done · 1 not applicable · 1 unanswered")).toBeVisible();
     expect(screen.getAllByText("Hand soap").length).toBeGreaterThan(1);
     expect(screen.getAllByText("Check mirror").length).toBeGreaterThan(1);
     expect(screen.getAllByText("Tissues").length).toBeGreaterThan(1);
@@ -178,13 +180,16 @@ describe("ChecklistRunDetail", () => {
   it("keeps draft actions unavailable and technical identifiers closed by default", () => {
     const { container } = renderChecklistRun({ jobId: "job-technical", draft: { revision: 5, lastSavedAt: "2026-09-20T18:00:00.000Z" } });
 
-    expect(screen.getByText("This Checklist Run is a draft and has not been sent for manager review.")).toBeVisible();
+    expect(screen.getByText("Still a draft. The cleaner has not sent it for review yet.")).toBeVisible();
     expect(screen.getByText("Report and approval actions become available here after the cleaner sends this checklist for review.")).toBeVisible();
     expect(screen.getByText("Last saved")).toBeVisible();
     const technicalDetails = container.querySelector(".checklist-run__technical-details");
     expect(technicalDetails.open).toBe(false);
     expect(technicalDetails).toHaveTextContent("job-technical");
     expect(technicalDetails).toHaveTextContent("5");
+    expect(technicalDetails).toHaveTextContent("28 items");
+    expect(technicalDetails).toHaveTextContent("13 items");
+    expect(technicalDetails).toHaveTextContent("2 types");
   });
 
   it("lets the manager explicitly refresh only the server-acknowledged progress", () => {
@@ -215,6 +220,7 @@ describe("ChecklistRunDetail", () => {
         onBack={vi.fn()} onRefresh={onRefresh} correctAnswer={correctAnswer} />
     </TranslationProvider>;
     const { rerender } = render(view({ answer: "NEEDS_RESTOCK" }));
+    openRoom("Inventory items");
     fireEvent.click(screen.getAllByRole("button", { name: "Correct" })[0]);
     const group = screen.getByRole("group", { name: "Correct the answer for Hand soap" });
     expect(within(group).queryByRole("button", { name: "Needs restock" })).not.toBeInTheDocument();
@@ -240,7 +246,8 @@ describe("ChecklistRunDetail", () => {
         inventoryItems: [{ id: "hand-soap", label: "Hand soap", answer: "EMPTY", quantity: 0 }],
       }} onRefresh={vi.fn()} correctAnswer={correctAnswer} />
     </TranslationProvider>);
-    expect(screen.getByText("Empty · Quantity 0")).toBeVisible();
+    openRoom("Inventory items");
+    expect(screen.getAllByText("Empty · Quantity 0")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Correct" }));
     fireEvent.change(screen.getByLabelText("Stock level"), { target: { value: "LOW" } });
     fireEvent.change(screen.getByLabelText("Quantity (optional)"), { target: { value: "2" } });
@@ -265,7 +272,6 @@ describe("ChecklistRunDetail", () => {
     expect(screen.getByText("The cleaner sent this saved checklist for manager review. This does not complete the job.")).toBeVisible();
     expect(screen.getByText("Manager should check the lamp.")).toBeVisible();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Go to report and approval actions" })).toHaveAttribute("href", "#checklist-manager-actions");
   });
 
   it("lets the manager confirm completion only after a Run is ready for review", async () => {
@@ -283,6 +289,9 @@ describe("ChecklistRunDetail", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Approve and complete service" }));
     expect(screen.getByText("This marks the service completed. It does not mark any payment as paid.")).toBeVisible();
+    // The second tap of a double tap lands on the confirmation, and is not an answer to it.
+    fireEvent.click(screen.getByRole("button", { name: "Approve and complete service" }), { detail: 2 });
+    expect(onApproveAndComplete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Approve and complete service" }));
     await waitFor(() => expect(onApproveAndComplete).toHaveBeenCalledTimes(1));
   });
@@ -293,6 +302,8 @@ describe("ChecklistRunDetail", () => {
   });
 
   it("requires explicit confirmation before abandoning a Draft and completing the Job", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     const onAbandonAndComplete = vi.fn().mockResolvedValue(undefined);
     render(<TranslationProvider><ChecklistRunDetail
       job={{ id: "job-1", operationalStatus: "IN_PROGRESS" }}
@@ -300,17 +311,20 @@ describe("ChecklistRunDetail", () => {
       onAbandonAndComplete={onAbandonAndComplete} onBack={vi.fn()}
     /></TranslationProvider>);
 
-    expect(screen.getByText("This Checklist Run is a draft and has not been sent for manager review.")).toBeVisible();
+    expect(screen.getByText("Still a draft. The cleaner has not sent it for review yet.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
     expect(screen.getByText(/This checklist contains saved progress/)).toHaveTextContent(
       "Saved answers, evidence, and history remain available to the manager",
     );
+    // On a phone the question opens behind the tab bar.
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
     expect(onAbandonAndComplete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onAbandonAndComplete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
     fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
     await waitFor(() => expect(onAbandonAndComplete).toHaveBeenCalledTimes(1));
+    delete Element.prototype.scrollIntoView;
   });
 
   it("shows a failed Draft abandonment and leaves the action available", async () => {
@@ -349,6 +363,7 @@ describe("ChecklistRunDetail", () => {
       loadEvidence={loadEvidence} onBack={vi.fn()}
     /></TranslationProvider>);
 
+    openRoom("Bathroom");
     expect(screen.getByText("Sink")).toBeVisible();
     expect(screen.getByText("Done")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /^Open photo 1:/ }));
@@ -371,7 +386,7 @@ describe("ChecklistRunDetail", () => {
       </TranslationProvider>,
     );
 
-    expect(await screen.findByText("Saved evidence")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Photos" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /^Open photo 1:/ }));
     expect(loadEvidence).toHaveBeenCalledWith("job-1", "living-belongings", undefined, { variant: "full" });
     expect(await screen.findByAltText("Saved checklist photo")).toHaveAttribute("src", "blob:manager-photo");
@@ -395,6 +410,7 @@ describe("ChecklistRunDetail", () => {
       inventoryItems: [{ id: "hand-soap", labelKey: "checklistPreview.handSoap", answer: "NEEDS_RESTOCK" }],
     });
 
+    openRoom("Bathrooms");
     expect(await screen.findByText("Sanitize toilet, sink, and shower")).toBeVisible();
     expect(screen.getByText("Done")).toBeVisible();
     expect(screen.getAllByText("Hand soap").length).toBeGreaterThan(1);
@@ -404,6 +420,110 @@ describe("ChecklistRunDetail", () => {
     expect(await screen.findByRole("link", { name: "Open report" })).toHaveAttribute(
       "href", "https://cleanflow.example/client-report?t=one-time-token",
     );
+  });
+});
+
+describe("a review that fits one look", () => {
+  const answered = {
+    status: "READY_FOR_REVIEW",
+    definitionVersion: 2,
+    requiredPhotoTypes: [],
+    requiredPhotoCount: 0,
+    cleanerInstructions: "",
+    sections: [
+      { id: "bedrooms", title: "Bedrooms", items: [{ id: "beds", label: "Remake all beds", answer: "DONE" }] },
+      { id: "outdoor", title: "Outdoor areas", items: [
+        { id: "porch", label: "Sweep the porch", answer: "DONE" }, { id: "grill", label: "Clean the grill", answer: "NOT_APPLICABLE" },
+      ] },
+    ],
+    inventoryItems: [{ id: "soap", label: "Hand soap", answer: "HIGH" }, { id: "tea", label: "Tea", answer: "HIGH" }],
+  };
+  const renderReview = (runOverrides = {}, job = {}) => render(<TranslationProvider>
+    <ChecklistRunDetail job={{ id: "job-1", operationalStatus: "IN_PROGRESS", propertyName: "Cedar", ...job }}
+      checklistRun={{ id: "initial", property: { name: "Cedar" }, ...answered, ...runOverrides }}
+      onApproveAndComplete={vi.fn()} onRefresh={vi.fn()} onBack={vi.fn()} />
+  </TranslationProvider>);
+
+  it("keeps each room to one line, with how much of it is answered, until it is opened", () => {
+    renderReview();
+    expect(room("Outdoor areas").querySelector("summary")).toHaveTextContent("2/2");
+    expect(screen.getByText("Sweep the porch")).not.toBeVisible();
+
+    openRoom("Outdoor areas");
+    expect(screen.getByText("Sweep the porch")).toBeVisible();
+    expect(screen.getByText("Remake all beds")).not.toBeVisible();
+  });
+
+  it("opens every room at once, and closes them again", () => {
+    renderReview();
+    fireEvent.click(screen.getByRole("button", { name: "Open all" }));
+    ["Remake all beds", "Clean the grill", "Hand soap"].forEach((label) => expect(screen.getByText(label)).toBeVisible());
+
+    fireEvent.click(screen.getByRole("button", { name: "Close all" }));
+    ["Remake all beds", "Clean the grill", "Hand soap"].forEach((label) => expect(screen.getByText(label)).not.toBeVisible());
+  });
+
+  it("says in one place that nothing needs attention", () => {
+    renderReview();
+    expect(screen.getByRole("heading", { name: "Nothing needs attention" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Needs restock" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Unanswered items" })).not.toBeInTheDocument();
+    expect(screen.getByText("No observations recorded. This does not prove there were no problems.")).toBeVisible();
+  });
+
+  it("names what needs attention, with how much is left of each item to restock", () => {
+    renderReview({
+      inventoryItems: [{ id: "soap", label: "Hand soap", answer: "EMPTY" }, { id: "tea", label: "Tea", answer: "LOW", quantity: 2 }],
+      draft: { issueNotes: "The fan is loud." },
+    });
+    expect(screen.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+    const restock = screen.getByRole("heading", { name: "Needs restock" }).parentElement;
+    expect(within(restock).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Hand soap Empty", "Tea Low · Quantity 2"]);
+    expect(screen.getByText("The fan is loud.")).toBeVisible();
+    expect(screen.queryByText("No items are marked as needing restock.")).not.toBeInTheDocument();
+  });
+
+  it("starts with the numbers of the cleaning, each leading to its part of the page", () => {
+    renderReview({ evidence: [{ evidenceId: "a", requirementId: "additional" }, { evidenceId: "b", requirementId: "additional" }] });
+    const numbers = screen.getByRole("navigation", { name: "On this page" });
+    expect(within(numbers).getByRole("link", { name: "Tasks 2 of 2" })).toHaveAttribute("href", "#checklist-run-answers");
+    expect(within(numbers).getByRole("link", { name: "Photos 2" })).toHaveAttribute("href", "#checklist-run-photos");
+    expect(within(numbers).getByRole("link", { name: "To restock 0" })).toHaveAttribute("href", "#checklist-run-attention");
+    ["checklist-run-answers", "checklist-run-photos", "checklist-run-attention"].forEach((id) => expect(document.getElementById(id)).not.toBeNull());
+  });
+
+  it("explains the approval beside its button, once", () => {
+    renderReview();
+    const approval = screen.getByRole("heading", { name: "Manager approval" }).closest("section");
+    expect(within(approval).getByText("The cleaner has sent it. The service is completed only when you approve.")).toBeVisible();
+    expect(within(approval).getByRole("button", { name: "Approve and complete service" })).toBeVisible();
+    expect(screen.queryByText(/This does not complete the job/)).not.toBeInTheDocument();
+  });
+
+  it("no longer asks for a review once the service is completed", () => {
+    renderReview({}, { operationalStatus: "COMPLETED" });
+    expect(screen.getByText("Completed")).toBeVisible();
+    expect(screen.queryByText("Ready for manager review")).not.toBeInTheDocument();
+    expect(screen.queryByText(/This does not complete the job/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve and complete service" })).not.toBeInTheDocument();
+  });
+
+  it("says once what a draft still misses and when it was last saved", () => {
+    render(<TranslationProvider>
+      <ChecklistRunDetail job={{ id: "job-1", operationalStatus: "IN_PROGRESS" }} onSubmitForReview={vi.fn()} onAbandonAndComplete={vi.fn()}
+        checklistRun={{
+          ...answered, id: "initial", status: "DRAFT", inventoryItems: [],
+          sections: [{ id: "bedrooms", title: "Bedrooms", items: [{ id: "beds", label: "Remake all beds", answer: "UNANSWERED" }] }],
+          draft: { revision: 2, progress: { checklist: { done: 0, unanswered: 1 } }, lastSavedAt: "2026-09-20T18:00:00.000Z" },
+        }} />
+    </TranslationProvider>);
+    // Once in what is missing, once in the closed room.
+    expect(screen.getAllByText("Remake all beds")).toHaveLength(2);
+    expect(within(screen.getByTestId("checklist-submit-for-review")).getByText("Remake all beds")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Saved progress" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Last saved")).toHaveLength(1);
+    expect(screen.getByText("Last saved")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Complete with unfinished checklist" })).toHaveAttribute("href", "#checklist-manager-actions");
   });
 });
 

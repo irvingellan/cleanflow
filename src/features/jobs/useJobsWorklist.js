@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReturnRefresh } from "../../lib/returnRefresh.js";
 import { getAllCleaners } from "../cleaners/cleanerService.js";
 import { getJobs } from "./jobService.js";
 import { createJobListFilters } from "./jobListFilters.js";
@@ -31,7 +32,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [failure, setFailure] = useState(null);
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState({ isReturn: false });
   const [filters, setFilters] = useState(createJobListFilters);
   const [cleaners, setCleaners] = useState([]);
   const [pageCursors, setPageCursors] = useState(initialPageCursors);
@@ -39,6 +40,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const requestGeneration = useRef(0);
   const loadedQuery = useRef(null);
+  const hasExtraPages = useRef(false);
   const loadingMoreRequest = useRef(null);
   const previousViewRef = useRef(view);
   const previousAttemptRef = useRef(attempt);
@@ -47,6 +49,8 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
   const isEnteringJobList =
     view === "job-list" && previousViewRef.current !== "job-list" && loadedQuery.current !== queryKey;
   const isWorklistLoading = isLoading || isEnteringJobList;
+
+  useReturnRefresh(() => setAttempt({ isReturn: true }), view === "job-list" || isPaneOpen);
 
   useEffect(() => {
     previousViewRef.current = view;
@@ -67,7 +71,9 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
       return cancel;
     }
 
-    const preservePage = preserveLoadedJobs && isLoaded;
+    // Coming back to the app does not undo "load more".
+    const isReturn = isRetry && attempt.isReturn;
+    const preservePage = isLoaded && (preserveLoadedJobs || (isReturn && hasExtraPages.current));
     setIsLoading(!isLoaded);
     setIsRefreshing(isLoaded);
     setFailure(null);
@@ -86,6 +92,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
 
         if (isCurrent()) {
           loadedQuery.current = queryKey;
+          if (!preservePage) hasExtraPages.current = false;
           setJobs((currentJobs) =>
             preservePage
               ? mergeJobs(currentJobs, loadedJobPage.jobs)
@@ -126,6 +133,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
     try {
       const loadedJobPage = await getJobs(filters, { ...pageCursors, includeArchived });
       if (!isCurrent()) return;
+      hasExtraPages.current = true;
       setJobs((currentJobs) => mergeJobs(currentJobs, loadedJobPage.jobs));
       setPageCursors(loadedJobPage.nextPageCursors);
       setHasMore(loadedJobPage.hasMore);
@@ -139,9 +147,14 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
     }
   }
 
+  /** Starts the list over, from its first page. */
+  function refresh() {
+    setAttempt({ isReturn: false });
+  }
+
   function retry() {
     if (failure === "more") loadMore();
-    else setAttempt((current) => current + 1);
+    else refresh();
   }
 
   function resetPagination() {
@@ -171,6 +184,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
     setFilters,
     resetPagination,
     loadMore,
+    refresh,
     retry,
     replaceJob,
     removeJob,

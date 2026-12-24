@@ -34,7 +34,8 @@ for (const width of [390, 1280]) {
     const base = `ops-${width}`;
 
     await goSection(page, "Serviços");
-    await page.getByRole("button", { name: /Juniper Loft/ }).first().click();
+    // By id: flows.spec.js may have filled a Juniper Loft of its own on the same emulator.
+    await page.locator(`[data-job-id="${fixture.jobId("juniperToday")}"]`).click();
     await settle(page);
     const panel = page.getByTestId("interest-decision");
     // The 390 run confirms Bia; at 1280 the spot is already filled on the server.
@@ -68,7 +69,7 @@ test("public link of the cleaner who was not chosen", async ({ browser }) => {
   const page = await context.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/offer/${carlaToken}`);
-  await expect(page.getByRole("alert")).toContainText(/preenchida|filled|cubierto/i, { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toContainText(/já ficou com|already took|ya se quedó/i, { timeout: 30_000 });
   await shot(page, "ops-390-6-public-link-filled");
   await context.close();
 });

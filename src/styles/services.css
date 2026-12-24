@@ -178,8 +178,10 @@
   cursor: pointer;
 }
 
-.cf-services .job-filters__advanced select:hover {
-  border-color: var(--cf-brand);
+@media (hover: hover) {
+  .cf-services .job-filters__advanced select:hover {
+    border-color: var(--cf-brand);
+  }
 }
 
 .cf-services .job-filters__advanced select:focus-visible {
@@ -642,18 +644,21 @@
 }
 
 /* Each separator hangs left of its item; one that starts a wrapped line is clipped. */
-.cf-job__head .job-detail__context {
+.cf-job__head .job-detail__context,
+.checklist-run__head .job-detail__context {
   gap: 2px 0;
   margin: -2px 0 6px -18px;
   clip-path: inset(0 0 0 18px);
 }
 
-.cf-job__head .job-detail__context > span {
+.cf-job__head .job-detail__context > span,
+.checklist-run__head .job-detail__context > span {
   position: relative;
   padding-left: 18px;
 }
 
-.cf-job__head .job-detail__context > span + span::before {
+.cf-job__head .job-detail__context > span + span::before,
+.checklist-run__head .job-detail__context > span + span::before {
   position: absolute;
   left: 7px;
   margin: 0;
@@ -1097,8 +1102,10 @@
   transform: rotate(-135deg) translate(-2px, 0);
 }
 
-.cf-job__sections .job-detail-section > summary:hover {
-  color: var(--cf-brand-text);
+@media (hover: hover) {
+  .cf-job__sections .job-detail-section > summary:hover {
+    color: var(--cf-brand-text);
+  }
 }
 
 .cf-job__sections .job-detail-section__content {

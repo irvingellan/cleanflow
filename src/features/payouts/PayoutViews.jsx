@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { hoursReviewLabel } from "../pricing/pricingMessages.js";
 import { Icon } from "../../components/Icon.jsx";
+import { LoadError } from "../../components/LoadError.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { BackButton } from "../../components/UiPrimitives.jsx";
@@ -72,6 +73,8 @@ export function PayoutDirectory({
   missingAgreementJobs = [],
   recentPayouts,
   isLoading,
+  isRefreshing = false,
+  hasLoaded = false,
   hasError,
   paidSummary,
   onRefresh,
@@ -83,6 +86,7 @@ export function PayoutDirectory({
   formatCreatedAt,
 }) {
   const { translate, language } = useTranslation();
+  const isListShown = !isLoading && (!hasError || hasLoaded);
 
   return (
     <section aria-labelledby="payouts-title">
@@ -94,7 +98,7 @@ export function PayoutDirectory({
           <p className="cf-page-context">{translate("weeklyClose.entryDescription")}</p>
         </div>
         <div className="cf-page-header__actions">
-          <button className="button button--small" type="button" disabled={isLoading} onClick={onRefresh}>
+          <button className="button button--small" type="button" disabled={isLoading || isRefreshing} onClick={onRefresh}>
             <Icon name="refresh" size={16} />
             {translate("payouts.refresh")}
           </button>
@@ -116,13 +120,9 @@ export function PayoutDirectory({
 
       {isLoading && <LoadingList message={translate("payouts.loading")} />}
 
-      {!isLoading && hasError && (
-        <p className="property-history-state property-history-state--error" role="alert">
-          {translate("payouts.error")}
-        </p>
-      )}
+      {!isLoading && hasError && <LoadError message={translate("payouts.error")} hasLoaded={hasLoaded} onRetry={onRefresh} />}
 
-      {!isLoading && !hasError && pendingHoursJobs.length > 0 && (
+      {isListShown && pendingHoursJobs.length > 0 && (
         <section aria-labelledby="pending-hours-title">
           <h3 id="pending-hours-title">{hoursReviewLabel(language)}</h3>
           <ul>{pendingHoursJobs.map((job) => (
@@ -131,17 +131,17 @@ export function PayoutDirectory({
         </section>
       )}
 
-      {!isLoading && !hasError && missingAgreementJobs.length > 0 && <section aria-labelledby="missing-payout-agreement-title">
+      {isListShown && missingAgreementJobs.length > 0 && <section aria-labelledby="missing-payout-agreement-title">
         <h3 id="missing-payout-agreement-title">{translate("weeklyClose.reason.missing_cleaner_payout")}</h3>
         <ul>{missingAgreementJobs.map(job => <li key={job.id}>{job.propertyName || translate("properties.unnamed")}
           {job.scheduledDate && ` · ${formatServiceDate(job.scheduledDate, translate, language)}`}</li>)}</ul>
       </section>}
 
-      {!isLoading && !hasError && payoutGroups.length === 0 && pendingHoursJobs.length === 0 && missingAgreementJobs.length === 0 && (
+      {isListShown && payoutGroups.length === 0 && pendingHoursJobs.length === 0 && missingAgreementJobs.length === 0 && (
         <p className="property-history-state">{translate("payouts.empty")}</p>
       )}
 
-      {!isLoading && !hasError && payoutGroups.length > 0 && (
+      {isListShown && payoutGroups.length > 0 && (
         <div className="payout-directory">
           {payoutGroups.map((group) => (
             <article key={group.cleaner.id} className="payout-directory-card">
@@ -163,7 +163,7 @@ export function PayoutDirectory({
         </div>
       )}
 
-      {!isLoading && !hasError && recentPayouts.length > 0 && (
+      {isListShown && recentPayouts.length > 0 && (
         <section className="payout-history" aria-labelledby="payout-history-title">
           <h3 id="payout-history-title">{translate("payouts.recentHistory")}</h3>
           <div className="payout-history__list">

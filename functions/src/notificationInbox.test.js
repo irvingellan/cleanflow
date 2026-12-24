@@ -110,3 +110,29 @@ it("includes a Job locator only beside a currently authorized schedule response"
     expect(item).not.toHaveProperty("reschedule");
   }
 });
+
+it("tells the manager which services still wait for their approval, whether or not the notice was read", async () => {
+  const root = "organizations/" + organizationId;
+  const feed = { path: root + "/managerNotificationInbox" };
+  const events = [
+    ["CHECKLIST_READY_FOR_REVIEW", "waiting"], ["CHECKLIST_READY_FOR_REVIEW", "approved"],
+    ["CHECKLIST_READY_FOR_REVIEW", "cancelled"], ["CHECKLIST_READY_FOR_REVIEW", "deleted"], ["CLEANER_INTERESTED", "waiting"],
+  ];
+  const ids = events.map((_, i) => String(i).padStart(64, "0"));
+  feed.docs = events.map(([type, jobId], i) => ({ id: ids[i], data: () => ({
+    organizationId, jobId, type, eventId: ids[i], eventVersion: 1, processingState: "STORED", createdAt: { toMillis: () => 1 },
+  }) }));
+  feed.size = feed.docs.length;
+  const job = { organizationId, propertyName: "Cedar Cottage", operationalStatus: "IN_PROGRESS" };
+  const { database } = databaseFixture({
+    [root + "/members/manager"]: { organizationId, role: "MANAGER", active: true },
+    [root + "/jobs/waiting"]: job,
+    [root + "/jobs/approved"]: { ...job, operationalStatus: "COMPLETED" },
+    [root + "/jobs/cancelled"]: { ...job, archivedAt: { toMillis: () => 2 } },
+    [root + "/notificationInboxReadStates/manager/items/" + ids[0]]: { readAt: { toMillis: () => 3 } },
+  }, feed);
+  const { items } = await query(database, { role: "MANAGER" }, { uid: "manager", token: {} });
+  expect(items.map(({ read, reviewPending }) => [read, reviewPending])).toEqual([
+    [true, true], [false, false], [false, false], [false, undefined], [false, undefined],
+  ]);
+});
