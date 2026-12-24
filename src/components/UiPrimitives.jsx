@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "../i18n/translations.js";
 import { Icon } from "./Icon.jsx";
+import { markNavigation, useBackHandler } from "./shell/screenNavigation.js";
 
 export function StateCard({ message, status, isError = false }) {
   return (
@@ -10,13 +11,20 @@ export function StateCard({ message, status, isError = false }) {
   );
 }
 
-export function BackButton({ onClick }) {
+/** The screen's Back. The phone's back gesture does the same thing while this is on screen. */
+export function BackButton({ onClick, label }) {
   const { translate } = useTranslation();
+  useBackHandler(onClick);
+
+  function goBack() {
+    markNavigation("back");
+    onClick();
+  }
 
   return (
-    <button className="back-button" type="button" onClick={onClick}>
+    <button className="back-button" type="button" onClick={goBack}>
       <Icon name="arrowL" size={16} />
-      {translate("common.back")}
+      {label || translate("common.back")}
     </button>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBackHandler } from "../../components/shell/screenNavigation.js";
 import { BackButton, FormGroup } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import {
@@ -253,6 +254,7 @@ export function CleanerProfileForm({
 
 export function CleanerProfileSuccess({ cleaner, onBack, backLabel }) {
   const { translate } = useTranslation();
+  useBackHandler(onBack);
 
   return (
     <section className="panel success-panel" aria-labelledby="cleaner-success-title">

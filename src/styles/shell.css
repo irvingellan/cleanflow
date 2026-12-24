@@ -24,6 +24,15 @@ body {
   min-height: 100dvh;
 }
 
+/* iPhones scroll a frame after a step in the history, and the jump would show.
+ * A page as short as the window cannot jump. See keepPlace in pageScroll.js. */
+@supports (-webkit-touch-callout: none) {
+  .is-held-at-top #root {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
 /* Manager ground (light): soft green, so white cards stand apart. Scoped to the
  * manager shell; the link pages repeat it in checklist.css, the cleaner Hub keeps its own. */
 :root:not([data-theme="dark"]) .cf-app {
@@ -403,8 +412,10 @@ body {
   cursor: pointer;
 }
 
-.cf-icon-button:hover {
-  background: var(--cf-surface-sunken);
+@media (hover: hover) {
+  .cf-icon-button:hover {
+    background: var(--cf-surface-sunken);
+  }
 }
 
 .cf-account-panel .header-sign-out {
@@ -488,6 +499,7 @@ body {
 /* ---------- Main ---------- */
 .cf-main {
   min-width: 0;
+  overflow-x: clip; /* A screen that slides in must not widen the page. */
 }
 
 /* Centered in the space beside the navigation. Wide and ultrawide screens
@@ -607,19 +619,37 @@ body {
 }
 
 /* ---------- Compact: top bar + bottom tabs ---------- */
+.cf-app--compact {
+  --cf-topbar: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  padding-top: var(--cf-topbar);
+}
+
+/* Fixed, not sticky: an iPhone drops a sticky bar for some frames when the page
+ * jumps to the top, and the bar would blink on every screen that opens. */
 .cf-topbar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  right: 0;
+  left: 0;
   z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
+  height: var(--cf-topbar);
   padding: 8px 8px 8px 16px;
   padding-top: max(8px, env(safe-area-inset-top));
   color: var(--cf-shell-text);
   background: var(--cf-shell);
+}
+
+/* The Sandbox banner has the top edge there, and the bar starts below it. */
+.environment-banner ~ .cf-app--compact {
+  padding-top: 0;
+}
+
+.environment-banner ~ .cf-app--compact .cf-topbar {
+  position: sticky;
 }
 
 .cf-topbar .cf-brand__mark {
@@ -650,8 +680,10 @@ body {
   cursor: pointer;
 }
 
-.cf-topbar__icon:hover {
-  background: var(--cf-shell-raised);
+@media (hover: hover) {
+  .cf-topbar__icon:hover {
+    background: var(--cf-shell-raised);
+  }
 }
 
 .cf-topbar .cf-account-button {
@@ -710,6 +742,27 @@ body {
   display: inline-grid;
 }
 
+.cf-tab .cf-icon {
+  transition: var(--cf-press);
+}
+
+.cf-tab:active .cf-icon {
+  scale: var(--cf-press-icon);
+}
+
+/* The tab under the finger already looks chosen, in place of the browser's grey patch. */
+@media (hover: none) {
+  .cf-tab {
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0s 80ms; /* holds the colour from the finger to the click */
+  }
+
+  .cf-tab:active {
+    color: var(--cf-brand-text);
+    transition-delay: 0s;
+  }
+}
+
 .cf-scrim {
   position: fixed;
   z-index: 55;
@@ -735,12 +788,12 @@ body {
   color: var(--cf-text);
   background: var(--cf-surface-elevated);
   box-shadow: var(--cf-shadow-float);
+  animation: cf-rise 220ms var(--cf-ease);
 }
 
 .cf-sheet {
   display: grid;
   gap: 8px;
-  animation: cf-rise 220ms var(--cf-ease);
 }
 
 .cf-sheet__handle {
@@ -794,13 +847,15 @@ body {
   from { opacity: 0; }
 }
 
+/* Solid from the first frame: fading in would show the page's text through it. */
 @keyframes cf-rise {
-  from { opacity: 0; transform: translateY(24px); }
+  from { transform: translateY(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cf-scrim,
-  .cf-sheet {
+  .cf-sheet,
+  .cf-account-panel--sheet {
     animation: none;
   }
 

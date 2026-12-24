@@ -96,6 +96,63 @@ describe("Services pane worklist queries", () => {
     expect(mocks.getJobs).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the loaded list on screen on return and refreshes it once", async () => {
+    const { result, rerender } = await openPane();
+    const refresh = deferred();
+    mocks.getJobs.mockReturnValueOnce(refresh.promise);
+
+    rerender({ view: "job-list", detailPaneActive: true, preserveLoadedJobs: true });
+    expect(result.current).toMatchObject({ isLoading: false, isRefreshing: true, hasMore: true, jobs: [{ id: "initial" }] });
+    // The list found its place again, so the pane state is dropped while the read is running.
+    rerender({ view: "job-list", detailPaneActive: false, preserveLoadedJobs: false });
+    expect(result.current).toMatchObject({ isLoading: false, isRefreshing: true });
+    await act(async () => refresh.resolve(page("fresh")));
+
+    expect(mocks.getJobs).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({ isLoading: false, isRefreshing: false });
+    expect(result.current.jobs.map(({ id }) => id)).toEqual(["initial", "fresh"]);
+  });
+
+  it("keeps the loaded list when its refresh fails, and asks again on request", async () => {
+    const { result, rerender } = await openPane();
+    mocks.getJobs.mockRejectedValueOnce(new Error("offline"));
+    rerender({ view: "job-list", preserveLoadedJobs: false });
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(result.current).toMatchObject({ isLoading: false, isRefreshing: false, hasMore: true, jobs: [{ id: "initial" }] });
+
+    mocks.getJobs.mockResolvedValueOnce(page("fresh"));
+    act(() => result.current.retry());
+    expect(result.current).toMatchObject({ isLoading: false, isRefreshing: true, hasError: false, jobs: [{ id: "initial" }] });
+    await waitFor(() => expect(result.current.jobs).toEqual([{ id: "fresh" }]));
+  });
+
+  it("does not leave another filter's services under the error", async () => {
+    const { result } = await openPane();
+    mocks.getJobs.mockRejectedValueOnce(new Error("offline"));
+    act(() => result.current.setFilters((current) => ({ ...current, status: "completed" })));
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(result.current.jobs).toEqual([]);
+  });
+
+  it("keeps the loaded pages when the next one fails, and can load it again", async () => {
+    const { result } = await openPane();
+    mocks.getJobs.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => result.current.loadMore());
+    expect(result.current).toMatchObject({ hasError: true, hasMore: true, jobs: [{ id: "initial" }] });
+
+    mocks.getJobs.mockResolvedValueOnce(page("next"));
+    await act(async () => result.current.loadMore());
+    expect(result.current).toMatchObject({ hasError: false, jobs: [{ id: "initial" }, { id: "next" }] });
+  });
+
+  it("shows the loading state again when the list returns with another filter", async () => {
+    const { result, rerender } = await openPane();
+    mocks.getJobs.mockReturnValueOnce(deferred().promise);
+    act(() => result.current.setFilters((current) => ({ ...current, status: "completed" })));
+    rerender({ view: "job-list", preserveLoadedJobs: false });
+    expect(result.current).toMatchObject({ isLoading: true, isRefreshing: false });
+  });
+
   it("does not load a hidden pane for Jobs opened from other surfaces", () => {
     renderHook(() => useJobsWorklist({ view: "job-detail", detailPaneActive: false }));
     expect(mocks.getJobs).not.toHaveBeenCalled();

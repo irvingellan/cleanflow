@@ -14,24 +14,32 @@ const M = {
   "hb.back": ["Voltar", "Back", "Volver"],
   "hb.hello": ["Olá, {name}", "Hi, {name}", "Hola, {name}"],
   "hb.helloNoName": ["Olá", "Hi", "Hola"],
-  "hb.helloSub": ["Você tem {count} limpeza(s) confirmada(s) pela frente.", "You have {count} confirmed cleaning(s) ahead.", "Tiene {count} limpieza(s) confirmada(s) por delante."],
+  "hb.helloSub": ["Você tem {count} limpezas confirmadas pela frente.", "You have {count} confirmed cleanings ahead.", "Tiene {count} limpiezas confirmadas por delante."],
+  "hb.helloSub.one": ["Você tem 1 limpeza confirmada pela frente.", "You have 1 confirmed cleaning ahead.", "Tiene 1 limpieza confirmada por delante."],
+  "hb.helloSub.zero": ["Nenhuma limpeza confirmada pela frente.", "No confirmed cleanings ahead.", "Ninguna limpieza confirmada por delante."],
   "hb.view": ["Mostrar", "Show", "Mostrar"],
   "hb.seg.today": ["Hoje", "Today", "Hoy"],
   "hb.seg.upcoming": ["Agendadas", "Scheduled", "Agendadas"],
-  "hb.seg.today.aria": ["Hoje: {count} serviço(s)", "Today: {count} job(s)", "Hoy: {count} servicio(s)"],
-  "hb.seg.upcoming.aria": ["Agendadas depois de hoje: {count} serviço(s)", "Scheduled after today: {count} job(s)", "Agendadas después de hoy: {count} servicio(s)"],
-  "hb.seg.completed.aria": ["Concluídas nos últimos 30 dias: {count} serviço(s)", "Completed in the last 30 days: {count} job(s)", "Completadas en 30 días: {count} servicio(s)"],
-  "hb.sched.summary": ["{count} serviço(s) confirmado(s) depois de hoje. Todos aparecem abaixo.", "{count} confirmed job(s) after today. All of them are listed below.", "{count} servicio(s) confirmado(s) después de hoy. Todos aparecen abajo."],
+  "hb.seg.today.aria": ["Hoje: {count} serviços", "Today: {count} jobs", "Hoy: {count} servicios"],
+  "hb.seg.today.aria.one": ["Hoje: 1 serviço", "Today: 1 job", "Hoy: 1 servicio"],
+  "hb.seg.upcoming.aria": ["Agendadas depois de hoje: {count} serviços", "Scheduled after today: {count} jobs", "Agendadas después de hoy: {count} servicios"],
+  "hb.seg.upcoming.aria.one": ["Agendadas depois de hoje: 1 serviço", "Scheduled after today: 1 job", "Agendadas después de hoy: 1 servicio"],
+  "hb.seg.completed.aria": ["Concluídas nos últimos 30 dias: {count} serviços", "Completed in the last 30 days: {count} jobs", "Completadas en 30 días: {count} servicios"],
+  "hb.seg.completed.aria.one": ["Concluídas nos últimos 30 dias: 1 serviço", "Completed in the last 30 days: 1 job", "Completadas en 30 días: 1 servicio"],
+  "hb.sched.summary": ["{count} serviços confirmados depois de hoje.", "{count} confirmed jobs after today.", "{count} servicios confirmados después de hoy."],
+  "hb.sched.summary.one": ["1 serviço confirmado depois de hoje.", "1 confirmed job after today.", "1 servicio confirmado después de hoy."],
   "hb.sched.partial": ["A agenda não está confirmada agora: pode faltar algum.", "The schedule isn't confirmed right now: some may be missing.", "La agenda no está confirmada ahora: puede faltar alguno."],
   "hb.sched.modes": ["Como mostrar", "How to show", "Cómo mostrar"],
   "hb.sched.all": ["Todas as futuras", "All upcoming", "Todas las futuras"],
   "hb.sched.month": ["Por mês", "By month", "Por mes"],
   "hb.sched.prevMonth": ["Mês anterior com serviços", "Previous month with jobs", "Mes anterior con servicios"],
   "hb.sched.nextMonth": ["Próximo mês com serviços", "Next month with jobs", "Próximo mes con servicios"],
-  "hb.sched.inMonth": ["{count} serviço(s)", "{count} job(s)", "{count} servicio(s)"],
+  "hb.sched.inMonth": ["{count} serviços", "{count} jobs", "{count} servicios"],
+  "hb.sched.inMonth.one": ["1 serviço", "1 job", "1 servicio"],
   "hb.sched.monthOf": ["Mês {n} de {total} com serviços", "Month {n} of {total} with jobs", "Mes {n} de {total} con servicios"],
   "hb.empty.scheduled": ["Nenhum serviço confirmado depois de hoje.", "No confirmed jobs after today.", "Ningún servicio confirmado después de hoy."],
-  "hb.clpending.title": ["{count} checklist(s) para preencher", "{count} checklist(s) to fill in", "{count} checklist(s) por completar"],
+  "hb.clpending.title": ["{count} checklists para preencher", "{count} checklists to fill in", "{count} checklists por completar"],
+  "hb.clpending.title.one": ["1 checklist para preencher", "1 checklist to fill in", "1 checklist por completar"],
   "hb.clst.available.chip": ["Checklist disponível", "Checklist available", "Checklist disponible"],
   "hb.clst.available.body": ["O checklist deste serviço já está liberado para você preencher.", "This job's checklist is released for you to fill in.", "El checklist de este servicio ya está liberado."],
   "hb.clst.available.action": ["Começar checklist", "Start checklist", "Empezar checklist"],
@@ -74,8 +82,6 @@ const M = {
   "hb.day.today": ["Hoje", "Today", "Hoy"],
   "hb.day.tomorrow": ["Amanhã", "Tomorrow", "Mañana"],
   "hb.day.yesterday": ["Ontem", "Yesterday", "Ayer"],
-  "hb.fresh.live": ["Agenda atualizada", "Schedule up to date", "Agenda actualizada"],
-  "hb.fresh.live.body": ["Conectada com a CleanFlow. Mudanças da gerente aparecem aqui sozinhas.", "Connected to CleanFlow. The manager's changes appear here on their own.", "Conectada con CleanFlow. Los cambios de la gerente aparecen solos."],
   "hb.fresh.loading": ["Carregando sua agenda…", "Loading your schedule…", "Cargando su agenda…"],
   "hb.fresh.stale": ["Sem confirmação agora", "Not confirmed right now", "Sin confirmación ahora"],
   "hb.fresh.stale.offline": ["Você está sem internet. Mostrando a última versão confirmada ({time}). Pode haver mudanças.", "You're offline. Showing the last confirmed version ({time}). Things may have changed.", "Está sin internet. Mostrando la última versión confirmada ({time}). Puede haber cambios."],
@@ -91,15 +97,15 @@ const M = {
   "hb.empty.live": ["Nenhuma limpeza marcada para você neste período.", "No cleanings booked for you in this period.", "Ninguna limpieza para usted en este período."],
   "hb.empty.notDefinitive": ["Nenhuma limpeza aparece aqui — mas a agenda não está confirmada agora. Isso não quer dizer que você está livre.", "No cleanings show here — but the schedule isn't confirmed right now. This doesn't mean you're free.", "No aparecen limpiezas — pero la agenda no está confirmada. No quiere decir que esté libre."],
   "hb.empty.completed": ["Nenhuma limpeza concluída nos últimos 30 dias.", "No completed cleanings in the last 30 days.", "Ninguna limpieza completada en 30 días."],
-  "hb.offersWaiting": ["{count} oferta(s) esperando sua resposta", "{count} offer(s) waiting for your reply", "{count} oferta(s) esperando respuesta"],
+  "hb.offersWaiting": ["{count} ofertas esperando sua resposta", "{count} offers waiting for your reply", "{count} ofertas esperando respuesta"],
+  "hb.offersWaiting.one": ["1 oferta esperando sua resposta", "1 offer waiting for your reply", "1 oferta esperando respuesta"],
   "hb.job.notYours": ["Este serviço não está mais na sua agenda.", "This job is no longer on your schedule.", "Este servicio ya no está en su agenda."],
   "hb.job.when": ["Quando", "When", "Cuándo"],
   "hb.job.instructions": ["Instruções", "Instructions", "Instrucciones"],
   "hb.job.address": ["Endereço", "Address", "Dirección"],
+  "hb.job.openMap": ["Abrir no mapa", "Open in maps", "Abrir en el mapa"],
   "hb.job.agreedPay": ["Valor combinado", "Agreed amount", "Monto acordado"],
   "hb.job.yourPay": ["Seu pagamento", "Your pay", "Tu pago"],
-  "hb.job.where": ["Imóvel", "Property", "Propiedad"],
-  "hb.job.whereNote": ["Endereço e instruções de acesso continuam vindo da gerente.", "Address and access instructions still come from the manager.", "Dirección e instrucciones de acceso siguen viniendo de la gerente."],
   "hb.job.status": ["Situação", "Status", "Estado"],
   "hb.job.ack": ["Ciência", "Acknowledged", "Confirmación"],
   "hb.job.ackYes": ["Você confirmou que viu este serviço.", "You confirmed you saw this job.", "Usted confirmó que vio este servicio."],
@@ -213,8 +219,11 @@ const M = {
 export const hubLanguages = ["pt", "en", "es"];
 const index = { pt: 0, en: 1, es: 2 };
 
+/** A count of none or of one can have a sentence of its own: `key.zero`, `key.one`. */
+const countForms = { 0: "zero", 1: "one" };
+
 export function hubTranslate(lang, key, params = {}) {
-  const entry = M[key];
+  const entry = M[`${key}.${countForms[params.count]}`] || M[key];
   let text = entry ? (entry[index[lang]] ?? entry[1] ?? entry[0]) : key;
   Object.entries(params).forEach(([name, value]) => { text = text.split(`{${name}}`).join(String(value)); });
   return text;

@@ -28,7 +28,7 @@ import {
 } from "./assignmentService.js";
 import { isAutomaticOfferJob } from "./automaticOffers.js";
 import { markCleanerReminderSent } from "./cleanerReminderLog.js";
-import { isAssignmentAwareJob } from "./jobCompatibility.js";
+import { isAssignmentAwareJob, isSameJobRecord } from "./jobCompatibility.js";
 import {
   assignCleanerToJob,
   getJobById,
@@ -118,7 +118,8 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     return subscribeToJob(watchedJobId, (updatedJob) => {
       if (selectedJobIdRef.current !== watchedJobId || selectedJobEpochRef.current !== epoch) return;
       latestServerJobRef.current = updatedJob;
-      setSelectedJob(updatedJob);
+      // The first copy is usually the Job already open: as a new object it would load every list again.
+      setSelectedJob((openJob) => (isSameJobRecord(openJob, updatedJob) ? openJob : updatedJob));
       onJobUpdatedRef.current(updatedJob);
     });
   }, [view, watchedJobId]);
@@ -726,9 +727,9 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
 
     try {
       const checklistRun = await createChecklistRunRequest(jobId);
-      if (selectedJobEpochRef.current === epoch && selectedJobIdRef.current === jobId) {
-        setDetailData((currentData) => ({ ...currentData, checklistRun }));
-      }
+      // The manager already left this service: there is nothing to open.
+      if (selectedJobEpochRef.current !== epoch || selectedJobIdRef.current !== jobId) return null;
+      setDetailData((currentData) => ({ ...currentData, checklistRun }));
       return checklistRun;
     } catch (error) {
       if (selectedJobEpochRef.current === epoch && selectedJobIdRef.current === jobId) {
@@ -830,9 +831,12 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     }
   }
 
+  /** False when the manager left the service while the offers were being sent. */
   function recordOffersCreated(count, updatedJob) {
+    if (selectedJobIdRef.current !== updatedJob.id) return false;
     updateSelectedJob(updatedJob);
     setOffersCreatedCount(count);
+    return true;
   }
 
   return {

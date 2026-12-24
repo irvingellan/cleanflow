@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { hoursReviewLabel } from "../pricing/pricingMessages.js";
 import { Icon } from "../../components/Icon.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
+import { BackButton } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { formatDate as formatServiceDate } from "../../lib/presentation.js";
 import { validatePayoutProofFile } from "./payoutProofService.js";
@@ -112,7 +114,7 @@ export function PayoutDirectory({
         </p>
       )}
 
-      {isLoading && <p className="property-history-state">{translate("payouts.loading")}</p>}
+      {isLoading && <LoadingList message={translate("payouts.loading")} />}
 
       {!isLoading && hasError && (
         <p className="property-history-state property-history-state--error" role="alert">
@@ -154,6 +156,7 @@ export function PayoutDirectory({
               </strong>
               <button className="button" type="button" onClick={() => onReview(group)}>
                 {translate("payouts.review")}
+                <Icon name="chevronR" size={16} />
               </button>
             </article>
           ))}
@@ -403,10 +406,7 @@ export function PayoutReview({
 
   return (
     <section className="form-page" aria-labelledby="payout-review-title">
-      <button className="back-button" type="button" onClick={onBack}>
-        <Icon name="arrowL" size={16} />
-        {translate("payouts.backToPayouts")}
-      </button>
+      <BackButton onClick={onBack} label={translate("payouts.backToPayouts")} />
 
       <h2 id="payout-review-title" className="panel__title">
         {cleaner.name || translate("common.notProvided")}

@@ -8,6 +8,7 @@ export function ClientViews({
   clients,
   isLoadingClients,
   hasClientsError,
+  retryClients,
   showNewClient,
   openClient,
   canManageExcludedRecords,
@@ -39,6 +40,7 @@ export function ClientViews({
           clients={clients}
           isLoading={isLoadingClients}
           hasError={hasClientsError}
+          onRetry={retryClients}
           onCreate={showNewClient}
           onSelect={openClient}
           canManageExcluded={canManageExcludedRecords}

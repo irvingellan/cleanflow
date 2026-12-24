@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { trackHistorySteps } from "../test/historySteps.js";
 import { PhotoLightbox } from "./PhotoLightbox.jsx";
+import { useBackGesture } from "./shell/screenNavigation.js";
 
 const translate = (key, values) => (key === "photoViewer.counter" ? `Photo ${values.index} of ${values.count}` : key);
 const sources = ["blob:one", "blob:two", "blob:three"];
@@ -30,6 +32,19 @@ it("says when a photo cannot load", () => {
   fireEvent.error(screen.getByRole("img", { name: "Photo" }));
   expect(screen.getByText("photoViewer.unavailable")).toBeInTheDocument();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it("closes with the phone's back gesture", () => {
+  const history = trackHistorySteps();
+  const onClose = vi.fn();
+  function App() {
+    useBackGesture();
+    return viewer({ onClose });
+  }
+  render(<App />);
+  history.step(-1);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  history.restore();
 });
 
 // A cached photo (a preloaded neighbour, or one already shown) can fire "load" right after React

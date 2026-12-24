@@ -69,8 +69,8 @@ describe("Notification Inbox", () => {
     expect(screen.queryByRole("button", { name: "Ver oferta" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Não lidos" }));
-    expect(screen.getByRole("status")).toHaveTextContent("1+ não lido(s)");
-    expect(screen.getByRole("button", { name: "Inbox 1+ não lido(s)" })).toHaveTextContent("1+");
+    expect(screen.getByRole("status")).toHaveTextContent("1+ não lidos");
+    expect(screen.getByRole("button", { name: "Inbox 1+ não lidos" })).toHaveTextContent("1+");
     await userEvent.click(screen.getByRole("button", { name: "Marcar como lido" }));
     expect(service.mark).toHaveBeenCalledExactlyOnceWith("CLEANER", "a");
     expect(await screen.findByRole("status")).toHaveTextContent("Nenhum aviso novo");
@@ -108,7 +108,7 @@ describe("Notification Inbox", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Carregar avisos anteriores" }));
     expect(await screen.findByText("Synthetic Older Flat")).toBeInTheDocument();
     expect(screen.getAllByText("Synthetic Flat")).toHaveLength(1);
-    expect(screen.getByRole("status")).toHaveTextContent("2 não lido(s)");
+    expect(screen.getByRole("status")).toHaveTextContent("2 não lidos");
     expect(service.list.mock.calls).toEqual([
       ["CLEANER", { pageSize: 25 }], ["CLEANER", { pageSize: 25, cursor: "cursor-1" }],
     ]);
@@ -256,9 +256,9 @@ describe("Notification Inbox", () => {
     expect(screen.queryByText("0+")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Carregar avisos anteriores" }));
-    const fullBadge = await screen.findByRole("button", { name: "Inbox 1 não lido(s)" });
+    const fullBadge = await screen.findByRole("button", { name: "Inbox 1 não lido" });
     expect(within(fullBadge).getByText("1")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("1 não lido(s)");
+    expect(screen.getByRole("status")).toHaveTextContent(/^1 não lido$/);
   });
 
   it("drops the old account and ignores its late list response on session replacement", async () => {

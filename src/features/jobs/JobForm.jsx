@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { defaultServiceType } from "../../../functions/src/serviceTypes.js";
+import { nameSearchProps } from "../../components/nameSearch.js";
 import { BackButton, FormGroup } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { maximumGuestNameLength } from "./jobCompatibility.js";
@@ -154,7 +155,7 @@ export function CreateCleaningForm({
               <label className="form-page__wide">
                 {translate("properties.search")}
                 <input
-                  type="search"
+                  {...nameSearchProps}
                   value={propertySearch}
                   placeholder={translate("properties.searchPlaceholder")}
                   onChange={(event) => setPropertySearch(event.target.value)}

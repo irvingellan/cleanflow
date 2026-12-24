@@ -112,25 +112,50 @@
 }
 
 .service-lifecycle__stage {
-  display: flex;
+  display: grid;
+  align-content: start;
+  gap: 8px;
   min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding-top: 3px;
-  text-align: center;
   color: var(--color-text-secondary);
 }
 
+/* One bar per stage. It fills from the left when the service moves on. */
 .service-lifecycle__segment {
-  display: block;
-  width: 100%;
-  min-height: 14px;
-  border-top: 2px solid var(--color-border-strong);
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  line-height: 10px;
-  font-weight: 700;
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--cf-border);
+}
+
+.service-lifecycle__segment::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cf-brand);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms var(--cf-ease);
+}
+
+.service-lifecycle__stage--completed .service-lifecycle__segment::after,
+.service-lifecycle__stage--current .service-lifecycle__segment::after {
+  transform: scaleX(1);
+}
+
+/* Not used, or no proof that it happened: an open line, never a filled one. */
+.service-lifecycle__stage--skipped .service-lifecycle__segment,
+.service-lifecycle__stage--unknown-past .service-lifecycle__segment {
+  height: 0;
+  margin-block: 2px;
+  border-top: 2px dashed var(--cf-border-strong);
+  border-radius: 0;
+  background: none;
+}
+
+.service-lifecycle__stage--unknown-past .service-lifecycle__segment {
+  border-top-style: dotted;
 }
 
 .service-lifecycle__label {
@@ -139,35 +164,9 @@
   line-height: 1.3;
 }
 
-.service-lifecycle__stage--completed {
-  color: var(--color-success);
-}
-
-.service-lifecycle__stage--completed .service-lifecycle__segment {
-  border-top: 4px solid var(--color-success);
-  color: var(--color-success);
-}
-
 .service-lifecycle__stage--current {
-  color: var(--color-heading);
-  font-weight: 700;
-}
-
-.service-lifecycle__stage--current .service-lifecycle__segment {
-  border-top: 5px solid var(--color-brand);
-}
-
-.service-lifecycle__stage--current .service-lifecycle__label {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.service-lifecycle__stage--skipped .service-lifecycle__segment {
-  border-top-style: dashed;
-}
-
-.service-lifecycle__stage--unknown-past .service-lifecycle__segment {
-  border-top-style: dotted;
+  color: var(--cf-brand-text);
+  font-weight: 750;
 }
 
 .service-checklist-summary__saved {
@@ -176,16 +175,17 @@
 }
 
 .service-checklist-summary__track {
-  height: 9px;
+  height: 6px;
   overflow: hidden;
-  border-radius: 999px;
-  background: var(--color-border-strong);
+  border-radius: 3px;
+  background: var(--cf-border);
 }
 
 .service-checklist-summary__fill {
   display: block;
   height: 100%;
-  background: var(--color-success);
+  border-radius: inherit;
+  background: var(--cf-brand);
 }
 
 .service-checklist-summary__secondary {

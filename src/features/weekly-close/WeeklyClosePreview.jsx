@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { hoursReviewLabel } from "../pricing/pricingMessages.js";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { PhoneFold } from "../../components/PhoneFold.jsx";
 import { BackButton, StateCard } from "../../components/UiPrimitives.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { useTranslation } from "../../i18n/translations.js";
@@ -137,26 +139,27 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
           <button className="button button--secondary" type="button"
             onClick={() => applyPeriod(shiftServiceWeek(previousServiceWeek().start, 1))}>{translate("weeklyClose.thisWeek")}</button>
         </div>
-        <label>{t("start")}
-          <input type="date" value={dates.start} aria-invalid={invalidDates} onChange={(event) => {
-            const start = event.target.value;
-            setDates((old) => ({ ...old, start }));
-            setInvalidDates(false);
-          }} />
-        </label>
-        <label>{t("end")}
-          <input type="date" value={dates.end} aria-invalid={invalidDates} onChange={(event) => {
-            const end = event.target.value;
-            setDates((old) => ({ ...old, end }));
-            setInvalidDates(false);
-          }} />
-        </label>
-        <button className="button button--secondary" type="submit">{t("apply")}</button>
-        <p className="period-page__note">{t("dateRule")}</p>
+        <PhoneFold label={t("chooseDates")} className="period-page__dates-fields">
+          <label>{t("start")}
+            <input type="date" value={dates.start} aria-invalid={invalidDates} onChange={(event) => {
+              const start = event.target.value;
+              setDates((old) => ({ ...old, start }));
+              setInvalidDates(false);
+            }} />
+          </label>
+          <label>{t("end")}
+            <input type="date" value={dates.end} aria-invalid={invalidDates} onChange={(event) => {
+              const end = event.target.value;
+              setDates((old) => ({ ...old, end }));
+              setInvalidDates(false);
+            }} />
+          </label>
+          <button className="button button--secondary" type="submit">{t("apply")}</button>
+          <p className="period-page__note">{t("dateRule")}</p>
+        </PhoneFold>
       </form>
       {invalidDates && <StateCard message={t("invalidPeriod")} status="alert" isError />}
-      <p className="period-page__note">{translate("weeklyClose.externalPayments")}</p>
-      {isLoading && <StateCard message={t("loading")} status="status" />}
+      {isLoading && <LoadingList message={t("loading")} rows={3} />}
       {hasError && <StateCard message={t("error")} status="alert" isError />}
       {model && !isLoading && !hasError && <>
         {isPartial && <p role="status" className="weekly-close-attention">{t("partial", { limit: model.coverage.limit })}</p>}
@@ -192,6 +195,7 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
           {totals.unknownPayoutCount > 1 && ` ${translate("weeklyClose.unknownPayoutSummary", { count: totals.unknownPayoutCount })}`}
         </p>}
         <p className="period-page__note">{t("marginDefinition")}</p>
+        <p className="period-page__note">{translate("weeklyClose.externalPayments")}</p>
         {exclusionCount > 0 && <details className="weekly-close-exclusions">
           <summary>{translate(exclusionCount === 1 ? "weeklyClose.excludedSummaryOne" : "weeklyClose.excludedSummary", { count: exclusionCount })}</summary>
           <ul>{Object.entries(model.excluded).filter(([, count]) => count > 0).map(([reason, count]) =>

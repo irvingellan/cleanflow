@@ -16,7 +16,7 @@ describe("PhotoRequirementList", () => {
   it("shows which requirements still miss a photo and counts linked photos", () => {
     render(<PhotoRequirementList requirements={requirements} saved={[{ photoRequirementId: "beds" }, { photoRequirementId: "beds" }, { photoRequirementId: "kitchen" }, { requirementId: "living-belongings" }]} example translate={t} />);
     expect(screen.getByText("2 de 3 feitas")).toBeInTheDocument();
-    expect(document.querySelector('[data-requirement="beds"]')).toHaveTextContent("2 foto(s)");
+    expect(document.querySelector('[data-requirement="beds"]')).toHaveTextContent("2 fotos");
     expect(document.querySelector('[data-requirement="towels"]')).toHaveTextContent("Faltando");
     expect(screen.getByText("Exemplo — lista não publicada")).toBeInTheDocument();
   });

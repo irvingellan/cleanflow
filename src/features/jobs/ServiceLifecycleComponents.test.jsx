@@ -44,8 +44,14 @@ describe("service lifecycle presentation components", () => {
     rerender(<TranslationProvider><ServiceLifecycleRail lifecycle={model.lifecycle} /></TranslationProvider>);
     const unknown = screen.getByRole("listitem", { name: "Offered: History not verified" });
     expect(unknown).toHaveClass("service-lifecycle__stage--unknown-past");
-    expect(unknown).not.toHaveTextContent("✓");
-    expect(unknown).toHaveTextContent("?");
+    expect(unknown).toHaveTextContent(/^Offered$/);
+  });
+
+  it("draws the stages as plain segments: the words are the labels, never a typed symbol", () => {
+    renderPresentation({ job: { operationalStatus: "IN_PROGRESS" }, offers: [], checklistRun: null });
+    const rail = screen.getByRole("region", { name: "Service progress" });
+    expect(within(rail).getAllByRole("listitem").map((stage) => stage.textContent))
+      .toEqual(["Unassigned", "Offered", "Assigned", "In progress", "Completed"]);
   });
 
   it.each([

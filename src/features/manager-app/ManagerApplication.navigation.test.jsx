@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { trackHistorySteps } from "../../test/historySteps.js";
 
 // Characterization of the manager's view transitions: which screen each action
 // opens, where "back" returns, which navigation item is active, and the URL of
@@ -13,15 +14,19 @@ const fixtures = vi.hoisted(() => ({
   cleaner: { id: "cleaner-1", name: "Cleaner one" },
   client: { id: "client-1", name: "Client one" },
   payoutGroup: { cleaner: { id: "cleaner-1" }, jobs: [] },
+  checklistRun: { id: "run-1" },
+  createChecklistRun: async () => ({ id: "run-1" }),
+  callbacks: {},
 }));
 
 /** A screen stand-in: its name as a heading, and a button for each `on…` callback. */
 const stub = vi.hoisted(() => (name, payloads = {}) => function ScreenStub(props) {
+  fixtures.callbacks[name] = props;
   return (
     <section>
       <h2>{name}</h2>
       {Object.keys(props).filter((key) => /^on[A-Z]/.test(key) && typeof props[key] === "function").map((key) => (
-        <button key={key} type="button" onClick={() => props[key](payloads[key])}>{`${name}: ${key}`}</button>
+        <button key={key} type="button" onClick={() => props[key](...[payloads[key]].flat())}>{`${name}: ${key}`}</button>
       ))}
     </section>
   );
@@ -32,20 +37,22 @@ vi.mock("../auth/authService.js", () => ({
 }));
 vi.mock("../notifications/useOneSignalIdentity.js", () => ({ useOneSignalIdentity: () => {} }));
 vi.mock("../telemetry/useManagerPageLoadTelemetry.js", () => ({ useManagerPageLoadTelemetry: () => {} }));
-vi.mock("../../components/shell/AppShell.jsx", () => ({
-  AppShell: ({ items, primaryAction, inbox, children }) => <>
+vi.mock("../../components/shell/AppShell.jsx", async () => {
+  const { ScreenStage } = await import("../../components/shell/ScreenStage.jsx");
+  return { AppShell: ({ items, primaryAction, inbox, screen: openScreen, record, level, home, children }) => <>
+    <output>{[openScreen, record, level].join(" ")}</output>
     {items.map((item) => (
       <button key={item.key} aria-current={item.active ? "page" : undefined} onClick={item.onSelect}>{item.key}</button>
     ))}
     <button onClick={primaryAction.onSelect}>new service</button>
     {inbox && <button aria-current={inbox.active ? "page" : undefined} onClick={inbox.onSelect}>inbox</button>}
-    {children}
-  </>,
-}));
+    <ScreenStage screen={openScreen} record={record} level={level} home={home}>{children}</ScreenStage>
+  </> };
+});
 vi.mock("../notifications/NotificationInbox.jsx", () => ({
   useNotificationInbox: () => ({ state: "ready", items: [], open: vi.fn() }),
   NotificationInboxBadge: () => null,
-  NotificationInbox: stub("Inbox"),
+  NotificationInbox: stub("Inbox", { onOpen: [{ kind: "JOB", jobId: "job-1" }, { initialFocus: "checklist" }] }),
 }));
 vi.mock("../dashboard/Dashboard.jsx", () => ({ Dashboard: stub("Dashboard", { onOpenJob: fixtures.job }) }));
 vi.mock("../dashboard/useDashboardController.js", () => ({ useDashboardController: () => ({}) }));
@@ -61,18 +68,20 @@ vi.mock("../jobs/JobWorkflowViews.jsx", () => ({
 }));
 vi.mock("../checklists/ChecklistRunDetail.jsx", () => ({ ChecklistRunDetail: stub("Checklist") }));
 vi.mock("../jobs/SandboxLifecyclePreview.jsx", () => ({ SandboxLifecyclePreview: stub("Lifecycle preview") }));
-vi.mock("../jobs/jobService.js", async (original) => ({ ...(await original()), getJobById: vi.fn() }));
+vi.mock("../jobs/jobService.js", async (original) => ({ ...(await original()), getJobById: async () => fixtures.job }));
 vi.mock("../jobs/useJobsWorklist.js", () => ({
   useJobsWorklist: () => ({ jobs: [], cleaners: [], setFilters: () => {}, resetPagination: () => {} }),
 }));
 vi.mock("../jobs/useJobDetailController.js", async () => {
-  const { useState } = await import("react");
+  const { useRef, useState } = await import("react");
   return { useJobDetailController: () => {
     const [job, setJob] = useState(null);
+    const openJob = useRef(null);
+    openJob.current = job;
     return {
-      job, detail: { checklistRun: { id: "run-1" }, offers: [], assignments: [] },
-      offerFlow: { availableCleaners: [], clearOffersCreatedCount: () => {}, recordOffersCreated: () => {} },
-      actions: { createChecklistRun: async () => ({ id: "run-1" }) },
+      job, detail: { checklistRun: fixtures.checklistRun, isLoadingChecklistRun: !fixtures.checklistRun, offers: [], assignments: [] },
+      offerFlow: { availableCleaners: [], clearOffersCreatedCount: () => {}, recordOffersCreated: () => Boolean(openJob.current) },
+      actions: { createChecklistRun: async () => { const run = await fixtures.createChecklistRun(); return openJob.current && run; } },
       openJob: setJob, closeJob: () => setJob(null), prepareJobDetailRefresh: () => {},
     };
   } };
@@ -147,7 +156,7 @@ vi.mock("../payouts/usePayoutsController.js", async () => {
     };
   } };
 });
-vi.mock("../weekly-close/WeeklyClosePreview.jsx", () => ({ WeeklyClosePreview: stub("Weekly close") }));
+vi.mock("../weekly-close/WeeklyClosePreview.jsx", () => ({ WeeklyClosePreview: stub("Weekly close", { onOpenJob: fixtures.job }) }));
 vi.mock("../dev-center/DevCenter.jsx", () => ({ DevCenter: stub("Developer center") }));
 vi.mock("../dev-center/useDevCenterController.js", () => ({
   useDevCenterController: () => ({ access: { ...fixtures.devCenter } }),
@@ -182,9 +191,15 @@ function expectScreen(name, section) {
   if (section) expect(screen.getByRole("button", { name: section, exact: true })).toHaveAttribute("aria-current", "page");
 }
 
+let history = null;
+afterEach(() => {
+  history?.restore();
+  history = null;
+});
 beforeEach(() => {
   localStorage.setItem("cleanflow-language", "en");
   Object.assign(fixtures.devCenter, { authorized: false, isChecking: false });
+  Object.assign(fixtures, { checklistRun: { id: "run-1" }, createChecklistRun: async () => ({ id: "run-1" }) });
 });
 
 describe("manager navigation", () => {
@@ -216,10 +231,33 @@ describe("manager navigation", () => {
     expectScreen("Developer center", "dev-center");
   });
 
-  it("the primary action opens the new service form, which returns to the Jobs list", () => {
+  it.each([
+    ["dashboard", "Dashboard", "dashboard"],
+    ["jobs", "Jobs list", "jobs"],
+    ["properties", "Properties list", "properties"],
+    ["payouts", "Payouts list", "payouts"],
+    ["inbox", "Inbox"],
+  ])("the primary action opens the new service form, which returns to the menu screen it was pressed on: %s", (item, list, section) => {
     open();
+    press(item);
     press("new service");
     expectScreen("New service", "jobs");
+    press("new service");
+    press("New service", "onBack");
+    expectScreen(list, section);
+  });
+
+  it.each([
+    ["a record", []],
+    ["the form of a property", [["Property detail", "onCreateCleaning"]]],
+  ])("the primary action pressed on %s returns to the Jobs list", (_where, steps) => {
+    open();
+    press("new service");
+    press("New service", "onBack");
+    press("properties");
+    press("Properties list", "onSelect");
+    for (const step of steps) press(...step);
+    press("new service");
     press("New service", "onBack");
     expectScreen("Jobs list", "jobs");
   });
@@ -339,6 +377,22 @@ describe("list, detail and back", () => {
     expectScreen("Paste schedule", "jobs");
   });
 
+  it("jobs: a pasted schedule opened from the new service form returns to the screen before the form", () => {
+    open();
+    press("new service");
+    press("New service", "onPasteSchedule");
+    press("Paste schedule", "onOpenJob");
+    press("Job detail", "onBack");
+    expectScreen("Paste schedule", "jobs");
+    press("Paste schedule", "onBack");
+    expectScreen("Dashboard", "dashboard");
+
+    press("jobs");
+    press("Jobs list", "onPasteSchedule");
+    press("Paste schedule", "onBack");
+    expectScreen("Jobs list", "jobs");
+  });
+
   it("payouts: list, review and back to the list", () => {
     open();
     press("payouts");
@@ -357,7 +411,9 @@ describe("Job detail returns to where it was opened", () => {
     ["a cleaner", [["cleaners"], ["Cleaners list", "onSelect"]], ["Cleaner detail", "onOpenJob"], "Cleaner detail", "cleaners"],
     ["the cleaner agenda", [["cleaners"], ["Cleaners list", "onAgenda"]], ["Cleaner agenda", "onOpenJob"], "Cleaner agenda", "cleaners"],
     ["a pasted schedule", [["jobs"], ["Jobs list", "onPasteSchedule"]], ["Paste schedule", "onOpenJob"], "Paste schedule", "jobs"],
-    ["the new service form", [["new service"]], ["New service", "onCreated"], "Jobs list", "jobs"],
+    ["the new service form", [["jobs"], ["new service"]], ["New service", "onCreated"], "Jobs list", "jobs"],
+    ["the new service form of a property", [["new service"], ["New service", "onBack"], ["properties"], ["Properties list", "onSelect"],
+      ["Property detail", "onCreateCleaning"]], ["New service", "onCreated"], "Property detail", "properties"],
   ])("from %s", (_origin, steps, opener, origin, section) => {
     open();
     for (const step of steps) press(...step);
@@ -365,6 +421,15 @@ describe("Job detail returns to where it was opened", () => {
     expectScreen("Job detail", section);
     press("Job detail", "onBack");
     expectScreen(origin, section);
+  });
+
+  it("from the new service form opened on the Dashboard, to the Dashboard", () => {
+    open();
+    press("new service");
+    press("New service", "onCreated");
+    expectScreen("Job detail", "jobs");
+    press("Job detail", "onBack");
+    expectScreen("Dashboard", "dashboard");
   });
 
   it("the workflow screens opened from a Job return to it", () => {
@@ -390,6 +455,106 @@ describe("Job detail returns to where it was opened", () => {
   });
 });
 
+describe("what ends after the person left its screen", () => {
+  it.each([
+    ["a new service", [["new service"]], () => fixtures.callbacks["New service"].onCreated(fixtures.job)],
+    ["the offers", [["Dashboard", "onOpenJob"], ["Job detail", "onOfferToCleaners"]],
+      () => fixtures.callbacks["Offer cleaners"].onSent(1, fixtures.job)],
+  ])("does not open another one: %s", (_what, steps, finish) => {
+    open();
+    for (const step of steps) press(...step);
+    press("payouts");
+    act(finish);
+    expectScreen("Payouts list", "payouts");
+  });
+
+  it("does not open another one: a new checklist", async () => {
+    let finish;
+    fixtures.createChecklistRun = () => new Promise((resolve) => { finish = resolve; });
+    open();
+    press("Dashboard", "onOpenJob");
+    press("Job detail", "onCreateChecklistRun");
+    press("Job detail", "onBack");
+    await act(async () => finish({ id: "run-1" }));
+    expectScreen("Dashboard", "dashboard");
+  });
+});
+
+describe("where each screen is", () => {
+  const place = () => screen.getByRole("status").textContent;
+
+  it("tells the shell which record is open and how deep it is", () => {
+    open();
+    expect(place()).toBe("dashboard  0");
+    press("properties");
+    expect(place()).toBe("property-list  0");
+    press("Properties list", "onSelect");
+    expect(place()).toBe("property-detail property-1 1");
+    press("Property detail", "onEdit");
+    expect(place()).toBe("property-edit property-1 2");
+    press("Edit property", "onBack");
+    press("Property detail", "onOpenJob");
+    expect(place()).toBe("job-detail job-1 3");
+  });
+
+  it("the phone's back gesture leaves a menu screen for the Dashboard, and the app only from the Dashboard", () => {
+    history = trackHistorySteps();
+    open();
+    expect(history.urls()).toEqual(["/"]);
+    press("jobs");
+    expect(history.urls()).toHaveLength(2);
+
+    history.step(-1);
+
+    expectScreen("Dashboard", "dashboard");
+    expect(history.position()).toBe(0);
+  });
+
+  it("the browser's history follows the open screen, one entry per step back", async () => {
+    history = trackHistorySteps();
+    open();
+    press("properties");
+    press("Properties list", "onSelect");
+    press("Property detail", "onEdit");
+    expect(history.position()).toBe(3);
+
+    press("Edit property", "onBack");
+    await vi.waitFor(() => expect(history.position()).toBe(2));
+    press("Property detail", "onOpenJob");
+    expect(history.position()).toBe(3);
+
+    history.step(-1);
+    expect(history.position()).toBe(2);
+
+    press("dashboard");
+    await vi.waitFor(() => expect(history.position()).toBe(0));
+    expectScreen("Dashboard", "dashboard");
+  });
+
+  it("the phone's back gesture leaves the weekly close for the payouts list", () => {
+    history = trackHistorySteps();
+    open();
+    press("payouts");
+    press("Payouts list", "onWeeklyClose");
+    expect(history.urls()).toEqual(["/", "/", "/weekly-close-preview"]);
+  });
+
+  it("a service opened from the weekly close has the root address, and back finds the weekly close at its own", async () => {
+    history = trackHistorySteps();
+    open();
+    press("payouts");
+    press("Payouts list", "onWeeklyClose");
+    press("Weekly close", "onOpenJob");
+    expectScreen("Job detail", "payouts");
+    expect(history.position()).toBe(3);
+
+    press("Job detail", "onBack");
+    expectScreen("Weekly close", "payouts");
+    await vi.waitFor(() => expect(history.position()).toBe(2));
+    expect(history.urls()[2]).toBe("/weekly-close-preview");
+  });
+});
+
 describe("Inbox", () => {
   it("opens from the shell and from the Dashboard, marks no section as current, and returns to the Dashboard", () => {
     open();
@@ -401,6 +566,19 @@ describe("Inbox", () => {
     press("Inbox", "onBack");
     expectScreen("Dashboard", "dashboard");
     press("Dashboard", "onShowInbox");
+    expectScreen("Inbox");
+  });
+
+  it("a checklist still loading goes back to the Inbox that opened it", async () => {
+    history = trackHistorySteps();
+    fixtures.checklistRun = null;
+    open();
+    press("inbox");
+    await act(async () => press("Inbox", "onOpen"));
+    expect(screen.getByText("Loading checklist…")).toBeVisible();
+
+    history.step(-1);
+
     expectScreen("Inbox");
   });
 });

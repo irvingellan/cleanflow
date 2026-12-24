@@ -115,7 +115,7 @@ test("3 · two cleaners are interested; the manager confirms one, interest never
   expect((await jobRef.get()).data().assignedCleanerIds).toEqual([]);
   await run.tap(page.getByRole("button", { name: /Juniper Loft.*Revisar interessadas/ }), { newScreen: true });
   const decision = page.getByTestId("interest-decision");
-  await expect(decision.getByRole("heading", { name: "2 cleaner(s) com interesse" })).toBeVisible();
+  await expect(decision.getByRole("heading", { name: "2 cleaners com interesse" })).toBeVisible();
   await expect(decision.getByRole("button", { name: "Confirmar Bia Lima" })).toBeVisible();
   await run.tap(decision.getByRole("button", { name: "Confirmar Carla Mendes" }));
   await expect.poll(async () => (await jobRef.get()).data().assignedCleanerIds, { timeout: 20_000 }).toEqual([fixture.jobId("carla")]);
@@ -204,7 +204,7 @@ test("9 · offline manager never sees a false success", async ({ browser }) => {
     await expect(attention.getByRole("button", { name: /Maple Studio/ })).toBeVisible();
     await context.setOffline(true);
     await page.getByRole("button", { name: /Atualizar painel/ }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Não foi possível carregar o painel." })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("alert").filter({ hasText: "Não foi possível atualizar. Estas são as últimas informações carregadas." })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText("Nenhum item precisa de atenção agora.")).toHaveCount(0);
   } finally {
     await context.setOffline(false);

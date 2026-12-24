@@ -99,8 +99,8 @@ test("manager adds an access photo and only the assigned cleaner sees it in the 
     await cleaner.locator(`[data-job-id="${fixture.cedarJobId}"]`).first().click();
     const hubAccess = cleaner.locator("section.hb-access");
     await expect(hubAccess).toBeVisible();
-    // Photos load lazily once the section is in view.
-    await hubAccess.scrollIntoViewIfNeeded();
+    // Each photo loads once it is in view; the section grows after its details arrive.
+    await hubAccess.getByRole("figure", { name: caption }).scrollIntoViewIfNeeded();
     await expect(hubAccess.getByRole("img", { name: caption })).toBeVisible();
     // The cleaner sees the manager's order.
     await expect(hubAccess.getByRole("img").first()).toHaveAttribute("alt", second);

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { nameSearchProps } from "../../components/nameSearch.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { DataProvenanceBadge } from "../../components/DataProvenanceBadge.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
@@ -10,7 +12,7 @@ export function PropertyDirectory({ properties, isLoading, hasError, onSelect, o
   const [search, setSearch] = useState("");
 
   if (isLoading) {
-    return <StateCard message={translate("properties.loading")} status="status" />;
+    return <LoadingList message={translate("properties.loading")} />;
   }
 
   if (hasError) {
@@ -49,7 +51,7 @@ export function PropertyDirectory({ properties, isLoading, hasError, onSelect, o
             <Icon name="search" size={18} className="job-filters__search-icon" />
             <input
               id="property-directory-search"
-              type="search"
+              {...nameSearchProps}
               aria-label={translate("properties.search")}
               placeholder={translate("properties.searchPlaceholder")}
               value={search}

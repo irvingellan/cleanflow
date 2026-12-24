@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "../i18n/translations.js";
+import { scrollPageToTop } from "./shell/pageScroll.js";
 
 /**
  * revealOnScrollUp: show the button only while the person scrolls back up (the
@@ -31,19 +32,13 @@ export function ScrollToTopButton({ threshold = 400, revealOnScrollUp = false })
 
   if (!isVisible) return null;
 
-  function scrollToTop() {
-    const prefersReducedMotion = typeof window.matchMedia === "function"
-      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
-  }
-
   return (
     <button
       className="scroll-to-top-button"
       type="button"
       aria-label={translate("jobs.scrollToTop")}
       title={translate("jobs.scrollToTop")}
-      onClick={scrollToTop}
+      onClick={scrollPageToTop}
     >
       ↑
     </button>

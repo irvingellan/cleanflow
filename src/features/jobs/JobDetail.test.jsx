@@ -50,8 +50,9 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         hasOffersError={hasOffersError}
         offersCreatedCount={offersCreatedCount}
         assignments={checklist.assignments || []}
-        isLoadingAssignments={false}
-        hasAssignmentsError={false}
+        isLoadingAssignments={checklist.isLoadingAssignments || false}
+        hasAssignmentsError={checklist.hasAssignmentsError || false}
+        loadedCleanerNames={checklist.loadedCleanerNames}
         issues={[]}
         isLoadingIssues={false}
         hasIssuesError={false}
@@ -72,6 +73,7 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         onRefreshOffers={callbacks.onRefreshOffers || noOp}
         onRefreshIssues={noOp}
         onRefreshChecklistRun={callbacks.onRefreshChecklistRun || noOp}
+        onRefreshWorkedTime={callbacks.onRefreshWorkedTime}
         onCreateChecklistRun={callbacks.onCreateChecklistRun || noOp}
         onOpenChecklistRun={callbacks.onOpenChecklistRun || noOp}
         onRefreshChecklistCapability={callbacks.onRefreshChecklistCapability || noOp}
@@ -259,11 +261,59 @@ describe("JobDetail lifecycle actions", () => {
     expect(within(screen.getByRole("region", { name: "What do you want to do?" }))
       .getByRole("button", { name: "Review checklist" })).toBeVisible();
   });
+  it.each([
+    ["the checklist", "ASSIGNED", {}, { isLoading: true }],
+    ["the offers", "OFFERED", { schemaVersion: 2, isLoadingOffers: true }, {}],
+  ])("the next step waits for %s instead of naming a step that will change", (_what, status, job, checklist) => {
+    const { container } = renderJobDetail(status, job, {}, checklist);
+    const nextStep = screen.getByRole("button", { name: /^Next step:/ });
+    expect(nextStep).toHaveAccessibleName("Next step: Loading…");
+    expect(nextStep).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(nextStep);
+    expect(container.querySelector(".job-intents__notice")).not.toBeInTheDocument();
+  });
+  it.each([
+    ["COMPLETED", {}, { isLoading: true }, "View saved service"],
+    ["ASSIGNED", {}, { hasLoadError: true }, "Checklist"],
+    ["ASSIGNED", { isLoadingOffers: true }, {}, "Prepare reminder"],
+  ])("%s names the next step when nothing it depends on is loading: %j %j", (status, job, checklist, label) => {
+    renderJobDetail(status, job, {}, checklist);
+    expect(screen.getByRole("button", { name: `Next step: ${label}` })).not.toHaveAttribute("aria-disabled");
+  });
+  it("names the assigned cleaner from the assignment while the current contacts load", () => {
+    cleanerService.getCleanerContactsById.mockReturnValueOnce(new Promise(() => {}));
+    const { container } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"] }, {}, {
+      assignments: [{ id: "a1", cleanerId: "c1", cleanerNameSnapshot: "Demo One", isActive: true }],
+    });
+    expect(container.querySelector(".service-cleaner-summary")).toHaveTextContent("CleanerDemo One");
+  });
+  it.each([
+    ["while the assignment loads", { isLoadingAssignments: true }],
+    ["when the assignment cannot load", { hasAssignmentsError: true }],
+  ])("names the assigned cleaner %s, if another screen already loaded the name", (_when, state) => {
+    cleanerService.getCleanerContactsById.mockReturnValueOnce(new Promise(() => {}));
+    const { container } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"] }, {}, {
+      ...state, loadedCleanerNames: { c1: "Demo One" },
+    });
+    expect(container.querySelector(".service-cleaner-summary")).toHaveTextContent("CleanerDemo One");
+  });
+  it("does not guess the cleaner of an assignment that cannot load", () => {
+    const { container } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"] }, {}, { hasAssignmentsError: true });
+    expect(container.querySelector(".service-cleaner-summary")).toHaveTextContent("CleanerNot provided");
+  });
+  it("says that a cleaner has no name anymore wherever the service pays or counts hours", () => {
+    renderJobDetail("IN_PROGRESS", {
+      schemaVersion: 2, assignedCleanerIds: ["c1"], clientPrice: 200, cleanerPayout: 100, pay: { mode: "HOURLY", rateCents: 2500 },
+    }, { onRefreshWorkedTime: vi.fn() }, { assignments: [{ id: "a1", cleanerId: "c1", source: "MANAGER_DIRECT", isActive: true }] });
+    const unnamed = (title) => within(screen.getByRole("heading", { name: title }).closest("section")).getByText("Not provided");
+    expect(unnamed("Hours to approve")).toBeInTheDocument();
+    expect(unnamed("Each cleaner's pay")).toBeInTheDocument();
+  });
   it("unknown Run state directs to existing retry/loading controls without creating", () => {
     const create = vi.fn();
     const open = vi.fn();
     renderJobDetail("ASSIGNED", {}, { onCreateChecklistRun: create, onOpenChecklistRun: open }, { isLoading: true });
-    fireEvent.click(screen.getByRole("button", { name: "Next step: Checklist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose intention: Checklist" }));
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
     expect(within(screen.getByRole("region", { name: "What do you want to do?" })).getByRole("status")).toHaveTextContent("Checking whether a checklist has been created…");
     expect(create).not.toHaveBeenCalled();

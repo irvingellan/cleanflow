@@ -16,6 +16,7 @@ export function useCleanersController({ view, actorUid, includeArchived = false 
   const [directoryCleaners, setDirectoryCleaners] = useState([]);
   const [isLoadingDirectory, setIsLoadingDirectory] = useState(false);
   const [hasDirectoryError, setHasDirectoryError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [selectedCleaner, setSelectedCleaner] = useState(null);
   const [savedCleaner, setSavedCleaner] = useState(null);
 
@@ -51,7 +52,7 @@ export function useCleanersController({ view, actorUid, includeArchived = false 
     return () => {
       isCurrent = false;
     };
-  }, [view, includeArchived]);
+  }, [view, includeArchived, attempt]);
 
   function clearCleaner() {
     setSelectedCleaner(null);
@@ -130,8 +131,11 @@ export function useCleanersController({ view, actorUid, includeArchived = false 
   return {
     directory: {
       cleaners: directoryCleaners,
-      isLoading: isLoadingDirectory,
+      // A loaded list stays on screen while it refreshes, and when that fails.
+      isLoading: isLoadingDirectory && directoryCleaners.length === 0,
+      isRefreshing: isLoadingDirectory && directoryCleaners.length > 0,
       hasError: hasDirectoryError,
+      retry: () => setAttempt((current) => current + 1),
     },
     profile: {
       selectedCleaner,

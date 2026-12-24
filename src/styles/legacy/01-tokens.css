@@ -12,6 +12,9 @@
   --cf-surface-selected: #e9f2ed;
   --cf-surface-sunken: #ecf2ee;
   --cf-surface-internal: #f3f4f6;
+  /* An empty bar or a row still loading, seen on a card */
+  --cf-track: #ecf2ee;
+  --cf-track-light: #f7faf8;
   /* Text */
   --cf-text: #16241e;
   --cf-text-secondary: #4f6158;
@@ -59,6 +62,7 @@
   --cf-sandbox-border: #9db5a9;
   --cf-sandbox-text: #2f5a47;
   --cf-scrim: rgb(22 36 30 / 44%);
+  --cf-tap: rgb(45 90 70 / 14%); /* under a finger, on controls with no press style of their own */
   /* Elevation: only things that float carry a shadow */
   --cf-shadow-raise: 0 1px 2px rgb(22 46 36 / 6%);
   --cf-shadow-float: 0 14px 36px rgb(22 46 36 / 14%), 0 3px 8px rgb(22 46 36 / 7%);
@@ -88,6 +92,11 @@
   --cf-sidebar: 248px;
   --cf-rail: 88px;
   --cf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Press: a control gives a little under the finger. Goes last in a `transition` list. */
+  --cf-press: scale 150ms var(--cf-ease);
+  --cf-press-control: 0.96;
+  --cf-press-card: 0.985;
+  --cf-press-icon: 0.88;
 
   /* Legacy aliases → roles */
   --color-page-bg: var(--cf-canvas);
@@ -155,6 +164,8 @@
   --cf-surface-selected: #0b2a1d;
   --cf-surface-sunken: #0a0a0b;
   --cf-surface-internal: #141416;
+  --cf-track: #1f1f23;
+  --cf-track-light: #2a2a30;
   --cf-text: #f2f2f3;
   --cf-text-secondary: #a1a1aa;
   --cf-text-muted: #8e8e96;
@@ -197,6 +208,7 @@
   --cf-sandbox-border: #0e5232;
   --cf-sandbox-text: #4fe3a3;
   --cf-scrim: rgb(0 0 0 / 70%);
+  --cf-tap: rgb(255 255 255 / 12%);
   --cf-shadow-raise: none;
   --cf-shadow-float: 0 0 0 1px #33333a;
   --color-chart: #3ddc97;

@@ -44,7 +44,7 @@ describe("FB03 — interested cleaner decision", () => {
     const { onAssignCleaner, onAssignCleanerDirectly } = renderJob({ offers: [interested("ana", "Ana Demo"), pending("bia", "Bia Demo")] });
     expect(screen.getByRole("button", { name: "Next step: Confirm interested cleaner" })).toBeVisible();
     const panel = screen.getByTestId("interest-decision");
-    expect(panel).toHaveTextContent("1 cleaner(s) interested");
+    expect(panel).toHaveTextContent("1 cleaner interested");
     expect(panel).toHaveTextContent("Interest does not assign the service.");
     expect(panel).not.toHaveTextContent("Bia Demo");
     fireEvent.click(within(panel).getByRole("button", { name: "Confirm Ana Demo" }));
@@ -128,7 +128,7 @@ describe("FB03 — interested cleaner decision", () => {
   it("while offers load, nothing is claimed", () => {
     renderJob({ offers: [interested("ana", "Ana Demo")], isLoadingOffers: true });
     expect(screen.queryByTestId("interest-decision")).toBeNull();
-    expect(screen.getByRole("button", { name: "Next step: See offers" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Next step: Loading…" })).toBeVisible();
   });
 
   it("availability mirrors the Offers Assign button rule (legacy Job)", () => {

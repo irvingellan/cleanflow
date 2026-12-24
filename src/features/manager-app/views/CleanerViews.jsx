@@ -12,6 +12,7 @@ export function CleanerViews({
   directoryCleaners,
   isLoadingDirectoryCleaners,
   hasDirectoryCleanersError,
+  retryCleaners,
   openCleaner,
   showNewCleaner,
   canManageExcludedRecords,
@@ -42,6 +43,7 @@ export function CleanerViews({
           cleaners={directoryCleaners}
           isLoading={isLoadingDirectoryCleaners}
           hasError={hasDirectoryCleanersError}
+          onRetry={retryCleaners}
           onSelect={openCleaner}
           onCreate={showNewCleaner}
           canManageExcluded={canManageExcludedRecords}

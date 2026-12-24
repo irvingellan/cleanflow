@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
+import { useCloseOnBack } from "../../components/shell/screenNavigation.js";
 import { appVersion } from "../../appVersion.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { releaseNotes } from "./releaseNotes.js";
@@ -48,6 +49,8 @@ export function WhatsNewPanel() {
     setIsOpen(false);
     window.requestAnimationFrame(() => triggerRef.current?.focus());
   }
+
+  useCloseOnBack(closePanel, isOpen);
 
   return (
     <>

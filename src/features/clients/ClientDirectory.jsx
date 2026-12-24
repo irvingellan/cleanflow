@@ -1,18 +1,16 @@
+import { LoadError } from "../../components/LoadError.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { DataProvenanceBadge } from "../../components/DataProvenanceBadge.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 
-export function ClientDirectory({ clients, isLoading, hasError, onCreate, onSelect, canManageExcluded, showExcluded, onToggleExcluded }) {
+export function ClientDirectory({ clients, isLoading, hasError, onRetry, onCreate, onSelect, canManageExcluded, showExcluded, onToggleExcluded }) {
   const { translate } = useTranslation();
 
   if (isLoading) {
-    return <StateCard message={translate("clients.loading")} status="status" />;
-  }
-
-  if (hasError) {
-    return <StateCard message={translate("clients.error")} status="alert" isError />;
+    return <LoadingList message={translate("clients.loading")} />;
   }
 
   const sortedClients = [...clients].sort((firstClient, secondClient) =>
@@ -36,8 +34,10 @@ export function ClientDirectory({ clients, isLoading, hasError, onCreate, onSele
         </div>
       </header>
 
+      {hasError && <LoadError message={translate("clients.error")} hasLoaded={clients.length > 0} onRetry={onRetry} />}
+
       {sortedClients.length === 0 ? (
-        <StateCard message={translate("clients.empty")} />
+        !hasError && <StateCard message={translate("clients.empty")} />
       ) : (
         <div className="client-directory">
           {sortedClients.map((client) => {
@@ -54,11 +54,7 @@ export function ClientDirectory({ clients, isLoading, hasError, onCreate, onSele
                 <strong>{clientName}</strong>
                 <span className="directory-row__meta">
                   {client.archivedAt && <span className="record-archive-badge">{translate("archive.excluded")}</span>}
-                  <span className="status-badge">
-                    {client.active === false
-                      ? translate("common.inactive")
-                      : translate("common.active")}
-                  </span>
+                  {client.active === false && <span className="status-badge">{translate("common.inactive")}</span>}
                   <DataProvenanceBadge record={client} />
                 </span>
               </button>

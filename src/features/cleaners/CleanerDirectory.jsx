@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { LoadError } from "../../components/LoadError.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { nameSearchProps } from "../../components/nameSearch.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { DataProvenanceBadge } from "../../components/DataProvenanceBadge.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
@@ -61,16 +64,12 @@ function InformationIcon({ name }) {
   );
 }
 
-export function CleanerDirectory({ cleaners, isLoading, hasError, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded, onAgenda, onAlerts, activity = null }) {
+export function CleanerDirectory({ cleaners, isLoading, hasError, onRetry, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded, onAgenda, onAlerts, activity = null }) {
   const { language, translate } = useTranslation();
   const [search, setSearch] = useState("");
 
   if (isLoading) {
-    return <StateCard message={translate("cleaners.loading")} status="status" />;
-  }
-
-  if (hasError) {
-    return <StateCard message={translate("cleaners.error")} status="alert" isError />;
+    return <LoadingList message={translate("cleaners.loading")} />;
   }
 
   const sortedCleaners = [...cleaners].sort((firstCleaner, secondCleaner) =>
@@ -103,15 +102,17 @@ export function CleanerDirectory({ cleaners, isLoading, hasError, onSelect, onCr
         </div>
       </header>
 
+      {hasError && <LoadError message={translate("cleaners.error")} hasLoaded={cleaners.length > 0} onRetry={onRetry} />}
+
       {sortedCleaners.length === 0 ? (
-        <StateCard message={translate("cleaners.empty")} />
+        !hasError && <StateCard message={translate("cleaners.empty")} />
       ) : (
         <>
           <label className="job-filters__search directory-search">
             <Icon name="search" size={18} className="job-filters__search-icon" />
             <input
               id="cleaner-directory-search"
-              type="search"
+              {...nameSearchProps}
               aria-label={translate("cleaners.search")}
               placeholder={translate("cleaners.search")}
               value={search}

@@ -6,5 +6,6 @@ Each file here is one **part** of the message catalog: an object with the `en`, 
 - **Order matters.** A later part may override a key from an earlier one. Never reorder `parts`.
 - **New copy goes in a part**, new or existing, with all three languages. Never add texts to `translations.js`.
 - A new part is imported last and appended last to `parts` in `index.js`.
-- `../messageCatalog.test.js` fingerprints every key and text. Update it deliberately, with
-  `npx vitest run -u src/i18n/messageCatalog.test.js`, only when texts are meant to change.
+- **Counts:** write the plural under the key and, when one reads differently, the singular under
+  `<key>One`. `translate(key, { count })` picks it. Never write "service(s)".
+- `../messageCatalog.test.js` checks that every language has the same keys and no empty text.

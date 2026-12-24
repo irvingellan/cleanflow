@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import { pricingMessage } from "../pricing/pricingMessages.js";
 import { newOfferPay, offerPayForRecipient } from "../../../functions/src/offerPay.js";
 import { formatOfferCompensation } from "./offerCompensation.js";
+import { nameSearchProps } from "../../components/nameSearch.js";
+import { useBackHandler } from "../../components/shell/screenNavigation.js";
 import { BackButton, DetailItem, StateCard } from "../../components/UiPrimitives.jsx";
 import {
   formatCreatedAt,
@@ -159,7 +161,7 @@ export function OfferCleaners({
             <label htmlFor="offer-cleaners-search">{translate("offers.searchCleaners")}</label>
             <input
               id="offer-cleaners-search"
-              type="search"
+              {...nameSearchProps}
               value={cleanerSearch}
               onChange={(event) => setCleanerSearch(event.target.value)}
             />
@@ -611,6 +613,7 @@ export function IssueForm({ job, onBack, onSubmitted }) {
 
 export function IssueSuccess({ onBackToCleaning }) {
   const { translate } = useTranslation();
+  useBackHandler(onBackToCleaning);
 
   return (
     <section

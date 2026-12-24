@@ -457,6 +457,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   white-space: nowrap;
+  transition: background-color 220ms var(--cf-ease), border-color 220ms var(--cf-ease), color 220ms var(--cf-ease);
 }
 
 .checklist-public-page .public-checklist__count.is-complete {
@@ -483,6 +484,10 @@
 
 .checklist-public-page .public-checklist__item--task::after { content: ""; display: block; clear: both; }
 
+/* Rows of one room touch: each keeps the same space above and below its text. */
+.checklist-public-page .public-checklist__item--task + .public-checklist__item--task { margin-top: -12px; }
+.checklist-public-page .public-checklist > section:has(> .public-checklist__item--task:last-child) { padding-bottom: 8px; }
+
 .checklist-public-page .public-checklist__item--task > legend {
   float: left;
   display: flex;
@@ -495,12 +500,11 @@
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  transition: color 150ms var(--cf-ease);
 }
 
-.checklist-public-page .public-checklist__item--task.is-answered > legend {
-  color: var(--cf-text-secondary);
-  font-weight: 540;
-}
+/* Only the colour changes, so a long task never wraps again when it is ticked. */
+.checklist-public-page .public-checklist__item--task.is-answered > legend { color: var(--cf-text-secondary); }
 
 .checklist-public-page .public-checklist__item--task > .public-checklist__answer-options { display: contents; }
 
@@ -523,8 +527,11 @@
   padding: 0;
   background: var(--cf-surface);
   font-size: 0;
-  transition: background-color 150ms var(--cf-ease), border-color 150ms var(--cf-ease);
+  transition: background-color 150ms var(--cf-ease), border-color 150ms var(--cf-ease), var(--cf-press);
+  -webkit-tap-highlight-color: transparent;
 }
+
+.checklist-public-page .public-checklist__item--task label[data-answer="DONE"]:active:not(:has(input:disabled)) { scale: var(--cf-press-icon); }
 
 .checklist-public-page .public-checklist__item--task label[data-answer="DONE"] input {
   position: absolute;
@@ -1293,7 +1300,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 0 14px;
   min-height: 72px;
   border: 0;
   border-top: 1px solid var(--cf-divider);
@@ -1302,8 +1309,11 @@
   background: none;
 }
 
-.checklist-public-page .client-portal__row > div { display: grid; gap: 2px; min-width: 0; }
-.checklist-public-page .client-portal__row strong { color: var(--cf-text); font-size: 1rem; font-weight: 700; }
+/* The day shows once: the next visits of the same day line up under the first. */
+.checklist-public-page .client-portal__row[data-same-day] { min-height: 0; border-top: 0; padding-top: 2px; padding-left: 82px; grid-template-columns: minmax(0, 1fr) auto; }
+
+.checklist-public-page .client-portal__row > div { display: grid; gap: 1px; min-width: 0; }
+.checklist-public-page .client-portal__row strong { color: var(--cf-text); font-size: 1.0625rem; font-weight: 720; line-height: 1.3; overflow-wrap: anywhere; }
 .checklist-public-page .client-portal__row span { color: var(--cf-text-secondary); font-size: 0.9375rem; overflow-wrap: anywhere; }
 
 .checklist-public-page .client-portal__day {
@@ -1319,7 +1329,7 @@
 }
 
 .checklist-public-page .client-portal__day b { color: var(--cf-text); font-size: 1.375rem; font-weight: 760; font-variant-numeric: tabular-nums; }
-.checklist-public-page .client-portal__day small { margin-top: 4px; color: var(--cf-brand-text); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.checklist-public-page .client-portal__day small { margin-top: 4px; color: var(--cf-brand-text); font-size: 0.8125rem; font-weight: 700; }
 
 .checklist-public-page .client-portal__row .button {
   flex: none;
@@ -1350,13 +1360,15 @@
 .checklist-public-page .client-portal__properties .cf-icon { color: var(--cf-brand-text); }
 
 @media (max-width: 420px) {
-  .checklist-public-page .client-portal__row { grid-template-columns: auto minmax(0, 1fr); }
-  .checklist-public-page .client-portal__row .button { grid-column: 2; justify-self: start; min-height: 40px; }
+  .checklist-public-page .client-portal__row { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .checklist-public-page .client-portal__row[data-same-day] { grid-template-columns: minmax(0, 1fr); }
+  .checklist-public-page .client-portal__row .button { grid-column: -2; justify-self: start; min-height: 40px; margin-top: 8px; }
 }
 
 @media (min-width: 720px) {
   .checklist-public-page .client-portal__list { margin-inline: -22px; }
   .checklist-public-page .client-portal__row { padding-inline: 22px; }
+  .checklist-public-page .client-portal__row[data-same-day] { padding-left: 88px; }
 }
 
 /* Print: paper, not a screen. Every task shows; the controls stay off the page. */

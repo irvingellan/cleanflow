@@ -3,7 +3,9 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { serviceToday } from "../weekly-close/weeklyCloseModel.js";
 import { applyJobFilterUpdates } from "./jobListFilters.js";
+import { clearJobPhotoCountCache } from "./jobPhotoCountService.js";
 import {
   createJobListFilters,
   dashboardJobListFilters,
@@ -50,12 +52,17 @@ const jobs = [
   },
 ];
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  clearJobPhotoCountCache();
+});
 
 function JobsPageHarness({
   initialFilters = createJobListFilters(),
   loadPhotoCounts = vi.fn().mockResolvedValue({}),
   loadedJobs = jobs,
+  hasMore = false,
+  isRefreshing = false,
 }) {
   const [filters, setFilters] = useState(initialFilters);
 
@@ -76,14 +83,165 @@ function JobsPageHarness({
           setFilters((currentFilters) => ({ ...currentFilters, ...updates }))
         }
         onClearFilters={() => setFilters(createJobListFilters())}
-        hasMore={false}
+        hasMore={hasMore}
         isLoadingMore={false}
+        isRefreshing={isRefreshing}
         onLoadMore={vi.fn()}
         loadPhotoCounts={loadPhotoCounts}
       />
     </TranslationProvider>
   );
 }
+
+describe("JobsPage days", () => {
+  const day = (offset) => serviceToday(new Date(Date.now() + offset * 86_400_000));
+  const service = (id, offset, extra = {}) => ({
+    id, propertyName: `House ${id}`, clientName: "Carl", scheduledDate: day(offset), scheduledStart: "09:00",
+    operationalStatus: "ASSIGNED", ...extra,
+  });
+  const headings = () => screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent.replace(/\s+/g, " "));
+
+  it("writes each day once, above its services, and leaves only the time in the rows", () => {
+    render(<JobsPageHarness loadedJobs={[service("a", 0), service("b", 0, { scheduledStart: "11:30" }), service("c", 1)]} />);
+
+    const [today, tomorrow] = headings();
+    expect(today).toMatch(/^Today .*2 services$/);
+    expect(tomorrow).toMatch(/^Tomorrow .*1 service$/);
+    const section = screen.getByRole("region", { name: /^Today/ });
+    expect(within(section).getAllByRole("button")).toHaveLength(2);
+    const row = within(section).getByRole("button", { name: "View House b" });
+    expect(row).toHaveTextContent("11:30");
+    expect(row).not.toHaveTextContent(new RegExp(String(new Date().getFullYear())));
+    // A row read on its own still says when the service is.
+    expect(row).toHaveAccessibleDescription(/^Today .*11:30/);
+  });
+
+  it("says how long ago an open service was due, and separates finished work", () => {
+    render(<JobsPageHarness initialFilters={createJobListFilters({ status: "all" })} loadedJobs={[
+      service("late", -4), service("done", 0, { operationalStatus: "COMPLETED", completedAt: { toMillis: () => Date.now() } }),
+      service("undated", 0, { scheduledDate: "" }),
+    ]} />);
+
+    expect(headings()).toEqual([
+      expect.stringMatching(/4 days ago 1 service$/),
+      "No date 1 service",
+      expect.stringMatching(/^Completed · Today /),
+    ]);
+  });
+
+  it("does not repeat “Completed” in the list of completed services, and names a different scheduled day", () => {
+    render(<JobsPageHarness initialFilters={createJobListFilters({ status: "completed" })} loadedJobs={[
+      service("done", -3, { operationalStatus: "COMPLETED", completedAt: { toMillis: () => Date.now() } }),
+    ]} />);
+
+    expect(headings()[0]).toMatch(/^Today /);
+    expect(screen.getByRole("button", { name: "View House done" })).toHaveTextContent(/Scheduled for/);
+  });
+
+  it("does not count a last day that may still have services to load", () => {
+    render(<JobsPageHarness hasMore loadedJobs={[service("a", 0), service("b", 1)]} />);
+    const [today, tomorrow] = headings();
+    expect(today).toMatch(/1 service$/);
+    expect(tomorrow).not.toMatch(/service/);
+  });
+
+  it("does not count the last open day either when finished or undated services follow it", () => {
+    const finished = (id, offset) => service(id, 0, {
+      operationalStatus: "COMPLETED", completedAt: { toMillis: () => Date.now() + offset * 86_400_000 },
+    });
+    render(<JobsPageHarness hasMore initialFilters={createJobListFilters({ status: "all" })} loadedJobs={[
+      service("a", 0), service("b", 1), service("undated", 0, { scheduledDate: "" }), finished("c", 0), finished("d", -1),
+    ]} />);
+
+    const [today, tomorrow, undated, finishedToday, finishedYesterday] = headings();
+    expect(today).toMatch(/1 service$/);
+    expect(tomorrow).not.toMatch(/service/);
+    expect(undated).toBe("No date");
+    expect(finishedToday).toMatch(/1 service$/);
+    expect(finishedYesterday).not.toMatch(/service/);
+  });
+
+  it("keeps “Load more” in its place, waiting, while the list refreshes", () => {
+    render(<JobsPageHarness hasMore isRefreshing loadedJobs={[service("a", 0)]} />);
+    expect(screen.getByRole("button", { name: "Load more" })).toBeDisabled();
+  });
+
+  it("keeps the date in each row of the deleted list, which follows the deletion order", () => {
+    render(<JobsPageHarness initialFilters={createJobListFilters({ status: "deleted" })} loadedJobs={[
+      service("gone", 0, { archivedAt: { toMillis: () => 1 } }),
+    ]} />);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "View House gone" })).toHaveTextContent(new RegExp(day(0).slice(0, 4)));
+  });
+});
+
+describe("JobsPage quick filters in one line", () => {
+  it("brings the chosen filter into view without moving the page", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rect() {
+      if (this.classList.contains("job-filter-chips")) return { left: 0, right: 390, width: 390 };
+      if (this.getAttribute("aria-pressed") === "true") return { left: 520, right: 650, width: 130 };
+      return { left: 0, right: 0, width: 0 };
+    });
+    const { container } = render(<JobsPageHarness initialFilters={createJobListFilters({ status: "completed" })} />);
+
+    // Centred: (520 + 650) / 2 - 390 / 2.
+    expect(container.querySelector(".job-filter-chips").scrollLeft).toBe(390);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});
+
+describe("JobsPage beside an open service", () => {
+  const box = (top, height) => ({ top, bottom: top + height, height });
+
+  function openPane({ rowTop, selectedJobId = "job-active-later" }) {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rect() {
+      if ("scrollPane" in this.dataset) return box(20, 860);
+      if (this.dataset.jobId === "job-active-later") return box(rowTop, 110);
+      return box(100, 110);
+    });
+    const { container } = render(
+      <TranslationProvider>
+        <aside data-scroll-pane="">
+          <JobsPage
+            variant="pane"
+            selectedJobId={selectedJobId}
+            jobs={jobs}
+            isLoading={false}
+            hasError={false}
+            onSelect={vi.fn()}
+            filters={createJobListFilters()}
+            cleaners={[]}
+            properties={[]}
+            onFiltersChange={vi.fn()}
+            onClearFilters={vi.fn()}
+            hasMore={false}
+            isLoadingMore={false}
+            onLoadMore={vi.fn()}
+          />
+        </aside>
+      </TranslationProvider>,
+    );
+    expect(scrollTo).not.toHaveBeenCalled();
+    return container.querySelector("aside");
+  }
+
+  it("opens with the service in view, scrolling only the list", () => {
+    const pane = openPane({ rowTop: 1645 });
+    // The row lands in the upper third of the 860 px pane.
+    expect(pane.scrollTop).toBeGreaterThan(1645 - 20 - 860 / 2);
+    expect(pane.scrollTop).toBeLessThan(1645 - 20 - 60);
+  });
+
+  it("stays where it is when the service is already in view", () => {
+    expect(openPane({ rowTop: 300 }).scrollTop).toBe(0);
+  });
+
+  it("stays at the top when the open service is not in this list", () => {
+    expect(openPane({ rowTop: 1645, selectedJobId: "somewhere-else" }).scrollTop).toBe(0);
+  });
+});
 
 describe("JobsPage photos", () => {
   it("asks only for services that can have photos, shows the count and filters by it", async () => {

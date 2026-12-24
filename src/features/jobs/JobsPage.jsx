@@ -1,21 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useJobPhotoCounts } from "./jobPhotoCountService.js";
+import { DayHeading } from "../../components/DayHeading.jsx";
+import { LoadError } from "../../components/LoadError.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { nameSearchProps } from "../../components/nameSearch.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { Icon } from "../../components/Icon.jsx";
-import { DataProvenanceBadge } from "../../components/DataProvenanceBadge.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
-import { formatDate } from "../../lib/presentation.js";
+import { dayHeading, formatDate } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { applyJobFilterUpdates, createJobListFilters, jobFiltersAreNarrowed } from "./jobListFilters.js";
 import { getAssignedCleanerIds } from "./jobCompatibility.js";
-import { jobArchiveSummary } from "./jobArchiveReason.js";
-import { assignedCleanerSummary } from "./assignmentPresentation.js";
-import { CompactServiceLifecycle } from "./CompactServiceLifecycle.jsx";
-import { serviceTypeLabel } from "./serviceTypeMessages.js";
+import { groupJobsByDay } from "./jobDayGroups.js";
+import { JobRow } from "./JobRow.jsx";
 import { schedulePasteMessage } from "../schedule-paste/schedulePasteMessages.js";
+import { serviceToday } from "../weekly-close/weeklyCloseModel.js";
 import "./jobArchiveControl.css";
 
 export { createJobListFilters, dashboardJobListFilters } from "./jobListFilters.js";
+
+/** Room for the day title held at the top of the list beside an open Job. */
+const paneHeadingHeight = 44;
 
 function jobCompletedAtSortValue(job) {
   if (job.completedAt?.toMillis) return job.completedAt.toMillis();
@@ -49,6 +54,7 @@ export function JobsPage({
   jobs,
   isLoading,
   hasError,
+  onRetry,
   onSelect,
   onCreate,
   onPasteSchedule,
@@ -59,6 +65,7 @@ export function JobsPage({
   onClearFilters,
   hasMore,
   isLoadingMore,
+  isRefreshing = false,
   onLoadMore,
   restoreScroll,
   onScrollRestored,
@@ -74,6 +81,7 @@ export function JobsPage({
   const isPane = variant === "pane";
   const [isAdvancedFiltersOpen, setIsAdvancedFiltersOpen] = useState(false);
   const jobCardElements = useRef(new Map());
+  const quickFilters = useRef(null);
   const propertiesById = useMemo(
     () => Object.fromEntries(properties.map((property) => [property.id, property])),
     [properties],
@@ -131,7 +139,7 @@ export function JobsPage({
   );
 
   useEffect(() => {
-    if (!restoreScroll || isLoading || hasError) return;
+    if (!restoreScroll || isLoading) return;
 
     const anchorElement = jobCardElements.current.get(restoreScroll.anchorJobId);
     if (!anchorElement) return;
@@ -143,7 +151,74 @@ export function JobsPage({
     );
     window.scrollTo({ top: targetScrollY, behavior: "auto" });
     onScrollRestored?.();
-  }, [hasError, isLoading, onScrollRestored, restoreScroll, sortedJobs]);
+  }, [isLoading, onScrollRestored, restoreScroll, sortedJobs]);
+
+  // Beside an open Job, the list opens where that Job is. Only the list scrolls, never the page.
+  useLayoutEffect(() => {
+    if (!isPane || isLoading) return;
+    const row = jobCardElements.current.get(selectedJobId);
+    const pane = row?.closest("[data-scroll-pane]");
+    if (!pane) return;
+
+    const rowBox = row.getBoundingClientRect();
+    const paneBox = pane.getBoundingClientRect();
+    const isInView = rowBox.top >= paneBox.top + paneHeadingHeight && rowBox.bottom <= paneBox.bottom;
+    if (!isInView) pane.scrollTop += rowBox.top - paneBox.top - paneBox.height / 3;
+  }, [isLoading, isPane, selectedJobId]);
+
+  // On phones the quick filters are one line that scrolls sideways: show the chosen one.
+  useLayoutEffect(() => {
+    const strip = quickFilters.current;
+    const chosen = strip?.querySelector('[aria-pressed="true"], .job-filter-chip--active');
+    if (!chosen) return;
+    const stripBox = strip.getBoundingClientRect();
+    const box = chosen.getBoundingClientRect();
+    if (box.left >= stripBox.left && box.right <= stripBox.right) return;
+    strip.scrollLeft += (box.left + box.right - stripBox.left - stripBox.right) / 2;
+  }, [filters.status, filters.datePreset, filters.date, filters.withPhotos]);
+
+  // Services already on screen stay there when a refresh fails.
+  const isUnavailable = hasError && jobs.length === 0;
+
+  // Deleted services follow the deletion order, so their rows carry their own date.
+  const dayGroups = useMemo(
+    () => (filters.status === "deleted" ? null : groupJobsByDay(sortedJobs)),
+    [filters.status, sortedJobs],
+  );
+
+  function describeDay(group, index) {
+    const heading = dayHeading(group.date, serviceToday(), language);
+    const title = heading?.title || group.date || translate("jobs.withoutDate");
+    // Open and finished services load separately, and the last day of each may continue in what is still to load.
+    const isWhole = !hasMore
+      || dayGroups.slice(index + 1).some((later) => later.date && later.isCompleted === group.isCompleted);
+    return {
+      title: group.isCompleted && filters.status !== "completed" ? `${translate("jobs.filterCompleted")} · ${title}` : title,
+      detail: heading?.detail,
+      note: group.isCompleted ? "" : heading?.ago,
+      count: isWhole && translate(group.jobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: group.jobs.length }),
+    };
+  }
+
+  function renderRow(job, group) {
+    return (
+      <JobRow
+        key={job.id}
+        job={job}
+        dayLabelId={group && `jobs-day-${group.key}`}
+        otherDate={group && job.scheduledDate !== group.date ? job.scheduledDate : ""}
+        isSelected={job.id === selectedJobId}
+        photoCount={photoCounts[job.id]}
+        cleanerNamesById={cleanerNamesById}
+        currentUid={currentUid}
+        onSelect={onSelect}
+        rowRef={(element) => {
+          if (element) jobCardElements.current.set(job.id, element);
+          else jobCardElements.current.delete(job.id);
+        }}
+      />
+    );
+  }
 
   // Current properties and historical Jobs both supply IDs the filter matches.
   const clientOptions = useMemo(() => {
@@ -209,7 +284,7 @@ export function JobsPage({
       {isPane ? (
         <div className="cf-services__pane-header">
           <h2 id="jobs-pane-title">{translate("navigation.jobs")}</h2>
-          {!isLoading && !hasError && <span className="cf-services__count" data-numeric>{sortedJobs.length}</span>}
+          {!isLoading && !isUnavailable && <span className="cf-services__count" data-numeric>{sortedJobs.length}</span>}
         </div>
       ) : (
         <header className="cf-page-header directory-heading">
@@ -217,7 +292,7 @@ export function JobsPage({
             <h2 id="jobs-title" className="list-title">
               {translate("jobs.title")}
             </h2>
-            {!isLoading && !hasError && (
+            {!isLoading && !isUnavailable && (
               <p className="cf-page-context">{translate(sortedJobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: sortedJobs.length })}</p>
             )}
           </div>
@@ -239,7 +314,7 @@ export function JobsPage({
         <label className="job-filters__search">
           <Icon name="search" size={18} className="job-filters__search-icon" />
           <input
-            type="search"
+            {...nameSearchProps}
             aria-label={translate("jobs.search")}
             value={filters.search}
             placeholder={translate("jobs.searchPlaceholder")}
@@ -248,6 +323,7 @@ export function JobsPage({
         </label>
         <div className="job-filters__quick-actions">
           <div
+            ref={quickFilters}
             className="job-filter-chips"
             aria-label={translate("jobs.quickFilters")}
           >
@@ -456,7 +532,7 @@ export function JobsPage({
       </div>
 
       {isLoading && (
-        <StateCard message={translate("jobs.loading")} status="status" />
+        <LoadingList message={translate("jobs.loading")} rows={6} />
       )}
       {!isLoading && filters.withPhotos && isLoadingPhotoCounts && (
         <p className="job-list__context" role="status">{translate("jobs.lookingForPhotos")}</p>
@@ -465,13 +541,9 @@ export function JobsPage({
         <p className="job-list__context">{translate("jobs.withPhotosLoadedOnly")}</p>
       )}
       {!isLoading && hasError && (
-        <StateCard
-          message={translate("jobs.error")}
-          status="alert"
-          isError
-        />
+        <LoadError message={translate("jobs.error")} hasLoaded={!isUnavailable} onRetry={onRetry} />
       )}
-      {!isLoading && !hasError && sortedJobs.length === 0 && (
+      {!isLoading && !isUnavailable && sortedJobs.length === 0 && (
         <>
           <StateCard
             message={
@@ -484,7 +556,7 @@ export function JobsPage({
             <button
               className="button job-list__load-more"
               type="button"
-              disabled={isLoadingMore}
+              disabled={isLoadingMore || isRefreshing}
               onClick={onLoadMore}
             >
               {isLoadingMore
@@ -494,85 +566,30 @@ export function JobsPage({
           )}
         </>
       )}
-      {!isLoading && !hasError && sortedJobs.length > 0 && (
+      {!isLoading && !isUnavailable && sortedJobs.length > 0 && (
         <>
           {!isPane && <p className="job-list__context visually-hidden">
             {translate(sortedJobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: sortedJobs.length })}
           </p>}
-          <div className="job-list cf-job-list">
-            {sortedJobs.map((job) => (
-              <button
-                key={job.id}
-                className={`job-card job-card--lifecycle cf-job-row${job.id === selectedJobId ? " is-selected" : ""}`}
-                type="button"
-                aria-current={job.id === selectedJobId ? "true" : undefined}
-                aria-label={translate("properties.view", {
-                  property:
-                    job.propertyName || translate("properties.unnamed"),
-                })}
-                data-job-id={job.id}
-                aria-describedby={`jobs-type-${job.id} jobs-lifecycle-${job.id}`}
-                ref={(element) => {
-                  if (element) {
-                    jobCardElements.current.set(job.id, element);
-                  } else {
-                    jobCardElements.current.delete(job.id);
-                  }
-                }}
-                onClick={(event) =>
-                  onSelect(job, {
-                    anchorJobId: job.id,
-                    anchorViewportOffset: event.currentTarget.getBoundingClientRect().top,
-                  })
-                }
-              >
-                <span className="job-card__schedule cf-job-row__when">
-                  <strong>{formatDate(job.scheduledDate, translate, language)}</strong>
-                  <span data-numeric>
-                    <span className="visually-hidden">{translate("jobs.scheduledTime")}: </span>
-                    {job.scheduledStart || translate("jobs.notSet")}
-                  </span>
-                </span>
-                <span className="job-card__summary">
-                  <strong>
-                    {job.propertyName || translate("properties.unnamed")}
-                  </strong>
-                  <span>
-                    {job.clientName || translate("common.notProvided")}
-                  </span>
-                  <span id={`jobs-type-${job.id}`} className="job-card__type">{serviceTypeLabel(language, job.serviceType)}</span>
-                  <span>
-                    {assignedCleanerSummary(
-                      job,
-                      cleanerNamesById,
-                      translate,
-                      translate("dashboard.notAssigned"),
-                    )}
-                  </span>
-                </span>
-                <CompactServiceLifecycle job={job} descriptionId={`jobs-lifecycle-${job.id}`} />
-                <span className="job-card__secondary">
-                  {photoCounts[job.id] > 0 && (
-                    <span className="job-card__photos" title={translate("jobs.photoCount", { count: photoCounts[job.id] })}>
-                      <Icon name="camera" size={14} />
-                      <span aria-hidden="true">{photoCounts[job.id]}</span>
-                      <span className="visually-hidden">{translate("jobs.photoCount", { count: photoCounts[job.id] })}</span>
-                    </span>
-                  )}
-                  <span className="job-card__provenance"><DataProvenanceBadge record={job} /></span>
-                  {job.archivedAt && <span className="record-archive-badge">{translate("archive.excluded")}</span>}
-                </span>
-                {job.archivedAt && (
-                  <span className="job-card__archive-summary">{jobArchiveSummary(job, { translate, language, currentUid })}</span>
-                )}
-              </button>
-            ))}
-          </div>
+          {dayGroups
+            ? (
+              <div className="cf-job-days">
+                {dayGroups.map((group, index) => (
+                  <section key={group.key} className="cf-job-day" aria-labelledby={`jobs-day-${group.key}`}>
+                    <DayHeading id={`jobs-day-${group.key}`} {...describeDay(group, index)} />
+                    <div className="job-list cf-job-list">
+                      {group.jobs.map((job) => renderRow(job, group))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )
+            : <div className="job-list cf-job-list">{sortedJobs.map((job) => renderRow(job))}</div>}
           {hasMore && (
             <button
               className="button job-list__load-more"
               type="button"
-              disabled={isLoadingMore}
+              disabled={isLoadingMore || isRefreshing}
               onClick={onLoadMore}
             >
               {isLoadingMore

@@ -1,8 +1,9 @@
 const messages = {
   "inbox.title": ["Caixa de entrada", "Inbox", "Bandeja de entrada"],
   "inbox.back": ["Voltar", "Back", "Volver"],
-  "inbox.unreadCount": ["{count} não lido(s)", "{count} unread", "{count} sin leer"],
-  "inbox.unreadAtLeast": ["{count}+ não lido(s)", "{count}+ unread", "{count}+ sin leer"],
+  "inbox.unreadCount": ["{count} não lidos", "{count} unread", "{count} sin leer"],
+  "inbox.unreadCountOne": ["{count} não lido", "{count} unread", "{count} sin leer"],
+  "inbox.unreadAtLeast": ["{count}+ não lidos", "{count}+ unread", "{count}+ sin leer"],
   "inbox.noneUnread": ["Nenhum aviso novo", "No new notifications", "Ningún aviso nuevo"],
   "inbox.filter": ["Filtrar avisos", "Filter notifications", "Filtrar avisos"],
   "inbox.filter.all": ["Todos", "All", "Todos"],
@@ -60,6 +61,7 @@ const messages = {
 };
 
 export function inboxMessage(language, key, params = {}) {
-  const text = (messages[key] || messages["inbox.event.generic"])[{ pt: 0, en: 1, es: 2 }[language] ?? 1];
+  const entry = (params.count === 1 && messages[`${key}One`]) || messages[key] || messages["inbox.event.generic"];
+  const text = entry[{ pt: 0, en: 1, es: 2 }[language] ?? 1];
   return Object.entries(params).reduce((result, [name, value]) => result.replaceAll(`{${name}}`, String(value)), text);
 }

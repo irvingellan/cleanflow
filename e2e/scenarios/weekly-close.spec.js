@@ -80,6 +80,9 @@ async function verifyFinancialRows(root, language) {
 }
 
 async function applyDates(root, start, end, language = "en") {
+  // On a phone the dates wait behind one button.
+  const choose = root.getByRole("button", { name: periodMessage(language, "chooseDates"), exact: true });
+  if (await choose.isVisible() && await choose.getAttribute("aria-expanded") === "false") await choose.click();
   await root.getByLabel(periodMessage(language, "start"), { exact: true }).fill(start);
   await root.getByLabel(periodMessage(language, "end"), { exact: true }).fill(end);
   await root.getByRole("button", { name: periodMessage(language, "apply"), exact: true }).click();

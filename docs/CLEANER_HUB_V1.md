@@ -22,10 +22,12 @@ theme preference described below. The pilot release above predates these changes
   on that phone (Firebase Auth, IndexedDB persistence of a separate named app).
 - **Hoje / Próximas / Concluídas** from real Assignments; **Ofertas** in its own
   tab. An `INTERESTED` Offer is never shown as confirmed work.
-- Cards lead with service type, address, date and time. The property name
-  identifies services that have no address. The cleaner sees her own offered
-  amount on invitations and after assignment. The detail shows the Job notes
-  to the assigned cleaner or current invitee.
+- Services are grouped by day, and the day title carries the date. Cards lead with
+  service type, address and time. The property name identifies services that have no
+  address. The cleaner sees her own offered amount on invitations and after
+  assignment. The detail shows the Job notes to the assigned cleaner or current
+  invitee, and its address opens the maps app.
+- The phone's back gesture closes the open sheet or detail before leaving the app.
 - A service leaving an open detail or appearing as a removal in the Inbox is
   identified by its previously known property name, date and time. A generic
   message covers older entries with no identifying information.
@@ -40,6 +42,8 @@ theme preference described below. The pilot release above predates these changes
   with an active checklist keeps it.
 - Freshness is explicit: "Atualizada" only after a server-confirmed snapshot;
   offline/cached/failed reads keep the last confirmed list labelled as not confirmed.
+  A confirmed schedule needs no banner. While the first answer is on its way, the
+  screen shows the shape of the list, never a zero.
 - Install guide (iPhone/Android) and visual structure reuse the approved Cleaner Hub
   V1 visual (`feature/cleaner-hub-v1-visual` @ `08390b6`, `hub/*`), scoped under
   `.hb-root`. The schedule also works independently of push.

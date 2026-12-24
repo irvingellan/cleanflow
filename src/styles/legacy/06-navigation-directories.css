@@ -40,8 +40,10 @@
   cursor: pointer;
 }
 
-.client-card:hover {
-  border-color: var(--color-border-strong);
+@media (hover: hover) {
+  .client-card:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 
 .property-card,
@@ -69,8 +71,10 @@
   cursor: pointer;
 }
 
-.property-card:hover {
-  border-color: var(--color-border-strong);
+@media (hover: hover) {
+  .property-card:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 
 .property-card:focus-visible,
@@ -186,9 +190,11 @@
   cursor: pointer;
 }
 
-.job-filter-chip:hover,
-.job-filters__advanced-toggle:hover {
-  border-color: var(--color-brand);
+@media (hover: hover) {
+  .job-filter-chip:hover,
+  .job-filters__advanced-toggle:hover {
+    border-color: var(--color-brand);
+  }
 }
 
 .job-filter-chip--active,
@@ -282,8 +288,10 @@
   cursor: pointer;
 }
 
-.cleaner-directory-card:hover {
-  border-color: var(--color-border-strong);
+@media (hover: hover) {
+  .cleaner-directory-card:hover {
+    border-color: var(--color-border-strong);
+  }
 }
 
 .cleaner-directory-card:focus-visible {
@@ -341,55 +349,6 @@
   height: 18px;
   margin: 0;
   accent-color: var(--color-brand);
-}
-
-.job-card {
-  display: grid;
-  grid-template-columns: minmax(110px, 0.9fr) minmax(0, 1.3fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  padding: 18px 20px;
-  color: inherit;
-  background: var(--color-surface);
-  box-shadow: 0 16px 40px var(--shadow-card);
-  text-align: left;
-  cursor: pointer;
-}
-
-.job-card:hover {
-  border-color: var(--color-border-strong);
-}
-
-.job-card__schedule {
-  display: grid;
-  gap: 3px;
-  color: var(--color-brand-muted);
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.job-card__schedule span {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.job-card__summary {
-  display: grid;
-  gap: 3px;
-}
-
-.job-card__summary strong {
-  font-size: 1rem;
-}
-
-.job-card__summary span,
-.job-card__prices {
-  color: var(--color-muted);
-  font-size: 0.8125rem;
 }
 
 .status-badge {
@@ -514,18 +473,6 @@
   cursor: pointer;
 }
 
-.job-card__prices {
-  display: grid;
-  gap: 3px;
-  justify-items: end;
-  font-weight: 700;
-}
-
-.job-card__provenance {
-  align-self: start;
-  justify-self: start;
-}
-
 .state-card {
   margin-bottom: 0;
   color: var(--color-brand-muted);
@@ -569,10 +516,8 @@
 .detail-list dt {
   margin-bottom: 5px;
   color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 650;
 }
 
 .detail-list dd {

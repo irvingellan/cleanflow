@@ -18,9 +18,10 @@ export function normalizeTranslationLanguage(language) {
 
 export { messages };
 
+/** With `count: 1`, a key that has a sentence for one (`keyOne`) uses it. */
 export function translateInLanguage(language, key, replacements = {}) {
-  const safeLanguage = normalizeTranslationLanguage(language);
-  const message = messages[safeLanguage][key] || messages.en[key] || key;
+  const texts = messages[normalizeTranslationLanguage(language)];
+  const message = (replacements.count === 1 && texts[`${key}One`]) || texts[key] || messages.en[key] || key;
   return Object.entries(replacements).reduce(
     (result, [replacementKey, replacementValue]) => result.replaceAll(`{${replacementKey}}`, String(replacementValue)),
     message,
