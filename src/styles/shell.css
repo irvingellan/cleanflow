@@ -944,54 +944,6 @@ body {
   }
 }
 
-/* ---------- Sign-in ---------- */
-.cf-auth {
-  display: grid;
-  min-height: 100vh;
-  min-height: 100dvh;
-  place-items: center;
-  padding: 24px 16px;
-  background:
-    radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--cf-brand) 14%, transparent), transparent 70%),
-    var(--cf-canvas);
-}
-
-.cf-auth__card {
-  display: grid;
-  gap: 16px;
-  width: min(100%, 440px);
-  border: 1px solid var(--cf-border);
-  border-radius: 22px;
-  padding: 28px;
-  background: var(--cf-surface);
-  box-shadow: var(--cf-shadow-float);
-}
-
-.cf-auth__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.cf-auth__tagline {
-  margin: -4px 0 4px;
-  color: var(--cf-text-secondary);
-}
-
-.cf-auth .panel {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.cf-auth__version {
-  margin: 0;
-  color: var(--cf-text-muted);
-  font-size: var(--cf-text-xs);
-}
-
 .cf-label-short { display: none; }
 
 @media (min-width: 720px) and (max-width: 1099px) {
@@ -1010,10 +962,6 @@ body {
 }
 
 /* ---------- OLED dark: no gradients, blur or soft shadows (dark theme only) ---------- */
-:root[data-theme="dark"] .cf-auth {
-  background: var(--cf-canvas);
-}
-
 :root[data-theme="dark"] .whats-new-dialog,
 :root[data-theme="dark"] .feedback-dialog {
   box-shadow: var(--cf-shadow-float);

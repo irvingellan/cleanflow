@@ -295,10 +295,6 @@
   }
 }
 
-.auth-panel {
-  max-width: 440px;
-}
-
 .language-selector {
   border: 1px solid var(--color-border-strong);
   border-radius: 8px;

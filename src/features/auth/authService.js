@@ -2,6 +2,7 @@ import {
   connectAuthEmulator,
   getAuth,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
 } from "firebase/auth";
@@ -19,6 +20,12 @@ export function subscribeToAuthState(onChange) {
 
 export function signInWithEmail({ email, password }) {
   return signInWithEmailAndPassword(auth, email, password);
+}
+
+/** Firebase sends its own e-mail, in the language that was on screen. */
+export function requestPasswordReset({ email, language }) {
+  auth.languageCode = language;
+  return sendPasswordResetEmail(auth, email);
 }
 
 export function signOutManager() {

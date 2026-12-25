@@ -132,6 +132,34 @@ test("start URLs, Inbox links and reloads keep their role without changing legac
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
 });
 
+// iOS lifts a field above its keyboard; on a page with nothing to scroll it drops it back behind the keys.
+test("the sign-in page fits the screen, and has room for the keyboard while a field is in use", async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 812 });
+  await page.goto("/");
+  const email = page.locator('input[name="email"]');
+  const room = () => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+  await expect(email).toBeVisible();
+  expect(await room()).toBe(0);
+  await email.focus();
+  await expect.poll(room).toBeGreaterThan(300);
+  await email.blur();
+  await expect.poll(room).toBe(0);
+});
+
+// A tap on a button takes the focus out of the field: if the room left at that moment, the button would
+// move from under the finger and the tap would be lost.
+test("one tap is enough on the sign-in buttons while a field is in use", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  for (const button of [".cf-signin__submit", ".cf-signin__form > .cf-signin__quiet"]) {
+    await page.locator('input[name="email"]').tap();
+    // Where the page is while the keyboard is open.
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.locator(button).tap();
+    await expect(page.locator('#root [role="alert"]')).toHaveText(button.includes("submit") ? "Informe seu e-mail e senha." : /^Escreva seu e-mail acima/);
+  }
+});
+
 test("the network-only root worker coexists with both entry documents", async ({ page, baseURL }) => {
   for (const route of ["/", "/agenda?inbox=1", "/"]) {
     await page.goto(route);
