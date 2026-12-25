@@ -24,6 +24,9 @@ const pictures = [
 await writeFile(at("public/favicon.svg"), drawMark({ detail: "tiny", corner: 230 }));
 await writeFile(at("public/cleanflow-icon.svg"), drawMark({ detail: "icon", corner: 230 }));
 await writeFile(at("src/components/brandMark.svg"), drawMark({ detail: "mark" }));
+// The opening screen shows the icon the person has just touched.
+await writeFile(at("src/features/startup/openingMark.svg"), drawMark({ detail: "icon", corner: 230 }));
+await writeFile(at("src/features/startup/openingMarkAgenda.svg"), drawMark({ picture: "schedule", detail: "icon", corner: 230 }));
 
 const browser = await chromium.launch();
 try {

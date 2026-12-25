@@ -118,6 +118,8 @@ screen readers. The full rail on the Job keeps skipped and unproven stages as op
 | Record page | `RecordPage`, `recordPage.css` | Property, client and cleaner pages. Name, status and actions come first, then one card per subject with the services beside them on wide screens. Record source and delete stay in a closed "Manage record" area at the end. An archived record shows its restore control near the top. |
 | Form page | `.form-page`, `formPage.css` | Create and edit forms, linking a client, and payout review. One card per subject, with the group name as its title. Long forms use two columns on wide screens, and the fields keep the same order on screen and for the keyboard. Phones use one column, except short pairs such as date and time. A selected payout row gets the brand border. Payment proof offers the camera only on touch devices. |
 | Period page | `.period-page`, `periodPage.css` | Weekly close and cleaner agenda. Title with the dates below it, one card for the period, then separate cards: each total and each client, or each cleaner. On phones the dates and the filters wait in a `PhoneFold`, so the first cleaner is on the first screen. Without a cleaner, each service is its own card. Rows inside a card use dividers, and the status chips reuse the Job colours. |
+| Sign-in | `ManagerLogin`, `SignInScene`, `signIn.css` | The mark as a place: the home with its light on, by day in the light theme and by night in the dark one, where the picture ends in `#000000`. One card holds the task; the problem is said between the fields and the button, in words that tell what to do. The two people who land here by mistake (cleaner, client) are told where to go. No version number and no slogan in the card. |
+| Opening | `OpeningScreen`, `startupShell.css`, `index.html`, `agenda.html` | One screen from the icon to the app: the app icon in the middle of the page, in the person's theme from the first paint. The page draws it before React and the session and access checks reuse it, so the mark never moves. Words appear only after 700 ms, and "Sign out" after 5 s. `homeScreenPicture.js` draws the same screen for the iPhone, which keeps it at the moment of installing. |
 | Link pages | `PublicChecklistPage`, `PublicClientReportPage`, `PublicClientPortalPage`, `checklist.css` | Cleaner checklist, client report and owner portal. Header on the canvas: brand or badge with the language picker, the title, the property and an icon facts list. One card per subject; instructions, validation and the review state use the info, warning and success tones. The checklist keeps a sticky bar with the progress count, the save state and a filling bottom edge. All rules are scoped to `.checklist-public-page`. |
 | Segmented | `.cf-segmented` | Pressed-state buttons, 40 px (44 on phones). |
 | Banner | `.cf-banner` | Icon + text, info/risk. |
@@ -134,6 +136,11 @@ screen readers. The full rail on the Job keeps skipped and unproven stages as op
 | ≥ 2600 | Sidebar | Root text 18 px (ultrawide desk monitors); the page grows in margin, not card width |
 
 Widths: standard 860, wide 1240, home 1320 (1880 from 1800 px, 2200 from 2600 px), workspace 1600.
+
+Sign-in follows the shape of the window, not only its width: taller than 6:5 the picture is above
+the card (full width under 600 px, floating above it), wider than that it fills the screen with the
+card on the right, and from 21:10 at 1800 px it keeps its size while the sea goes on beside it. The
+button is on the first screen from 320 × 568.
 
 Home columns balance by height (CSS multi-column, `break-inside: avoid`), so a quiet
 day and a 28-service week both fill the screen evenly. Block order: needs attention,
@@ -154,6 +161,10 @@ Blocks are `position: relative` so screen-reader-only text stays inside them in 
 
 150–220 ms, `cubic-bezier(0.22, 1, 0.36, 1)`; only state changes. `prefers-reduced-motion`
 removes animation.
+
+- **The light comes on:** the sign-in picture fades in once, in 600 ms, when it is ready. It is
+  the only slower movement. While the password is checked its window shines.
+- **Opening:** the mark breathes (5%) only when the app takes longer than 900 ms.
 
 - **Moving between screens:** deeper arrives from the right, Back from the left, the same
   depth in place (`playEntrance`). Beside a list, only the open record moves. When the phone

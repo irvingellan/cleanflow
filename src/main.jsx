@@ -16,6 +16,7 @@ import '@fontsource-variable/inter/wght.css'
 import './index.css'
 import './styles/system.css'
 import './styles/shell.css'
+import './styles/signIn.css'
 import './styles/workspace.css'
 import './styles/services.css'
 import './styles/checklist.css'
@@ -30,6 +31,7 @@ import { EnvironmentBanner } from './components/EnvironmentBanner.jsx'
 import { installGlobalRuntimeErrorCapture, recordRuntimeError } from './features/telemetry/runtimeErrorCapture.js'
 import { captureInstallPrompt } from './features/install/installPrompt.js'
 import { detachManagerManifest, holdAppScale } from './features/install/installEnvironment.js'
+import { prepareHomeScreenPicture } from './features/install/homeScreenPicture.js'
 
 preloadCurrentEntry()
 installGlobalRuntimeErrorCapture({ getEntry: currentEntryName })
@@ -38,6 +40,7 @@ captureInstallPrompt()
 // A link page (owner portal, report, checklist, offer) must not install as the manager app.
 detachManagerManifest(currentEntryName())
 holdAppScale(currentEntryName())
+prepareHomeScreenPicture()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -1,42 +1,44 @@
-import { useEffect, useState } from "react";
-import { appVersion } from "../../appVersion.js";
+import { useEffect, useRef, useState } from "react";
 import { content } from "../../app/content.js";
 import { BrandMark } from "../../components/BrandMark.jsx";
+import { keepAboveKeyboard } from "../../components/bringIntoView.js";
 import { Icon } from "../../components/Icon.jsx";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
-import { StateCard } from "../../components/UiPrimitives.jsx";
-import { signInWithEmail } from "./authService.js";
+import { requestPasswordReset, signInWithEmail } from "./authService.js";
 import { recordManagerAccessDiagnostic } from "./managerAccessDiagnostics.js";
-import { useTranslation } from "../../i18n/translations.js";
+import { greetingKey, resetErrorKey, signInErrorKey } from "./signInMessages.js";
+import { SignInScene } from "./SignInScene.jsx";
+import { OpeningScreen } from "../startup/OpeningScreen.jsx";
+import { languageTag, useTranslation } from "../../i18n/translations.js";
 import { useTheme } from "../../theme/theme.js";
 
 // The sign-in screens share the language selector with the manager shell and the public offer page.
 export { LanguageSelector };
 
 export function AuthenticationLoading({ status, onRetry }) {
-  const { language, setLanguage, translate } = useTranslation();
-  const pending = status === "loading";
-  const copy = pending ? "auth.loading" : status === "offline" ? "auth.managerAccessOffline" : "auth.restoreError";
+  const { translate } = useTranslation();
+  if (status === "loading") return <OpeningScreen isWaiting message={translate("auth.loading")} />;
 
   return (
-    <AuthenticationLayout language={language} onLanguageChange={setLanguage}>
-      <StateCard message={translate(copy)} status={pending ? "status" : "alert"} isError={!pending} />
-      {!pending && (
-        <button className="button button--primary" type="button" onClick={onRetry}>
-          {translate("auth.managerAccessRetry")}
-        </button>
-      )}
-    </AuthenticationLayout>
+    <OpeningScreen message={translate(status === "offline" ? "auth.managerAccessOffline" : "auth.restoreError")}>
+      <button className="button button--primary" type="button" onClick={onRetry}>
+        {translate("auth.managerAccessRetry")}
+      </button>
+    </OpeningScreen>
   );
 }
 
 export function ManagerLogin() {
   const { language, setLanguage, translate } = useTranslation();
+  const emailField = useRef(null);
+  const passwordField = useRef(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isPasswordShown, setIsPasswordShown] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [isRequestingLink, setIsRequestingLink] = useState(false);
   const [signInSlow, setSignInSlow] = useState(false);
+  const [notice, setNotice] = useState(null); // { key, email? }: `email` when a link was asked for
 
   useEffect(() => {
     if (!isSigningIn) return undefined;
@@ -58,93 +60,149 @@ export function ManagerLogin() {
     };
   }, [isSigningIn]);
 
+  /** Correcting a field answers the problem; the news that a link was sent stays. */
+  function edit(setValue, value) {
+    setValue(value);
+    setSignInSlow(false);
+    if (!notice?.email) setNotice(null);
+  }
+
+  function showProblem(key, field) {
+    setNotice({ key });
+    field?.current?.focus();
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSigningIn) return;
 
     if (!email.trim() || !password) {
-      setErrorMessage(translate("auth.credentialsRequired"));
+      showProblem("auth.credentialsRequired", email.trim() ? passwordField : emailField);
       return;
     }
 
     setIsSigningIn(true);
+    setIsPasswordShown(false);
     setSignInSlow(false);
-    setErrorMessage("");
+    setNotice(null);
 
     try {
       await signInWithEmail({ email: email.trim(), password });
-    } catch {
-      setErrorMessage(translate("auth.signInError"));
+    } catch (error) {
+      const key = signInErrorKey(error, navigator.onLine !== false);
       setIsSigningIn(false);
+      showProblem(key, key === "auth.invalidEmail" ? emailField : passwordField);
     }
   }
 
+  async function handleForgotPassword() {
+    if (isRequestingLink) return;
+    const address = email.trim();
+    if (!address) {
+      showProblem("auth.resetNeedsEmail", emailField);
+      return;
+    }
+
+    setIsRequestingLink(true);
+    setNotice(null);
+    let problem = null;
+    try {
+      await requestPasswordReset({ email: address, language: languageTag(language) });
+    } catch (error) {
+      problem = resetErrorKey(error, navigator.onLine !== false);
+    }
+    setIsRequestingLink(false);
+    if (problem) showProblem(problem);
+    else setNotice({ key: "auth.resetSent", email: address });
+  }
+
+  const isLinkSent = Boolean(notice?.email);
+  const problem = isLinkSent ? null : notice?.key || (signInSlow ? "auth.signInSlow" : null);
+
   return (
-    <AuthenticationLayout language={language} onLanguageChange={setLanguage}>
-      <section className="panel auth-panel" aria-labelledby="login-title">
-        <h2 id="login-title" className="panel__title">
-          {translate("auth.signIn")}
-        </h2>
+    <main className={`cf-signin${isSigningIn ? " is-signing-in" : ""}`}>
+      <SignInScene />
+      <header className="cf-signin__bar">
+        <div className="cf-brand cf-brand--on-surface">
+          <BrandMark />
+          <h1 className="cf-brand__name">{content.productName}</h1>
+        </div>
+        <LanguageSelector language={language} onChange={setLanguage} />
+        <ThemeToggle />
+      </header>
 
-        <form className="cleaning-form" noValidate onSubmit={handleSubmit}>
-          <label>
-            {translate("auth.email")}
-            <input
-              autoComplete="email"
-              name="email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </label>
+      <div className="cf-signin__side">
+        <p className="cf-signin__promise">{translate("auth.promise")}</p>
+        <section className="cf-signin__card" aria-labelledby="login-title">
+          <h2 id="login-title">{translate("auth.signIn")}</h2>
+          <p className="cf-signin__inside">{translate(greetingKey())} {translate("auth.inside")}</p>
 
-          <label>
-            {translate("auth.password")}
-            <input
-              autoComplete="current-password"
-              name="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </label>
+          <form className="cf-signin__form" noValidate onSubmit={handleSubmit}>
+            <div className="cf-signin__field">
+              <label htmlFor="sign-in-email">{translate("auth.email")}</label>
+              <input
+                ref={emailField}
+                id="sign-in-email"
+                autoCapitalize="none"
+                autoComplete="email"
+                name="email"
+                spellCheck="false"
+                type="email"
+                value={email}
+                aria-describedby={problem ? "sign-in-problem" : undefined}
+                onFocus={keepAboveKeyboard}
+                onChange={(event) => edit(setEmail, event.target.value)}
+                required
+              />
+            </div>
 
-          {(errorMessage || signInSlow) && (
-            <p className="form-error" role="alert">
-              {errorMessage || translate("auth.signInSlow")}
-            </p>
-          )}
+            <div className="cf-signin__field">
+              <label htmlFor="sign-in-password">{translate("auth.password")}</label>
+              <input
+                ref={passwordField}
+                id="sign-in-password"
+                autoCapitalize="none"
+                autoComplete="current-password"
+                name="password"
+                spellCheck="false"
+                type={isPasswordShown ? "text" : "password"}
+                value={password}
+                aria-describedby={problem ? "sign-in-problem" : undefined}
+                onFocus={keepAboveKeyboard}
+                onChange={(event) => edit(setPassword, event.target.value)}
+                required
+              />
+              {/* After the field, so that Tab goes from the e-mail to the password; drawn beside the label.
+                * The field keeps the focus, so a phone's keyboard stays open. */}
+              <button
+                className="cf-signin__quiet"
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setIsPasswordShown(!isPasswordShown)}
+              >
+                {translate(isPasswordShown ? "auth.hidePassword" : "auth.showPassword")}
+              </button>
+            </div>
 
-          <div className="button-row">
-            <button className="button button--primary" type="submit" disabled={isSigningIn}>
+            {problem && <p id="sign-in-problem" className="form-error" role="alert">{translate(problem)}</p>}
+            {isLinkSent && (
+              <p className="cf-signin__sent" role="status">{translate(notice.key, { email: notice.email })}</p>
+            )}
+
+            <button className="button button--primary cf-signin__submit" type="submit" disabled={isSigningIn}>
               {isSigningIn && !signInSlow ? translate("auth.signingIn") : translate("auth.signIn")}
             </button>
-          </div>
-        </form>
-      </section>
-    </AuthenticationLayout>
-  );
-}
+            <button className="cf-signin__quiet" type="button" aria-disabled={isRequestingLink} onClick={handleForgotPassword}>
+              {translate(isRequestingLink ? "auth.resetSending" : "auth.forgotPassword")}
+            </button>
+          </form>
 
-export function AuthenticationLayout({ children, language, onLanguageChange }) {
-  const { translate } = useTranslation();
-
-  return (
-    <main className="cf-auth">
-      <section className="cf-auth__card" aria-labelledby="page-title">
-        <header className="cf-auth__header">
-          <div className="cf-brand cf-brand--on-surface">
-            <BrandMark />
-            <h1 id="page-title" className="cf-brand__name">{content.productName}</h1>
-          </div>
-          <LanguageSelector language={language} onChange={onLanguageChange} />
-        </header>
-        <p className="cf-auth__tagline">{translate("brand.operationsPlatform")}</p>
-        {children}
-        <p className="cf-auth__version"><span className="badge">{appVersion}</span></p>
-      </section>
+          <footer className="cf-signin__doors">
+            <p>{translate("auth.cleanerDoor")} <a href="/agenda">{translate("auth.cleanerDoorLink")}</a></p>
+            <p>{translate("auth.clientDoor")}</p>
+          </footer>
+        </section>
+      </div>
     </main>
   );
 }

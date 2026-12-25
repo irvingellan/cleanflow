@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, beforeEach } from "vitest";
-import { TranslationProvider, messages, translateInLanguage, usePublicTranslation } from "./translations.js";
+import { afterEach, describe, expect, it, beforeEach, vi } from "vitest";
+import { TranslationProvider, messages, translateInLanguage, usePublicTranslation, useTranslation } from "./translations.js";
 
 function PublicLanguageProbe({ preferredLanguage }) {
   const { language, setLanguage, translate } = usePublicTranslation(preferredLanguage);
@@ -43,6 +43,34 @@ describe("public cleaner language", () => {
     expect(await screen.findByText("en")).toBeVisible();
     expect(screen.getByText("Cleaning opportunity")).toBeVisible();
     expect(window.localStorage.getItem("cleanflow-language")).toBe("es");
+  });
+});
+
+function AppLanguageProbe() {
+  const { language, setLanguage } = useTranslation();
+  return <button type="button" onClick={() => setLanguage("es")}>{language}</button>;
+}
+
+describe("first visit", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    [["pt-BR", "en-US"], "pt"], [["es-CO"], "es"], [["fr-FR", "es-US", "en"], "es"], [["en-US"], "en"], [["de"], "en"], [[], "en"],
+  ])("a phone in %j opens in %s", (languages, expected) => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(languages);
+    render(<TranslationProvider><AppLanguageProbe /></TranslationProvider>);
+    expect(screen.getByRole("button")).toHaveTextContent(expected);
+  });
+
+  it("the language chosen before wins over the phone, and the page says which language it is in", () => {
+    window.localStorage.setItem("cleanflow-language", "en");
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["pt-BR"]);
+    render(<TranslationProvider><AppLanguageProbe /></TranslationProvider>);
+    expect(screen.getByRole("button")).toHaveTextContent("en");
+    expect(document.documentElement).toHaveAttribute("lang", "en");
+    fireEvent.click(screen.getByRole("button"));
+    expect(document.documentElement).toHaveAttribute("lang", "es");
   });
 });
 

@@ -25,10 +25,6 @@
   font-size: 0.8125rem;
 }
 
-.auth-foundation {
-  width: min(100%, 480px);
-}
-
 .public-offer-shell {
   place-items: start center;
 }

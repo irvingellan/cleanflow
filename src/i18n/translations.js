@@ -28,6 +28,11 @@ export function translateInLanguage(language, key, replacements = {}) {
   );
 }
 
+/** The language as screen readers, the browser's translator and Firebase's e-mails name it: they have no plain "pt". */
+export function languageTag(language) {
+  return language === "pt" ? "pt-BR" : language;
+}
+
 /** Public cleaner pages keep their locale local to the page, not the manager's saved UI preference. */
 export function usePublicTranslation(preferredLanguage) {
   const [selectedLanguage, setSelectedLanguage] = useState(null);
@@ -48,14 +53,20 @@ export function usePublicTranslation(preferredLanguage) {
   return { language, setLanguage, translate };
 }
 
+/** The first language of this phone or browser that the app speaks; English when it speaks none of them. */
+function browserLanguage() {
+  const preferred = (navigator.languages || []).map((tag) => String(tag).slice(0, 2).toLowerCase());
+  return normalizeTranslationLanguage(preferred.find((code) => supportedLanguages.has(code)));
+}
+
 function getInitialLanguage() {
   if (typeof window === "undefined") return "en";
 
   try {
     const savedLanguage = window.localStorage.getItem(languageStorageKey);
-    return Object.hasOwn(messages, savedLanguage) ? savedLanguage : "en";
+    return supportedLanguages.has(savedLanguage) ? savedLanguage : browserLanguage();
   } catch {
-    return "en";
+    return browserLanguage();
   }
 }
 
@@ -63,6 +74,7 @@ export function TranslationProvider({ children }) {
   const [language, setLanguage] = useState(getInitialLanguage);
 
   useEffect(() => {
+    document.documentElement.lang = languageTag(language);
     try {
       window.localStorage.setItem(languageStorageKey, language);
     } catch {
