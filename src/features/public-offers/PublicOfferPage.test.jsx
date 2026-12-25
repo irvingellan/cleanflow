@@ -97,9 +97,9 @@ describe("Public automatic offer", () => {
       cleanerPayout: 100, clientPrice: 275,
     } })));
     render(<TranslationProvider><App /></TranslationProvider>);
-    expect(await screen.findByText(/33,33.*0,01.*si te asignan la primera plaza/)).toBeVisible();
+    expect(await screen.findByText(/\$33\.33.*\$0\.01.*si te asignan la primera plaza/)).toBeVisible();
     expect(screen.getByText(/Estimación según el tamaño previsto del equipo/)).toBeVisible();
-    expect(screen.queryByText(/100,00|275,00/)).toBeNull();
+    expect(screen.queryByText(/100\.00|275\.00/)).toBeNull();
   });
 
   it("never presents a house or client price when the offer has no personal terms", async () => {

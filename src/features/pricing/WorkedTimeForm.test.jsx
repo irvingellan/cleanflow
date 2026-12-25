@@ -74,6 +74,11 @@ describe("worked time form", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Approved · 3 h · $75.00");
   });
 
+  it.each([["es", /· \$1,075\.00$/], ["pt", /· US\$\s1\.075,00$/]])("writes the approved amount like the rest of the app in %s", (language, amount) => {
+    render(<WorkedTimeForm manager language={language} work={{ approvedMinutes: 180, payoutCents: 107500 }} />);
+    expect(screen.getByRole("status")).toHaveTextContent(amount);
+  });
+
   it("says when the approved amount was adjusted, so it does not look like a wrong calculation", () => {
     const work = { approvedMinutes: 125, payoutCents: 8050 };
     const { rerender } = render(<WorkedTimeForm language="en" manager work={{ ...work, adjusted: true }} />);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { translateInLanguage } from "../i18n/translations.js";
-import { dayHeading, formatOperationalStatus, formatStatus, removedServiceLabel } from "./presentation.js";
+import { dayHeading, formatOperationalStatus, formatPrice, formatStatus, removedServiceLabel } from "./presentation.js";
 
 const knownStatuses = {
   UNASSIGNED: "status.unassigned",
@@ -48,6 +48,21 @@ describe("formatStatus localized missing value", () => {
       "Unassigned", "Offered", "Assigned", "In progress", "Completed",
       "Pending", "Interested", "Not available", "Open", "Resolved",
     ]);
+  });
+});
+
+describe("amounts in US dollars", () => {
+  it.each([
+    ["en", "$3,715.00"],
+    ["pt", "US$\u00a03.715,00"],
+    ["es", "$3,715.00"],
+  ])("writes them the way %s speakers in the United States read them", (language, expected) => {
+    expect(formatPrice(3715, null, language)).toBe(expected);
+  });
+
+  it("keeps cents and negative amounts readable in Spanish", () => {
+    expect(formatPrice(95.5, null, "es")).toBe("$95.50");
+    expect(formatPrice(-20, null, "es")).toBe("-$20.00");
   });
 });
 
