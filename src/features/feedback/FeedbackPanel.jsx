@@ -92,12 +92,13 @@ export function FeedbackPanel({ screen }) {
     <>
       <button
         ref={triggerRef}
-        className="feedback-trigger"
+        className="cf-sheet__item"
         type="button"
         onClick={openPanel}
       >
-        <Icon name="message" />
-        <span>{translate("feedback.action")}</span>
+        <Icon name="message" size={20} />
+        <span>{translate("feedback.title")}</span>
+        <Icon name="chevronR" size={16} />
       </button>
 
       {isOpen && (

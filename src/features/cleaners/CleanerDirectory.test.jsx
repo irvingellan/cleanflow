@@ -70,7 +70,7 @@ describe("CleanerDirectory row details", () => {
 
     const ana = screen.getByRole("button", { name: "View Ana" });
     expect(ana).toHaveTextContent("Next: Tomorrow · 9:00 AM · House 1");
-    expect(ana).toHaveTextContent("2 services this week");
+    expect(ana).toHaveTextContent("2 jobs this week");
     const joao = screen.getByRole("button", { name: "View João Costa" });
     expect(joao).toHaveTextContent("Nothing scheduled in the next 2 weeks");
     expect(joao).toHaveTextContent("Off until Dec 8");

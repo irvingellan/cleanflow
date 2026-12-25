@@ -35,14 +35,14 @@ describe("Property service rate workflows", () => {
     const clientInputs = within(screen.getByRole("group", { name: "Client price" }));
     const cleanerInputs = within(screen.getByRole("group", { name: "Cleaner pay" }));
     change(clientInputs.getByLabelText("Pricing"), "HOURLY");
-    change(clientInputs.getByLabelText("Hourly client rate (USD)"), "45.101");
+    change(clientInputs.getByLabelText("Hourly client rate"), "45.101");
     save();
     expect(await screen.findByRole("alert")).toHaveTextContent("Deep cleaning");
     expect(onSaved).not.toHaveBeenCalled();
-    change(clientInputs.getByLabelText("Hourly client rate (USD)"), "45.10");
-    change(cleanerInputs.getByLabelText("Total cleaner pay for the house, split across the team (USD)"), "39");
+    change(clientInputs.getByLabelText("Hourly client rate"), "45.10");
+    change(cleanerInputs.getByLabelText("Total cleaner pay for the house, split across the team"), "39");
     fireEvent.click(cleanerInputs.getByText("Override pay by team size"));
-    change(cleanerInputs.getByLabelText("Amount per cleaner (USD)"), "26");
+    change(cleanerInputs.getByLabelText("Amount per cleaner"), "26");
     save();
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({
       serviceRates: { DEEP_CLEANING: configured },
@@ -56,10 +56,10 @@ describe("Property service rate workflows", () => {
     edit();
     const clientInputs = within(screen.getByRole("group", { name: "Client price" }));
     const cleanerInputs = within(screen.getByRole("group", { name: "Cleaner pay" }));
-    change(clientInputs.getByLabelText("Hourly client rate (USD)"), "");
-    change(cleanerInputs.getByLabelText("Total cleaner pay for the house, split across the team (USD)"), "");
+    change(clientInputs.getByLabelText("Hourly client rate"), "");
+    change(cleanerInputs.getByLabelText("Total cleaner pay for the house, split across the team"), "");
     fireEvent.click(cleanerInputs.getByText("Override pay by team size"));
-    change(cleanerInputs.getByLabelText("Amount per cleaner (USD)"), "");
+    change(cleanerInputs.getByLabelText("Amount per cleaner"), "");
     save();
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({
       serviceRates: { STANDARD: other }, changedRateTypes: ["DEEP_CLEANING"],
@@ -67,12 +67,12 @@ describe("Property service rate workflows", () => {
   });
 
   it.each([
-    ["en", "Edit prices · Deep cleaning", "Cleaner pay", "Total cleaner pay for the house, split across the team (USD)", "Pricing",
-      "Hourly rate per cleaner (USD)", "Override pay by team size", "Amount per cleaner (USD)", "Hourly rate per cleaner for this team size (USD)", /for the house/, /per hour per cleaner/],
-    ["pt", "Editar preços · Limpeza pesada", "Repasse às profissionais", "Repasse total da casa, dividido entre as profissionais (USD)", "Cobrança",
-      "Valor por hora de cada profissional (USD)", "Definir repasse específico por tamanho da equipe", "Valor por profissional (USD)", "Valor por hora de cada profissional nesta equipe (USD)", /pela casa/, /por hora por profissional/],
-    ["es", "Editar precios · Limpieza profunda", "Pago a las profesionales", "Pago total de la casa, repartido entre las profesionales (USD)", "Modalidad",
-      "Tarifa por hora de cada profesional (USD)", "Definir un pago específico por tamaño del equipo", "Importe por profesional (USD)", "Tarifa por hora de cada profesional de este equipo (USD)", /por la casa/, /por hora por profesional/],
+    ["en", "Edit prices · Deep cleaning", "Cleaner pay", "Total cleaner pay for the house, split across the team", "Pricing",
+      "Hourly rate per cleaner", "Override pay by team size", "Amount per cleaner", "Hourly rate per cleaner for this team size", /for the house/, /per hour per cleaner/],
+    ["pt", "Editar preços · Limpeza pesada", "Pagamento das cleaners", "Pagamento total da casa, dividido entre as cleaners", "Tipo de valor",
+      "Valor por hora de cada cleaner", "Definir pagamento específico por tamanho da equipe", "Valor por cleaner", "Valor por hora de cada cleaner nesta equipe", /pela casa/, /por hora por cleaner/],
+    ["es", "Editar precios · Limpieza profunda", "Pago a las cleaners", "Pago total de la casa, repartido entre las cleaners", "Modalidad",
+      "Tarifa por hora de cada cleaner", "Definir un pago específico por tamaño del equipo", "Importe por cleaner", "Tarifa por hora de cada cleaner de este equipo", /por la casa/, /por hora por cleaner/],
   ])("distinguishes the house total, each team member's override and individual hourly pay in %s",
     async (language, open, legend, house, mode, hourly, team, person, teamHour, houseSummary, hourSummary) => {
       window.localStorage.setItem("cleanflow-language", language);
@@ -111,9 +111,38 @@ describe("Property service rate workflows", () => {
     expect(table.getByText("$45.10 per hour")).toBeVisible();
     expect(table.getByText("$39.00 for the house")).toBeVisible();
     expect(table.getByText("Team of 2: $26.00 each")).toBeVisible();
-    expect(table.getAllByText("Not set").length).toBeGreaterThan(0);
+    expect(table.getAllByText("Not set")).toHaveLength(1); // the standard service has a client price and no cleaner pay
     rejectHistory(new Error("offline"));
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(table.getByText("$45.10 per hour")).toBeVisible();
+  });
+
+  it.each([
+    ["en", "Prices by service type", "No price set: Airbnb touch-up, Move-out / move-in, Post-construction."],
+    ["pt", "Preços por tipo de serviço", "Sem preço definido: Airbnb touch-up (retoque), Mudança (move-out / move-in), Pós-obra."],
+    ["es", "Precios por tipo de servicio", "Sin precio definido: Airbnb touch-up (retoque), Mudanza (entrada / salida), Limpieza posobra."],
+  ])("lists only the types with a price on the property page and names the others in one line (%s)", async (language, title, others) => {
+    window.localStorage.setItem("cleanflow-language", language);
+    show(<PropertyDetail property={{ ...property, defaultClientPrice: 195, serviceRates: { DEEP_CLEANING: configured } }} />);
+    const rates = await screen.findByRole("region", { name: title });
+    expect(within(rates).getAllByRole("row")).toHaveLength(3); // the heading, standard and deep cleaning
+    expect(within(rates).getByText(others)).toBeVisible();
+  });
+
+  it("says in one line that a house has no price yet", async () => {
+    show(<PropertyDetail property={property} />);
+    const rates = await screen.findByRole("region", { name: "Prices by service type" });
+    expect(within(rates).queryByRole("table")).not.toBeInTheDocument();
+    expect(rates).toHaveTextContent("This property has no prices yet.");
+  });
+
+  it("shows each price once, and the one that applies when the standard service has its own", async () => {
+    show(<PropertyDetail property={{
+      ...property, defaultClientPrice: 195, defaultCleanerPrice: 90, serviceRates: { STANDARD: { client: { mode: "FIXED", amountCents: 23000 } } },
+    }} />);
+    const rates = await screen.findByRole("region", { name: "Prices by service type" });
+    expect(rates).toHaveTextContent("$230.00");
+    expect(document.body).not.toHaveTextContent("$195.00");
+    expect(document.body).not.toHaveTextContent("Default client price");
   });
 });

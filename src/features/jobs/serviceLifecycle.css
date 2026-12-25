@@ -113,6 +113,7 @@
 
 .service-lifecycle__stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
   min-width: 0;
@@ -251,5 +252,10 @@
 
   .service-lifecycle__stage--current .service-lifecycle__label {
     white-space: nowrap;
+  }
+
+  /* The last name is wider than its bar: it grows back over the bars before it, not out of the card. */
+  .service-lifecycle__stage--current:last-child .service-lifecycle__label {
+    justify-self: end;
   }
 }

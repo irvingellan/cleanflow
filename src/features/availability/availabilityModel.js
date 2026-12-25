@@ -1,10 +1,9 @@
-import { formatDate } from "../../lib/presentation.js";
+import { formatDateRange } from "../../lib/presentation.js";
 
 const wallTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export function availabilityDateLabel(block, language) {
-  const start = formatDate(block.startDate, null, language);
-  return block.endDate === block.startDate ? start : start + " – " + formatDate(block.endDate, null, language);
+  return formatDateRange(block.startDate, block.endDate, language);
 }
 
 /** Jobs currently expose their scheduled start, without an end or a duration. */

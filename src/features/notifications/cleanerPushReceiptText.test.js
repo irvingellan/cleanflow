@@ -8,17 +8,17 @@ describe("Cleaner push receipt copy", () => {
 
   it("shows the send and phone times and the Agenda's visibility", () => {
     expect(cleanerPushReceiptText({ attemptedAt, receipt }, "en", { lastTest: true }))
-      .toBe("Last test: sent 10:50:53 · reached the phone 10:53:40 (app closed)");
+      .toBe("Last test: sent 10:50:53\u00a0AM · reached the phone 10:53:40\u00a0AM (app closed)");
     expect(cleanerPushReceiptText({ attemptedAt, receipt }, "pt", { lastTest: true }))
       .toBe("Último teste: enviado 10:50:53 · chegou no celular 10:53:40 (app fechado)");
     expect(cleanerPushReceiptText({ attemptedAt, receipt: { ...receipt, clientVisible: true } }, "es"))
-      .toBe("enviada 10:50:53 · llegó al celular 10:53:40 (app abierta)");
+      .toBe("enviada 10:50:53\u00a0a.m. · llegó al celular 10:53:40\u00a0a.m. (app abierta)");
   });
 
   it("shows missing confirmation and reports failed display distinctly", () => {
     expect(cleanerPushReceiptText({ attemptedAt }, "en"))
-      .toBe("sent 10:50:53 · not confirmed by the phone yet");
+      .toBe("sent 10:50:53\u00a0AM · not confirmed by the phone yet");
     expect(cleanerPushReceiptText({ receipt: { ...receipt, outcome: "error" } }, "en"))
-      .toBe("reached the phone 10:53:40 (app closed) · the alert could not be displayed");
+      .toBe("reached the phone 10:53:40\u00a0AM (app closed) · the alert could not be displayed");
   });
 });

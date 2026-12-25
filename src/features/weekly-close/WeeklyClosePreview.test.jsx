@@ -53,11 +53,29 @@ describe("Weekly Close manager preview", () => {
     loadWeeklyClose.mockResolvedValueOnce(model);
     mount(); await screen.findByText("Example Client", { selector: "strong" });
     const margin = within(document.querySelector(".weekly-close-metrics"))
-      .getByText("Gross operational margin").parentElement;
-    expect(margin).toHaveTextContent("1 service missing data");
-    expect(margin).not.toHaveTextContent("2 services missing data");
-    expect(document.querySelector(".weekly-close-client summary")).toHaveTextContent("1 service missing data");
-    expect(document.querySelector(".weekly-close-attention")).toHaveTextContent("2 services need attention");
+      .getByText("Gross margin").parentElement;
+    expect(margin).toHaveTextContent("1 job missing data");
+    expect(margin).not.toHaveTextContent("2 jobs missing data");
+    // The payment of the second service is unknown although its amount is on record.
+    expect(within(document.querySelector(".weekly-close-metrics")).getByText("Already paid").parentElement)
+      .toHaveTextContent("1 job missing data");
+    expect(document.querySelector(".weekly-close-attention")).toHaveTextContent("2 jobs need attention");
+    const client = document.querySelector(".weekly-close-client summary");
+    expect(client).toHaveTextContent("2 jobs · 2 need attention");
+    expect(client).not.toHaveTextContent("missing data");
+  });
+  it("says once how many services hold the cleaners' part back", async () => {
+    loadWeeklyClose.mockResolvedValueOnce(buildWeeklyClose({ weekStart, jobs: [{
+      id: "no-pay", dataProvenance: "REAL", operationalStatus: "COMPLETED", scheduledDate: "2026-09-22",
+      clientId: "client", clientName: "Example Client", assignedCleanerId: "cleaner", clientPrice: 200,
+    }], cleanerNamesById: { cleaner: "Example Cleaner" } }));
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    const row = (name) => within(document.querySelector(".weekly-close-metrics")).getByText(name).parentElement;
+    expect(row("Cleaner pay")).toHaveTextContent("1 job missing data");
+    for (const name of ["Already paid", "Still to pay"]) {
+      expect(row(name)).toHaveTextContent("Incomplete");
+      expect(row(name)).not.toHaveTextContent("missing data");
+    }
   });
   it("lists a service with pending hours once, in the card that opens it", async () => {
     const model = buildWeeklyClose({ weekStart, cleanerNamesById: { cleaner: "Example Cleaner" }, jobs: [{
@@ -67,7 +85,7 @@ describe("Weekly Close manager preview", () => {
     }] });
     loadWeeklyClose.mockResolvedValueOnce(model);
     mount(); await screen.findByText("Example Client", { selector: "strong" });
-    const review = document.querySelector(".weekly-money-review");
+    const review = document.querySelector(".sort-out");
     expect(within(review).getAllByRole("listitem")).toHaveLength(1);
     expect(within(review).getByRole("button", { name: /Example House/ })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Hours to approve" })).not.toBeInTheDocument();
@@ -84,9 +102,9 @@ describe("Weekly Close manager preview", () => {
     expect(summary.textContent).toContain("200");
   });
   it.each([
-    ["en", "Incomplete", "Unknown", "1 service missing data", "in this selection"],
-    ["pt", "Incompleto", "Desconhecido", "1 serviço com dados pendentes", "nesta seleção"],
-    ["es", "Incompleto", "Desconocido", "1 servicio con datos pendientes", "en esta selección"],
+    ["en", "Incomplete", "Not confirmed", "1 job missing data", "in this selection"],
+    ["pt", "Incompleto", "Não confirmado", "1 serviço com dados pendentes", "nesta seleção"],
+    ["es", "Incompleto", "Sin confirmar", "1 servicio con datos pendientes", "en esta selección"],
   ])("separates incomplete aggregates from factual unknown rows in %s", async (language, incomplete, unknown, pending, readiness) => {
     window.localStorage.setItem("cleanflow-language", language);
     const model = buildWeeklyClose({ weekStart, jobs: [{
@@ -106,9 +124,9 @@ describe("Weekly Close manager preview", () => {
     expect(document.querySelector(".weekly-close-preview").textContent).not.toContain("weeklyClose.");
   });
   it.each([
-    ["en", "All included services have complete reconciliation data for this CleanFlow view."],
-    ["pt", "Todos os serviços incluídos têm dados completos de reconciliação para esta visão do CleanFlow."],
-    ["es", "Todos los servicios incluidos tienen datos completos de conciliación para esta vista de CleanFlow."],
+    ["en", "All amounts are filled in."],
+    ["pt", "Todos os valores estão preenchidos."],
+    ["es", "Todos los importes están completos."],
   ])("zero attention communicates complete view data only in %s", async (language, copy) => {
     window.localStorage.setItem("cleanflow-language", language);
     mount(); await screen.findByText("Example Client", { selector: "strong" });
@@ -135,18 +153,18 @@ describe("Weekly Close manager preview", () => {
     mount();
     await screen.findByText("Example Client", { selector: "strong" });
     expect(loadWeeklyClose).toHaveBeenCalledExactlyOnceWith(originalPeriod, { signal: expect.any(AbortSignal) });
-    expect(screen.getByLabelText("Service date from")).toHaveValue(weekStart);
+    expect(screen.getByLabelText("Jobs from")).toHaveValue(weekStart);
     const group = document.querySelector(".weekly-close-client");
     fireEvent.click(within(group).getByText("Example Client", { selector: "strong" }));
     expect(group.querySelector(".weekly-close-job").textContent).toContain("Example Cleaner");
-    expect(group.querySelector(".weekly-close-job").textContent).toContain("Outstanding");
+    expect(group.querySelector(".weekly-close-job").textContent).toContain("To pay");
     expect(document.querySelector(".weekly-close-preview").textContent).not.toMatch(/PRIVATE_|fixture-job/);
     expect(screen.queryByRole("button", { name: /invoice|mark paid|record payment/i })).not.toBeInTheDocument();
   });
 
   it("applies explicit inclusive dates and keeps quick weeks and manual refresh", async () => {
     mount(); await screen.findByText("Example Client", { selector: "strong" });
-    fireEvent.change(screen.getByLabelText("Service date from"), { target: { value: "2026-09-24" } });
+    fireEvent.change(screen.getByLabelText("Jobs from"), { target: { value: "2026-09-24" } });
     expect(loadWeeklyClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Apply dates" }));
     await screen.findByText("Example Client", { selector: "strong" });
@@ -161,12 +179,116 @@ describe("Weekly Close manager preview", () => {
     expect(loadWeeklyClose).toHaveBeenCalledTimes(5);
   });
 
+  it("names the period and steps week by week, never past the current one", async () => {
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    const shown = document.querySelector(".weekly-close-period__range");
+    const [back, thisWeek, next] = ["Previous week", "This week", "Next week"].map((name) => screen.getByRole("button", { name }));
+    expect(shown).toHaveTextContent("Last week");
+    expect(shown).toHaveTextContent("Sep 21 – 27, 2026");
+    expect(thisWeek).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(next);
+    expect(shown).toHaveTextContent("This week");
+    expect(shown).toHaveTextContent("Sep 28 – Oct 4, 2026");
+    expect(thisWeek).toHaveAttribute("aria-pressed", "true");
+    expect(next).toBeDisabled();
+
+    fireEvent.click(back); fireEvent.click(back);
+    await screen.findByText("Example Client", { selector: "strong" });
+    expect(shown).toHaveTextContent(/^Sep 14 – 20, 2026$/);
+    expect(next).toBeEnabled();
+    expect(loadWeeklyClose).toHaveBeenLastCalledWith({ start: "2026-09-14", end: "2026-09-20" }, { signal: expect.any(AbortSignal) });
+  });
+
+  it("steps out of a month to the weeks around it", async () => {
+    vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
+    render(<TranslationProvider><WeeklyClosePreview onBack={vi.fn()} initialSelection={{ period: { start: "2026-09-01", end: "2026-09-30" } }} /></TranslationProvider>);
+    await screen.findByText("Example Client", { selector: "strong" });
+    const shown = document.querySelector(".weekly-close-period__range");
+    expect(shown).toHaveTextContent(/^Sep 1 – 30, 2026$/);
+    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    expect(shown).toHaveTextContent(/^Oct 5 – 11, 2026$/);
+    await screen.findByText("Example Client", { selector: "strong" });
+  });
+
+  it("calls the running month by its name", async () => {
+    render(<TranslationProvider><WeeklyClosePreview onBack={vi.fn()} initialSelection={{ period: { start: "2026-10-01", end: "2026-10-31" } }} /></TranslationProvider>);
+    await screen.findByText("Example Client", { selector: "strong" });
+    expect(document.querySelector(".weekly-close-period__range")).toHaveTextContent("This month");
+    expect(screen.getByRole("button", { name: "Next week" })).toBeDisabled();
+  });
+
+  it("keeps the two dates behind one button on every screen", async () => {
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    const choose = screen.getByRole("button", { name: "Choose dates" });
+    expect(choose).toHaveAttribute("aria-expanded", "false");
+    expect(choose).toHaveClass("phone-fold__toggle--always");
+    fireEvent.click(choose);
+    expect(choose).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps the client menu in place while the services load, and only then lets it be used", async () => {
+    const pending = deferred(); loadWeeklyClose.mockReturnValueOnce(pending.promise);
+    mount();
+    expect(screen.getByLabelText("Client")).toBeDisabled();
+    await act(async () => pending.resolve(result()));
+    expect(screen.getByLabelText("Client")).toBeEnabled();
+    expect(screen.getByRole("option", { name: "Example Client" })).toBeInTheDocument();
+  });
+
+  it("draws how the clients' total splits, in the same proportion as the amounts", async () => {
+    const base = {
+      organizationId: "cleanflow-demo", dataProvenance: "REAL", operationalStatus: "COMPLETED", scheduledDate: "2026-09-22",
+      clientId: "client", clientName: "Example Client", propertyName: "Example Property",
+      assignedCleanerId: "cleaner", assignedCleanerName: "Example Cleaner", legacyPayoutEligible: true,
+    };
+    loadWeeklyClose.mockResolvedValueOnce(buildWeeklyClose({ weekStart, jobs: [
+      { ...base, id: "paid", clientPrice: 200, cleanerPayout: 100, payoutId: "receipt" },
+      { ...base, id: "due", clientPrice: 100, cleanerPayout: 50 },
+    ], payouts: [{ id: "receipt", organizationId: "cleanflow-demo", cleanerId: "cleaner", status: "PAID", jobIds: ["paid"], amount: 100, paidAt: new Date("2026-09-25T12:00:00Z") }] }));
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    const bar = document.querySelector(".weekly-close-split");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(bar.textContent).toBe("");
+    expect([...bar.children].map((part) => [part.dataset.part, part.style.flexGrow])).toEqual([["paid", "100"], ["due", "50"], ["company", "150"]]);
+    const metrics = within(document.querySelector(".weekly-close-metrics"));
+    for (const [label, amount] of [["Client charges", "$300.00"], ["Cleaner pay", "$150.00"], ["Already paid", "$100.00"], ["Still to pay", "$50.00"], ["Gross margin", "$150.00"]]) {
+      expect(metrics.getByText(label).parentElement.querySelector("dd")).toHaveTextContent(amount);
+    }
+  });
+
+  it("draws nothing while an amount is missing", async () => {
+    const model = buildWeeklyClose({ weekStart, jobs: [{
+      id: "incomplete", dataProvenance: "REAL", operationalStatus: "COMPLETED", scheduledDate: "2026-09-22",
+      clientId: "client", clientName: "Example Client", cleanerPayout: 100, legacyPayoutEligible: true,
+    }] });
+    loadWeeklyClose.mockResolvedValueOnce(model);
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    expect(document.querySelector(".weekly-close-split")).toBeNull();
+  });
+
+  it("keeps the explanation of the totals folded, with everything it needs to say", async () => {
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    const how = screen.getByText("How these totals are calculated").closest("details");
+    expect(how).not.toHaveAttribute("open");
+    expect(how).toHaveTextContent("Completed jobs count on the day of the job.");
+    expect(how).toHaveTextContent("Gross margin is what stays with the company");
+    expect(how).toHaveTextContent("CleanFlow does not record invoices");
+  });
+
+  it.each(["en", "pt", "es"])("says nothing in programmer's words in %s", async (language) => {
+    window.localStorage.setItem("cleanflow-language", language);
+    mount(); await screen.findByText("Example Client", { selector: "strong" });
+    expect(document.querySelector(".weekly-close-preview").textContent)
+      .not.toMatch(/\bREAL\b|REAIS|REALES|reconcil|concilia|verified|verificado|quote|operational|operacional|operativ|preview|prévia|vista previa/i);
+  });
+
   it("rejects invalid bounds without querying an unbounded period", async () => {
     mount(); await screen.findByText("Example Client", { selector: "strong" });
-    fireEvent.change(screen.getByLabelText("Service date through"), { target: { value: "2026-10-22" } });
+    fireEvent.change(screen.getByLabelText("Jobs through"), { target: { value: "2026-10-22" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply dates" }));
     expect(screen.getByRole("alert")).toHaveTextContent("up to 31 days");
-    expect(screen.getByLabelText("Service date through")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Jobs through")).toHaveAttribute("aria-invalid", "true");
     expect(loadWeeklyClose).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Example Client", { selector: "strong" })).toBeInTheDocument();
   });
@@ -181,15 +303,15 @@ describe("Weekly Close manager preview", () => {
     loadWeeklyClose.mockResolvedValueOnce(partial);
     mount();
     const selector = await screen.findByLabelText("Client");
-    expect(within(selector).getAllByRole("option", { name: "Same Name" })).toHaveLength(2);
+    expect(await within(selector).findAllByRole("option", { name: "Same Name" })).toHaveLength(2);
     fireEvent.change(selector, { target: { value: "id:client-b" } });
     expect(screen.getByText("Second Property")).toBeInTheDocument();
     expect(screen.queryByText("First Property")).not.toBeInTheDocument();
     const metrics = document.querySelector(".weekly-close-metrics");
-    expect(within(metrics).getByText("Completed services loaded").parentElement).toHaveTextContent("1");
-    expect(within(metrics).getByText("Client charges").parentElement).toHaveTextContent(/Incomplete.*Known subtotal:.*250/);
+    expect(within(metrics).getByText("Completed jobs loaded").parentElement).toHaveTextContent("1");
+    expect(within(metrics).getByText("Client charges").parentElement).toHaveTextContent(/Incomplete.*So far:.*250/);
     expect(screen.getByText(/Partial results.*Choose shorter date ranges/)).toBeInTheDocument();
-    expect(screen.queryByText(/All included services have complete/)).not.toBeInTheDocument();
+    expect(screen.queryByText("All amounts are filled in.")).not.toBeInTheDocument();
     expect(loadWeeklyClose).toHaveBeenCalledTimes(1);
   });
 
@@ -197,8 +319,8 @@ describe("Weekly Close manager preview", () => {
     loadWeeklyClose.mockResolvedValueOnce(buildWeeklyClose({
       period: originalPeriod, coverage: { limit: 200, scanned: 200, truncated: true },
     }));
-    mount(); await screen.findByText(/No eligible services in the loaded records/);
-    expect(screen.queryByText(/No completed REAL services for this selection/)).not.toBeInTheDocument();
+    mount(); await screen.findByText(/No eligible jobs in the loaded records/);
+    expect(screen.queryByText(/No completed jobs in these dates/)).not.toBeInTheDocument();
   });
 
   it("ignores a stale response after the selected week changes", async () => {
@@ -230,14 +352,15 @@ describe("Weekly Close manager preview", () => {
   });
 });
 
-it("labels the pending hourly service in both reconciliation views", async () => {
+it("names hours that wait for approval with the words Payouts uses", async () => {
   loadWeeklyClose.mockResolvedValue(buildWeeklyClose({ weekStart, jobs: [{
     id: "hourly", dataProvenance: "REAL", operationalStatus: "COMPLETED",
     scheduledDate: "2026-09-22", propertyName: "Sample hourly property",
     pay: { mode: "HOURLY", rateCents: 2500 }, clientPrice: 100,
   }] }));
   mount();
-  expect((await screen.findAllByText("Needs review: hours")).length).toBeGreaterThan(0);
+  expect(await screen.findAllByText("Hours to approve")).toHaveLength(2); // The card to sort out and the client's list.
+  expect(screen.queryByText(/Needs review/)).toBeNull();
   expect(screen.queryByText(/\$0\.00/)).toBeNull();
 });
 

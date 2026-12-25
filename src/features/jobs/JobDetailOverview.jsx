@@ -8,6 +8,7 @@ export function JobDetailOverview({
   lifecyclePresentation,
   isLoadingCleanerNames,
   summaryCleanerNames,
+  onOpenSavedChecklist,
 }) {
   function cleanerSummary() {
     if (summaryCleanerNames.length === 0) return job.assignedCleanerName || translate("dashboard.notAssigned");
@@ -21,7 +22,7 @@ export function JobDetailOverview({
         <span>{translate("common.cleaner")}</span>
         <strong>{cleanerSummary()}</strong>
       </div>
-      <ChecklistProgressSummary checklist={lifecyclePresentation.checklist} />
+      <ChecklistProgressSummary checklist={lifecyclePresentation.checklist} onOpen={onOpenSavedChecklist} />
     </div>
   );
 }

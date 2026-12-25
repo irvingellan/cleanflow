@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { JobDetail } from "./JobDetail.jsx";
 import { buildServiceLifecycleFixtures } from "../../../scripts/serviceLifecycleFixtures.mjs";
@@ -24,6 +24,8 @@ function setup(id = "unassigned", overrides = {}) {
 }
 
 describe("Job Detail progressive disclosure", () => {
+  afterEach(() => window.localStorage.removeItem("cleanflow-language"));
+
   it("starts with seven closed groups and secondary intents closed, while primary facts remain visible", () => {
     const { container, mutation } = setup("in-progress");
     expect(container.querySelectorAll(".job-detail-section")).toHaveLength(7);
@@ -37,6 +39,17 @@ describe("Job Detail progressive disclosure", () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
+  it.each([["en", "2:30 PM"], ["pt", "14:30"], ["es", "2:30 p.m."]])("writes the time the way a reader of %s does, in the title and in the history", (language, time) => {
+    window.localStorage.setItem("cleanflow-language", language);
+    const { job } = buildServiceLifecycleFixtures().find((scenario) => scenario.id === "assigned");
+    const { container } = render(<TranslationProvider>
+      <JobDetail job={{ ...job, scheduledStart: "14:30" }} assignments={[]} offers={[]} issues={[]} availableCleaners={[]} knownCleaners={[]} />
+    </TranslationProvider>);
+    const plain = (selector) => container.querySelector(selector).textContent.replace(/\s/g, " ");
+    expect(plain(".job-detail__context")).toContain(time);
+    expect(plain(".job-detail__history-summary")).toContain(time);
+  });
+
   it.each(["stale", "ready", "open-issue"])("%s attention is outside every closed disclosure", (id) => {
     const { container, mutation } = setup(id);
     const attention = container.querySelector(".service-attention");
@@ -48,7 +61,7 @@ describe("Job Detail progressive disclosure", () => {
   it("schedule reveals Service details before focusing the existing form; only Save mutates", async () => {
     const { section, intent, mutation } = setup("assigned");
     intent("Change date / time");
-    await waitFor(() => expect(section("Service details")).toHaveAttribute("open"));
+    await waitFor(() => expect(section("Job details")).toHaveAttribute("open"));
     expect(screen.getByRole("region", { name: "Change date / time" })).toHaveFocus();
     expect(screen.getByLabelText("Scheduled date")).toBeVisible();
     expect(mutation).not.toHaveBeenCalled();
@@ -93,10 +106,10 @@ describe("Job Detail progressive disclosure", () => {
 
   it("completion reveals only the existing confirmation, never completes on intent selection", async () => {
     const { section, intent, mutation } = setup("assigned");
-    intent("Complete service");
+    intent("Complete job");
     await waitFor(() => expect(section("Checklist")).toHaveAttribute("open"));
-    expect(screen.getByRole("region", { name: "Complete service" })).toHaveFocus();
-    expect(screen.getByText("This service has no checklist. Mark it completed?")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Complete job" })).toHaveFocus();
+    expect(screen.getByText("This job has no checklist. Mark it completed?")).toBeVisible();
     expect(mutation).not.toHaveBeenCalled();
   });
 
@@ -111,22 +124,36 @@ describe("Job Detail progressive disclosure", () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("completed/archived history stays compact and opens its safe path: archived=%s", (archived) => {
-    const { container, section, mutation } = setup("completed", archived ? { job: {
-      ...buildServiceLifecycleFixtures().find(s => s.id === "completed").job, archivedAt: "2026-10-03T18:00:00Z",
-    } } : {});
-    expect(container.querySelector(".job-intents__secondary")).toBeNull();
-    expect(container.querySelector(".job-detail__completion")).toBeVisible();
+  it.each([
+    ["completed", "completed", {}],
+    ["archived", "assigned-draft", { archivedAt: "2026-10-03T18:00:00Z" }],
+  ])("%s: nothing is next, and its checklist opens from its own summary", (_state, id, changes) => {
+    const { job } = buildServiceLifecycleFixtures().find((scenario) => scenario.id === id);
+    const { container, mutation, open } = setup(id, { job: { ...job, ...changes } });
+    expect(screen.queryByText("Suggested next step")).toBeNull();
+    // Without a next step there is no side column to hold it.
+    expect(container.querySelector(".cf-job__rail")).toBeNull();
     expect(container.querySelectorAll("details[open]")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Next step: View saved service" }));
-    expect(section("History & administration")).toHaveAttribute("open");
+    const summary = container.querySelector(".cf-job__overview .service-checklist-summary");
+    fireEvent.click(within(summary).getByRole("button", { name: "See checklist and photos" }));
+    expect(open.mock.calls).toEqual([[]]);
     expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it("shows no way to a checklist that was never made, nor a second one where the next step opens it", () => {
+    const door = () => screen.queryByRole("button", { name: "See checklist and photos" });
+    const { unmount } = setup("completed", { checklistRun: null });
+    expect(door()).toBeNull();
+    unmount();
+    setup("ready");
+    expect(screen.getByRole("button", { name: "Next step: Review checklist" })).toBeVisible();
+    expect(door()).toBeNull();
   });
 
   it("all existing controls remain reachable and opening groups does not mutate", () => {
     const { container, mutation } = setup();
     container.querySelectorAll(".job-detail-section > summary").forEach(summary => fireEvent.click(summary));
-    expect(screen.getByRole("button", { name: "Edit service details" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit job details" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Edit prices" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Offer cleaning to cleaners" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Delete" })).toBeVisible();
@@ -157,9 +184,9 @@ describe("Job Detail progressive disclosure", () => {
   it("collapsing and reopening does not discard the existing pending form", async () => {
     const { section, intent, mutation } = setup("assigned");
     intent("Change date / time");
-    await waitFor(() => expect(section("Service details")).toHaveAttribute("open"));
+    await waitFor(() => expect(section("Job details")).toHaveAttribute("open"));
     fireEvent.change(screen.getByLabelText("Scheduled date"), { target: { value: "2026-10-12" } });
-    const summary = section("Service details").querySelector("summary");
+    const summary = section("Job details").querySelector("summary");
     fireEvent.click(summary);
     expect(screen.getByLabelText("Scheduled date")).not.toBeVisible();
     fireEvent.click(summary);
@@ -167,7 +194,7 @@ describe("Job Detail progressive disclosure", () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
-  it.each([["en", "More actions", "Service details"], ["pt", "Mais ações", "Detalhes do serviço"], ["es", "Más acciones", "Detalles del servicio"]])("disclosures are localized in %s", (language, more, details) => {
+  it.each([["en", "More actions", "Job details"], ["pt", "Mais ações", "Detalhes do serviço"], ["es", "Más acciones", "Detalles del servicio"]])("disclosures are localized in %s", (language, more, details) => {
     localStorage.setItem("cleanflow-language", language);
     try {
       const { container } = setup();

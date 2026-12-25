@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate } from "../../lib/presentation.js";
+import { formatDate, formatServiceTime } from "../../lib/presentation.js";
 import { LanguagePicker } from "../checklists/LanguagePicker.jsx";
 import { ClientReportView } from "../checklists/PublicClientReportPage.jsx";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
@@ -47,7 +47,7 @@ function Visit({ visit, sameDay, language, translate, children }) {
       <div>
         <strong>{visit.propertyName}</strong>
         {day !== fullDate && <span className="visually-hidden">{fullDate}</span>}
-        <span>{day}{visit.start ? `, ${visit.start}` : ""}</span>
+        <span>{[day, formatServiceTime(visit.start, language)].filter(Boolean).join(", ")}</span>
         <span>{serviceTypeLabel(language, visit.serviceType)}</span>
       </div>
       {children}

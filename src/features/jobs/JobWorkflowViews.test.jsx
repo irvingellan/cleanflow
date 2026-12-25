@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBackGesture } from "../../components/shell/screenNavigation.js";
@@ -56,6 +56,42 @@ it("the phone's back gesture leaves the sent issue as its button does", () => {
   history.step(-1);
   expect(onBackToCleaning).toHaveBeenCalledOnce();
   history.restore();
+});
+
+describe("the page that offers a service to cleaners", () => {
+  it.each([
+    ["en", ["Saturday, Mar 8, 2031", "2:30 PM", "Standard (guest turnover)"]],
+    ["pt", ["Sábado, 8 de mar. de 2031", "14:30", "Padrão (troca de hóspedes)"]],
+    ["es", ["Sábado, 8 mar 2031", "2:30 p.m.", "Estándar (cambio de huéspedes)"]],
+  ])("says which service it is, with the day and the time, in %s", (language, details) => {
+    renderOfferCleaners(vi.fn(), language, { scheduledDate: "2031-03-08", scheduledStart: "14:30", serviceType: "STANDARD" });
+    const parts = [...screen.getByText("Pilot Property").closest("p").children].map((part) => part.textContent.replace(/\s/g, " "));
+    expect(parts).toEqual(["Pilot Property", ...details]);
+  });
+
+  it("shows what a cleaner will see before the names", () => {
+    renderOfferCleaners(vi.fn(), "en", { cleanerPayout: 90 });
+    const terms = screen.getByTestId("offer-amount");
+    expect(terms).toHaveTextContent("Each cleaner will see: $90.00");
+    expect(terms.compareDocumentPosition(screen.getByLabelText("Ana"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it.each([
+    ["en", "Create offers", ["Choose who gets the offer", "1 cleaner chosen", "2 cleaners chosen"]],
+    ["pt", "Criar ofertas", ["Escolha para quem oferecer", "1 cleaner escolhida", "2 cleaners escolhidas"]],
+    ["es", "Crear ofertas", ["Elige a quién ofrecerlo", "1 cleaner elegida", "2 cleaners elegidas"]],
+  ])("counts the chosen cleaners beside the button, also those the search hides, in %s", async (language, send, [none, one, two]) => {
+    const user = userEvent.setup();
+    renderOfferCleaners(vi.fn(), language);
+    const bar = within(screen.getByRole("button", { name: send }).parentElement);
+
+    expect(bar.getByText(none)).toBeVisible();
+    await user.click(screen.getByLabelText("Ana"));
+    expect(bar.getByText(one)).toBeVisible();
+    await user.type(screen.getByRole("searchbox"), "beatriz");
+    await user.click(screen.getByLabelText("Beatríz"));
+    expect(bar.getByText(two)).toBeVisible();
+  });
 });
 
 describe("OfferCleaners name search", () => {

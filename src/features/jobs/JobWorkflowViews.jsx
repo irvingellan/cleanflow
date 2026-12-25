@@ -21,6 +21,7 @@ import { isAssignmentAwareJob } from "./jobCompatibility.js";
 import { maxCleanersPerJob, requiredCleanerCount } from "./offerSlots.js";
 import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
 import { SameHouseNotice } from "./SameHouseNotice.jsx";
+import { ServiceWhen } from "./ServiceWhen.jsx";
 import { CleanerAvailabilityConfirmation, CleanerSelectionOption, CleanerSelectionStatus, sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 
 export function OfferCleaners({
@@ -125,16 +126,18 @@ export function OfferCleaners({
   }
 
   return (
-    <section className="panel" aria-labelledby="offer-cleaners-title">
+    <section className="form-page offer-page" aria-labelledby="offer-cleaners-title">
       <BackButton onClick={onBack} />
 
-      <p className="eyebrow">{translate("offers.title")}</p>
-      <h2 id="offer-cleaners-title" className="panel__title">
-        {translate("offers.offerToCleaners")}
-      </h2>
-      <p className="offer-job-name">
-        {job.propertyName || translate("properties.unnamed")}
-      </p>
+      <header className="offer-page__head">
+        <h2 id="offer-cleaners-title" className="panel__title">
+          {translate("offers.offerToCleaners")}
+        </h2>
+        <p className="job-detail__context">
+          <span>{job.propertyName || translate("properties.unnamed")}</span>
+          <ServiceWhen job={job} language={language} translate={translate} />
+        </p>
+      </header>
 
       {isLoading && (
         <StateCard
@@ -157,6 +160,42 @@ export function OfferCleaners({
 
       {!isLoading && !hasError && cleaners.length > 0 && (
         <form className="offer-form" onSubmit={sendOffers}>
+          <div className="form-page__card offer-terms">
+            {offerPrice.offeredCompensation == null && !offerPrice.offeredPay ? (
+              <p className="form-error" role="status" data-testid="offer-amount-missing">{translate("offers.amountMissing")}</p>
+            ) : (
+              <p className="offer-terms__pay" data-testid="offer-amount">
+                {translate("offers.amountForCleaner", { amount: formatOfferCompensation(offerPrice, translate, language) })}
+                {offerPrice.offeredPay && <small>{pricingMessage(language, "reportHours")}</small>}
+              </p>
+            )}
+            {canChooseCleanerCount && (
+              <div className="offer-spots" data-testid="offer-cleaner-count">
+                <span>{translate("offers.cleanersNeeded")}</span>
+                <span className="offer-spots__stepper" role="group" aria-label={translate("offers.spotsLabel")}>
+                  <button className="button" type="button" aria-label={translate("offers.spotsLess")}
+                    disabled={isSending || cleanerCount <= 1}
+                    onClick={() => setCleanerCount((count) => Math.max(1, count - 1))}>−</button>
+                  <span className="offer-spots__count" aria-live="polite">{cleanerCount}</span>
+                  <button className="button" type="button" aria-label={translate("offers.spotsMore")}
+                    disabled={isSending || cleanerCount >= maxCleanersPerJob}
+                    onClick={() => setCleanerCount((count) => Math.min(maxCleanersPerJob, count + 1))}>+</button>
+                </span>
+              </div>
+            )}
+            {(canOptIn || unavailableAutomatic) && !extendingAutomatic && (
+              <label className="offer-terms__automatic">
+                <input
+                  type="checkbox"
+                  checked={automatic || unavailableAutomatic}
+                  disabled={isSending}
+                  onChange={(event) => setDistribution({ jobId: job.id, mode: event.target.checked ? "automatic" : "manual" })}
+                />
+                <span>{automaticOfferOptInLabel({ ...job, requiredCleanerCount: cleanerCount }, language, translate)}</span>
+              </label>
+            )}
+          </div>
+
           <div className="cleaner-name-search">
             <label htmlFor="offer-cleaners-search">{translate("offers.searchCleaners")}</label>
             <input
@@ -196,41 +235,6 @@ export function OfferCleaners({
 
           <CleanerAvailabilityConfirmation selected={selectedCleaners}
             context={context.result} language={language} />
-          {canChooseCleanerCount && (
-            <div className="offer-spots" data-testid="offer-cleaner-count">
-              <span>{translate("offers.cleanersNeeded")}</span>
-              <span className="offer-spots__stepper" role="group" aria-label={translate("offers.spotsLabel")}>
-                <button className="button" type="button" aria-label={translate("offers.spotsLess")}
-                  disabled={isSending || cleanerCount <= 1}
-                  onClick={() => setCleanerCount((count) => Math.max(1, count - 1))}>−</button>
-                <span className="offer-spots__count" aria-live="polite">{cleanerCount}</span>
-                <button className="button" type="button" aria-label={translate("offers.spotsMore")}
-                  disabled={isSending || cleanerCount >= maxCleanersPerJob}
-                  onClick={() => setCleanerCount((count) => Math.min(maxCleanersPerJob, count + 1))}>+</button>
-              </span>
-            </div>
-          )}
-
-          {offerPrice.offeredCompensation == null && !offerPrice.offeredPay ? (
-            <p className="form-error" role="status" data-testid="offer-amount-missing">{translate("offers.amountMissing")}</p>
-          ) : (
-            <p className="form-helper" data-testid="offer-amount">
-              {translate("offers.amountForCleaner", { amount: formatOfferCompensation(offerPrice, translate, language) })}
-              {offerPrice.offeredPay && <><br />{pricingMessage(language, "reportHours")}</>}
-            </p>
-          )}
-
-          {(canOptIn || unavailableAutomatic) && !extendingAutomatic && (
-            <label className="cleaner-option">
-              <input
-                type="checkbox"
-                checked={automatic || unavailableAutomatic}
-                disabled={isSending}
-                onChange={(event) => setDistribution({ jobId: job.id, mode: event.target.checked ? "automatic" : "manual" })}
-              />
-              <span>{automaticOfferOptInLabel({ ...job, requiredCleanerCount: cleanerCount }, language, translate)}</span>
-            </label>
-          )}
 
           {(hasSendError || unavailableAutomatic) && (
             <p className="form-error" role="alert">
@@ -238,7 +242,8 @@ export function OfferCleaners({
             </p>
           )}
 
-          <div className="button-row">
+          <div className="action-bar">
+            <p>{selectedCleaners.length ? translate("offers.chosen", { count: selectedCleaners.length }) : translate("offers.chooseFirst")}</p>
             <button
               className="button button--primary"
               type="submit"
@@ -544,7 +549,6 @@ export function IssueForm({ job, onBack, onSubmitted }) {
     >
       <BackButton onClick={onBack} />
 
-      <p className="eyebrow">{translate("cleaner.issueTitle")}</p>
       <h2 id="issue-form-title" className="panel__title">
         {translate("cleaner.reportIssue")}
       </h2>
@@ -623,7 +627,6 @@ export function IssueSuccess({ onBackToCleaning }) {
       <span className="success-mark" aria-hidden="true">
         ✓
       </span>
-      <p className="eyebrow">{translate("cleaner.issueTitle")}</p>
       <h2 id="issue-success-title" className="panel__title">
         {translate("cleaner.issueReported")}
       </h2>

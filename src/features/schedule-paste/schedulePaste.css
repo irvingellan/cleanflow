@@ -362,29 +362,6 @@
   white-space: nowrap;
 }
 
-/* ---------- Create: always in reach, and solid ---------- */
-.paste-bar {
-  position: sticky;
-  z-index: 5;
-  bottom: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 16px;
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-lg);
-  padding: 12px 14px;
-  background: var(--cf-surface-elevated);
-  box-shadow: var(--cf-shadow-float);
-}
-
-.paste-bar p {
-  margin: 0;
-  color: var(--cf-text-secondary);
-  font-size: var(--cf-text-sm);
-}
-
 .paste-ignored {
   color: var(--cf-text-secondary);
   font-size: var(--cf-text-sm);
@@ -516,24 +493,6 @@
 
   .is-read .cf-page-context {
     display: none;
-  }
-
-  /* One block with the tab bar, which is 61 px plus its safe area. */
-  .paste-bar {
-    bottom: calc(61px + max(6px, env(safe-area-inset-bottom)));
-    gap: 6px;
-    /* At the end of the page it still touches the tab bar: takes back the space the shell leaves there. */
-    margin: 0 -16px calc(max(6px, env(safe-area-inset-bottom)) - env(safe-area-inset-bottom) - 35px);
-    border-width: 1px 0 0;
-    border-radius: 0;
-    padding: 8px 16px 10px;
-    background: var(--cf-surface);
-    box-shadow: none;
-  }
-
-  .paste-bar > * {
-    flex: 1 1 100%;
-    text-align: center;
   }
 
   .paste-schedule .button--small {

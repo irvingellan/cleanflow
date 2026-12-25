@@ -29,7 +29,7 @@ for (const theme of ["light", "dark"]) {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
       await page.goto(`/e2e/cleaner-selection/index.html?theme=${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.getByText("Já agendada neste dia · 08:30 · Esta mesma casa; 15:00 · Outra casa fictícia")).toBeVisible();
+      await expect(page.getByText("Já agendada neste dia · 8:30 · Esta mesma casa; 15:00 · Outra casa fictícia")).toBeVisible();
       await expect(page.getByText("Já agendada neste dia · Horário não informado")).toBeVisible();
       await expect(page.getByText(/Limpou esta casa 3 vezes no histórico recente · Última em 5 de nov\. de 2026/)).toBeVisible();
       await expect(page.getByText(/Limpou esta casa uma vez no histórico recente/)).toBeVisible();
@@ -60,7 +60,7 @@ test("direct assignment uses the same advisory context and keeps confirmation ex
   const intents = page.getByRole("region", { name: "O que você quer fazer?" });
   await intents.getByText("Mais ações", { exact: true }).click();
   await intents.getByRole("button", { name: "Escolher intenção: Atribuir / trocar cleaner" }).click();
-  await expect(page.getByText("Já agendada neste dia · 08:30 · Esta mesma casa; 15:00 · Outra casa fictícia")).toBeVisible();
+  await expect(page.getByText("Já agendada neste dia · 8:30 · Esta mesma casa; 15:00 · Outra casa fictícia")).toBeVisible();
   const link = await expectSameHouseNotice(page);
   const inputs = page.locator(".direct-cleaner-picker").getByRole("radio");
   await expect.poll(() => inputs.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")))).toEqual(names);

@@ -93,6 +93,7 @@ describe("per-cleaner Offer compensation", () => {
     });
 
     expect(message).toContain("Offered compensation: $125.00");
+    expect(message).toMatch(/^Start time: 10:30\sAM$/m);
     expect(message).toContain("Review and respond: https://cleanflow.example/offer/synthetic");
     expect(message).not.toContain("clientPrice");
     expect(message).not.toContain("margin");

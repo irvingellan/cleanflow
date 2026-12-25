@@ -19,6 +19,7 @@ export function PayoutViews({
   showWeeklyClose,
   weeklyCloseSelection,
   openWeeklyCloseJob,
+  openPayoutJob,
   openPayoutReview,
   attachProof,
   getProofUrl,
@@ -48,10 +49,11 @@ export function PayoutViews({
           paidSummary={paidPayoutSummary}
           onRefresh={refreshPayouts}
           onWeeklyClose={showWeeklyClose}
+          onOpenJob={openPayoutJob}
           onReview={openPayoutReview}
           onUploadProof={attachProof}
           onOpenProof={getProofUrl}
-          formatPrice={(amount) => formatPrice(amount, translate, language)}
+          formatPrice={(amount) => formatPrice(amount, translate)}
           formatCreatedAt={(date) => formatCreatedAt(date, language)}
         />
       )}
@@ -66,7 +68,7 @@ export function PayoutViews({
           onRecorded={showRecordedPayout}
           formatDate={(date) => formatDate(date, translate, language)}
           formatCreatedAt={(date) => formatCreatedAt(date, language)}
-          formatPrice={(amount) => formatPrice(amount, translate, language)}
+          formatPrice={(amount) => formatPrice(amount, translate)}
         />
       )}
     </>

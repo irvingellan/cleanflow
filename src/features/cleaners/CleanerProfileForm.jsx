@@ -258,7 +258,6 @@ export function CleanerProfileSuccess({ cleaner, onBack, backLabel }) {
       <span className="success-mark" aria-hidden="true">
         ✓
       </span>
-      <p className="eyebrow">{translate("navigation.cleaners")}</p>
       <h2 id="cleaner-success-title" className="panel__title">
         {translate(cleaner.wasCreated ? "cleaners.created" : "cleaners.updated")}
       </h2>

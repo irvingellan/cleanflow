@@ -26,14 +26,30 @@ describe("DashboardEarnings", () => {
     expect(screen.getByRole("heading", { name: "Earnings" })).toBeInTheDocument();
     expect(screen.getByText("$225.00")).toBeInTheDocument();
     expect(screen.getByText("$555.00")).toBeInTheDocument();
-    expect(screen.getByText("3 completed services")).toBeInTheDocument();
-    expect(screen.getByText("1 completed service")).toBeInTheDocument();
+    expect(screen.getByText("3 completed jobs")).toBeInTheDocument();
+    expect(screen.getByText("1 completed job")).toBeInTheDocument();
     expect(screen.getByText("$75.00")).toBeInTheDocument();
     expect(screen.getAllByText("partial")).toHaveLength(1);
-    expect(screen.getByText("1 service still without an amount: hours to approve")).toBeInTheDocument();
+    expect(screen.getByText("1 job still without an amount: hours to approve")).toBeInTheDocument();
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /See details for This month/ }));
     expect(onOpen).toHaveBeenCalledWith(month.period);
+  });
+
+  it("writes the month of a period once", () => {
+    render(<TranslationProvider><DashboardEarnings placement="end" onOpen={vi.fn()}
+      earnings={{ status: "ready", week, month, reload: vi.fn() }} /></TranslationProvider>);
+    const plain = (_text, element) => element.children.length === 0 && element.textContent.replace(/\s/g, " ");
+    expect(screen.getByText((...args) => plain(...args) === "Nov 30 – Dec 6")).toBeInTheDocument();
+    expect(screen.getByText((...args) => plain(...args) === "Dec 1 – 31")).toBeInTheDocument();
+  });
+
+  it.each(["en", "pt", "es"])("writes dollars the same way in %s", (language) => {
+    localStorage.setItem("cleanflow-language", language);
+    render(<TranslationProvider><DashboardEarnings placement="end" onOpen={vi.fn()}
+      earnings={{ status: "ready", week: { ...week, overall: overall({ clientCharges: 1555.5 }) }, month, reload: vi.fn() }} /></TranslationProvider>);
+    expect(screen.getByText("$225.00")).toBeInTheDocument();
+    expect(screen.getByText("$1,555.50")).toBeInTheDocument();
   });
 
   it("shows loading and a retry on error, and nothing before the first read", () => {

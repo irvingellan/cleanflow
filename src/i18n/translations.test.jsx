@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, beforeEach, vi } from "vitest";
+import { saveCleanerLanguage } from "./cleanerLanguage.js";
 import { TranslationProvider, messages, translateInLanguage, usePublicTranslation, useTranslation } from "./translations.js";
 
 function PublicLanguageProbe({ preferredLanguage }) {
@@ -25,10 +26,10 @@ describe("public cleaner language", () => {
     );
 
     await waitFor(() => expect(screen.getByText("pt")).toBeVisible());
-    expect(screen.getByText("Oportunidade de limpeza")).toBeVisible();
+    expect(screen.getByText("Você pode fazer esta limpeza?")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Choose Spanish" }));
     expect(screen.getByText("es")).toBeVisible();
-    expect(screen.getByText("Oportunidad de limpieza")).toBeVisible();
+    expect(screen.getByText("¿Puedes hacer esta limpieza?")).toBeVisible();
     expect(window.localStorage.getItem("cleanflow-language")).toBe("en");
   });
 
@@ -41,8 +42,29 @@ describe("public cleaner language", () => {
     );
 
     expect(await screen.findByText("en")).toBeVisible();
-    expect(screen.getByText("Cleaning opportunity")).toBeVisible();
+    expect(screen.getByText("Can you do this cleaning?")).toBeVisible();
     expect(window.localStorage.getItem("cleanflow-language")).toBe("es");
+  });
+
+  it("keeps the language the cleaner chose on this phone when the link opens again", () => {
+    const first = render(<PublicLanguageProbe preferredLanguage="pt" />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose Spanish" }));
+    first.unmount();
+
+    render(<PublicLanguageProbe preferredLanguage="pt" />);
+    expect(screen.getByText("es")).toBeVisible();
+  });
+
+  it("opens a link in the language the cleaner uses in her own app", () => {
+    saveCleanerLanguage("es");
+    render(<PublicLanguageProbe preferredLanguage="pt" />);
+    expect(screen.getByText("es")).toBeVisible();
+  });
+
+  it("ignores a saved language the app does not speak", () => {
+    saveCleanerLanguage("fr");
+    render(<PublicLanguageProbe preferredLanguage="pt" />);
+    expect(screen.getByText("pt")).toBeVisible();
   });
 });
 
@@ -78,7 +100,7 @@ describe("counts", () => {
   it("uses the sentence for one when there is one", () => {
     expect(translateInLanguage("pt", "jobs.photoCount", { count: 1 })).toBe("1 foto");
     expect(translateInLanguage("pt", "jobs.photoCount", { count: 2 })).toBe("2 fotos");
-    expect(translateInLanguage("en", "jobs.results", { count: 1 })).toBe("1 service");
+    expect(translateInLanguage("en", "jobs.results", { count: 1 })).toBe("1 job");
     expect(translateInLanguage("es", "interest.title", { count: 1 })).toBe("1 cleaner con interés");
     expect(translateInLanguage("pt", "photoViewer.counter", { index: 1, count: 1 })).toBe("Foto 1 de 1");
   });

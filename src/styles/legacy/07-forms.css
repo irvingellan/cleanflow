@@ -116,12 +116,6 @@
   letter-spacing: 0.03em;
 }
 
-.offer-job-name {
-  margin: -12px 0 24px;
-  color: var(--color-text-secondary);
-  font-weight: 700;
-}
-
 .offer-form {
   display: grid;
   gap: 20px;

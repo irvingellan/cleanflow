@@ -36,7 +36,7 @@ vi.mock("./features/manager-app/PullToRefresh.jsx", () => ({
   PullToRefresh: ({ onRefresh }) => <button onClick={onRefresh}>pull the page</button>,
 }));
 vi.mock("./features/jobs/JobsPage.jsx", () => ({ JobsPage: () => <h2>Services screen</h2> }));
-vi.mock("./features/jobs/JobForm.jsx", () => ({ CreateCleaningForm: () => <h2>New service form</h2> }));
+vi.mock("./features/jobs/JobForm.jsx", () => ({ CreateCleaningForm: () => <h2>New job form</h2> }));
 vi.mock("./features/jobs/JobDetail.jsx", () => ({ JobDetail: ({ job }) => <h2>{job.propertyName}</h2> }));
 vi.mock("./features/jobs/jobService.js", async (original) => ({ ...(await original()), getJobById: calls.getJob }));
 vi.mock("./features/jobs/useJobsWorklist.js", () => ({
@@ -106,7 +106,7 @@ describe("Dashboard notice navigation", () => {
     await act(async () => outcome === "success"
       ? read.resolve({ id: "authorized-job", propertyName: "Late job" })
       : read.reject(new Error("late failure")));
-    expect(screen.getByRole("heading", { name: "New service form" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "New job form" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Inbox screen" })).toBeNull();
   });
 

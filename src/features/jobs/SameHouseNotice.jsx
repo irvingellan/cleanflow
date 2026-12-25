@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { cleanerSelectionMessage } from "../../i18n/cleanerSelectionMessages.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { formatDate, formatOperationalStatus, formatServiceTime } from "../../lib/presentation.js";
-import { assignedCleanerSummary } from "./assignmentPresentation.js";
+import { cleanerBesideStatus } from "./assignmentPresentation.js";
 import { getJobs } from "./jobService.js";
 import "./CleanerSelectionContext.css";
 
@@ -44,8 +44,8 @@ export function SameHouseNotice({ jobId = null, propertyId, scheduledDate, clean
           const details = [
             formatServiceTime(job.scheduledStart, language) || t("timeNotSet"),
             formatOperationalStatus(job.operationalStatus, translate),
-            assignedCleanerSummary(job, cleanerNamesById, translate, translate("dashboard.notAssigned")),
-          ].join(" · ");
+            cleanerBesideStatus(job, cleanerNamesById, translate),
+          ].filter(Boolean).join(" · ");
           return (
             <li key={job.id}>
               <span>{details}</span>

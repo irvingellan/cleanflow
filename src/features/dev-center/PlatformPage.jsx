@@ -1,7 +1,7 @@
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
+import { ThemeToggle } from "../../components/ThemeToggle.jsx";
 import { BrandMark } from "../../components/BrandMark.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { ThemeToggle } from "../auth/ManagerSignIn.jsx";
 import { PlatformConsole } from "./PlatformConsole.jsx";
 import { SystemStatusPanel } from "./SystemStatusPanel.jsx";
 import "./platformPage.css";

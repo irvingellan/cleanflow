@@ -2,6 +2,7 @@ export default {
   en: {
   "checklists.draftNotSubmitted": "Draft saved — not submitted yet.",
   "checklists.draftPending": "Draft not saved or sent yet.",
+  "checklists.completionTodo": "Still to do",
   "checklists.completionIncomplete": "Checklist incomplete",
   "checklists.completionReady": "Ready to send for review",
   "checklists.completionSaving": "Saving your answers…",
@@ -13,12 +14,13 @@ export default {
   "checklists.photosAtEnd": "Add the photos at the end of the checklist",
   "checklists.completionReadyHelp": "Your draft is saved. Send it below; your manager will review it next.",
   "checklists.goToSendStep": "Go to the send step",
-  "checklists.submissionReceipt": "Checklist submitted. No further action is needed from you here; manager review is next, not service completion.",
+  "checklists.submissionReceipt": "Checklist submitted. No further action is needed from you here; manager review is next, not job completion.",
   "checklists.submissionPending": "Waiting for server confirmation. Do not send again while this request is in progress.",
   },
   pt: {
   "checklists.draftNotSubmitted": "Rascunho salvo — ainda não enviado.",
   "checklists.draftPending": "Rascunho ainda não salvo nem enviado.",
+  "checklists.completionTodo": "O que falta",
   "checklists.completionIncomplete": "Checklist incompleto",
   "checklists.completionReady": "Pronto para enviar para revisão",
   "checklists.completionSaving": "Salvando suas respostas…",
@@ -36,6 +38,7 @@ export default {
   es: {
   "checklists.draftNotSubmitted": "Borrador guardado — todavía no enviado.",
   "checklists.draftPending": "Borrador aún sin guardar ni enviar.",
+  "checklists.completionTodo": "Lo que falta",
   "checklists.completionIncomplete": "Checklist incompleto",
   "checklists.completionReady": "Listo para enviar a revisión",
   "checklists.completionSaving": "Guardando tus respuestas…",

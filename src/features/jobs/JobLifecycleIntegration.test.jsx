@@ -50,7 +50,6 @@ describe("Job Detail lifecycle integration", () => {
   it.each([
     ["unassigned", "Offer cleaning to cleaners"], ["assigned", "Prepare reminder"],
     ["assigned-draft", "Open existing checklist"], ["ready", "Review checklist"],
-    ["completed", "View saved service"],
   ])("preserves primaryIntent for %s", (id, action) => {
     const { mutation } = renderScenario(id);
     expect(screen.getByRole("button", { name: `Next step: ${action}` })).toBeVisible();

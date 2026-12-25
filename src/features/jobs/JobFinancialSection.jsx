@@ -41,7 +41,7 @@ export function JobFinancialSection({
         <DetailItem label={translate("jobs.clientPrice")} value={formatPricingRate(client, language, translate)} />
         <DetailItem label={cleaner.perCleaner ? pricingMessage(language, "teamAmount") : translate("jobs.cleanerPayout")} value={formatPricingRate(cleaner, language, translate)} />
         <DetailItem label={translate("jobs.grossMargin")} value={grossMargin === null
-          ? translate("jobs.notSet") : formatPrice(grossMargin, translate, language)} />
+          ? translate("jobs.notSet") : formatPrice(grossMargin, translate)} />
       </dl>
     </section>
     <section className="job-pricing" aria-label={translate(canCorrectPrice ? "jobs.correctPrice" : "jobs.editPrices")}>

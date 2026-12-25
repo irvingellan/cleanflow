@@ -61,7 +61,7 @@ test("FB01/FB04 cleaner — service detail", async ({ page }, testInfo) => {
 
 test("Release A cleaner — Inbox", async ({ page }, testInfo) => {
   await page.goto("/?screen=hub&lang=pt&inbox=1");
-  await page.getByRole("heading", { name: "Caixa de entrada" }).waitFor();
+  await page.getByRole("heading", { name: "Avisos" }).waitFor();
   await shot(page, testInfo, "inbox-loaded-count");
 });
 

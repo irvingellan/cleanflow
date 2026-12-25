@@ -4,7 +4,7 @@ export const FIRST_ACCEPT_WINS = "FIRST_ACCEPT_WINS";
 const firstAcceptMultiSlotLabel = {
   en: "Assign the available spots to the first cleaners who accept",
   pt: "Atribuir as vagas às primeiras cleaners que aceitarem",
-  es: "Asignar las plazas a las primeras cleaners que acepten",
+  es: "Asignar los cupos a las primeras cleaners que acepten",
 };
 
 export function automaticOfferOptInLabel(job, language, translate) {

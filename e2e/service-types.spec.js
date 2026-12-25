@@ -20,7 +20,7 @@ test("a manager creates a post-construction service and opens its frozen checkli
 
   const jobsNav = page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Jobs" });
   await jobsNav.click();
-  await page.locator(".cf-services").getByRole("button", { name: "New service", exact: true }).click();
+  await page.locator(".cf-services").getByRole("button", { name: "New job", exact: true }).click();
   const form = page.locator(".cleaning-form");
   await form.getByRole("searchbox").fill(propertyName);
   await form.getByRole("combobox", { name: "Property" }).selectOption(propertyId);
@@ -29,7 +29,7 @@ test("a manager creates a post-construction service and opens its frozen checkli
   await serviceType.selectOption("POST_CONSTRUCTION");
   await form.getByLabel("Date", { exact: true }).fill(serviceDate);
   await form.getByRole("textbox", { name: "Notes" }).fill(fixtureNote);
-  await form.getByRole("button", { name: "Create cleaning" }).click();
+  await form.getByRole("button", { name: "Create job" }).click();
 
   const context = page.locator(".job-detail__context");
   await expect(context.getByText("Post-construction", { exact: true })).toBeVisible();
@@ -63,8 +63,8 @@ test("a manager creates a post-construction service and opens its frozen checkli
   const frozen = (await run.get()).data();
   expect(frozen.jobSnapshot.serviceType).toBe("POST_CONSTRUCTION");
 
-  await page.locator(".job-detail-section > summary").filter({ hasText: /^Service details$/ }).click();
-  await page.getByRole("button", { name: "Edit service details" }).click();
+  await page.locator(".job-detail-section > summary").filter({ hasText: /^Job details$/ }).click();
+  await page.getByRole("button", { name: "Edit job details" }).click();
   await page.getByRole("combobox", { name: "Service type" }).selectOption("DEEP_CLEANING");
   await page.getByRole("button", { name: "Save details" }).click();
   await expect(context.getByText("Deep cleaning", { exact: true })).toBeVisible();

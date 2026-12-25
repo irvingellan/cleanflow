@@ -11,6 +11,7 @@ export function PropertyViews({
   isRefreshingProperties,
   hasPropertyError,
   retryProperties,
+  recordServices,
   openProperty,
   showNewProperty,
   canManageExcludedRecords,
@@ -40,7 +41,7 @@ export function PropertyViews({
 }) {
   return (
     <>
-      {view === "property-list" && <PullToRefresh onRefresh={retryProperties} isRefreshing={isRefreshingProperties} />}
+      {view === "property-list" && <PullToRefresh onRefresh={() => { retryProperties(); recordServices.refresh(); }} isRefreshing={isRefreshingProperties} />}
       {view === "property-list" && (
         <PropertyDirectory
           properties={properties}
@@ -48,6 +49,7 @@ export function PropertyViews({
           hasError={hasPropertyError}
           onRetry={retryProperties}
           onSelect={openProperty}
+          services={recordServices.services}
           onCreate={showNewProperty}
           canManageExcluded={canManageExcludedRecords}
           showExcluded={showExcludedRecords}

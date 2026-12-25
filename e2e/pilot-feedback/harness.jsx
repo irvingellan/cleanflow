@@ -13,6 +13,7 @@ import { houses } from "../../src/features/schedule-paste/scheduleFixtures.js";
 import { TranslationProvider } from "../../src/i18n/translations.js";
 import { hubEntries, managerCleaners, managerScenarios, submittedEntry } from "./fixtures.js";
 import "../../src/index.css";
+import "../../src/styles/formPage.css";
 
 const params = new URLSearchParams(location.search);
 const screen = params.get("screen") || "manager";

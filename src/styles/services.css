@@ -644,21 +644,18 @@
 }
 
 /* Each separator hangs left of its item; one that starts a wrapped line is clipped. */
-.cf-job__head .job-detail__context,
-.checklist-run__head .job-detail__context {
+:is(.cf-job__head, .checklist-run__head, .offer-page__head) .job-detail__context {
   gap: 2px 0;
   margin: -2px 0 6px -18px;
   clip-path: inset(0 0 0 18px);
 }
 
-.cf-job__head .job-detail__context > span,
-.checklist-run__head .job-detail__context > span {
+:is(.cf-job__head, .checklist-run__head, .offer-page__head) .job-detail__context > span {
   position: relative;
   padding-left: 18px;
 }
 
-.cf-job__head .job-detail__context > span + span::before,
-.checklist-run__head .job-detail__context > span + span::before {
+:is(.cf-job__head, .checklist-run__head, .offer-page__head) .job-detail__context > span + span::before {
   position: absolute;
   left: 7px;
   margin: 0;
@@ -700,6 +697,12 @@
 
 .cf-job__overview .service-checklist-summary__saved {
   margin: 0 0 8px;
+}
+
+.service-checklist-summary__open.button {
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 14px;
 }
 
 .cf-job__overview .service-cleaner-summary {
@@ -766,18 +769,14 @@
   min-width: 0;
 }
 
-/* Phones read top to bottom: next step, where it stands, details. Wide: the next step moves to the right. */
+/* Phones read top to bottom: next step, where it stands, details. Wide: the next step, if there is one, moves to the right. */
 @container (min-width: 860px) {
-  .cf-job__layout {
+  .cf-job__layout:has(> .cf-job__rail) {
     grid-template-columns: minmax(0, 1fr) 340px;
     grid-template-rows: auto 1fr;
     grid-template-areas: "overview rail" "sections rail";
     align-items: start;
     gap: 8px 12px;
-  }
-
-  .cf-job__overview {
-    grid-area: overview;
   }
 
   .cf-job__rail {
@@ -786,7 +785,11 @@
     top: 20px;
   }
 
-  .cf-job__sections {
+  .cf-job__rail ~ .cf-job__overview {
+    grid-area: overview;
+  }
+
+  .cf-job__rail ~ .cf-job__sections {
     grid-area: sections;
   }
 }

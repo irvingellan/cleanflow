@@ -1,8 +1,7 @@
 import { languageOptions, useTranslation } from "../i18n/translations.js";
 
-export function LanguageSelector({ language, onChange, translate: localizedTranslate }) {
-  const { translate: managerTranslate } = useTranslation();
-  const translate = localizedTranslate || managerTranslate;
+export function LanguageSelector({ language, onChange }) {
+  const { translate } = useTranslation();
 
   return (
     <select

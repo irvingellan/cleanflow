@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { BackButton, DetailItem, FormGroup, StateCard } from "../../components/UiPrimitives.jsx";
 import { getActiveClients } from "../clients/clientService.js";
 import { useTranslation } from "../../i18n/translations.js";
@@ -115,27 +116,11 @@ export function PropertyForm({ preselectedClient, onBack, onSaved }) {
             <FormGroup title={translate("properties.defaultPricing")} isPair>
               <label>
                 {translate("properties.defaultClientPrice")}
-                <input
-                  type="number"
-                  name="defaultClientPrice"
-                  value={formValues.defaultClientPrice}
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  onChange={updateField}
-                />
+                <MoneyInput name="defaultClientPrice" value={formValues.defaultClientPrice} onChange={updateField} />
               </label>
               <label>
                 {translate("properties.defaultCleanerPrice")}
-                <input
-                  type="number"
-                  name="defaultCleanerPrice"
-                  value={formValues.defaultCleanerPrice}
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  onChange={updateField}
-                />
+                <MoneyInput name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} onChange={updateField} />
               </label>
             </FormGroup>
 
@@ -309,11 +294,11 @@ export function PropertyEditForm({ property, onBack, onSaved }) {
             <FormGroup title={translate("properties.defaultPricing")} isPair>
               <label>
                 {translate("properties.defaultClientPrice")}
-                <input type="number" name="defaultClientPrice" value={formValues.defaultClientPrice} min="0" step="0.01" inputMode="decimal" onChange={updateField} />
+                <MoneyInput name="defaultClientPrice" value={formValues.defaultClientPrice} onChange={updateField} />
               </label>
               <label>
                 {translate("properties.defaultCleanerPrice")}
-                <input type="number" name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} min="0" step="0.01" inputMode="decimal" onChange={updateField} />
+                <MoneyInput name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} onChange={updateField} />
               </label>
             </FormGroup>
 

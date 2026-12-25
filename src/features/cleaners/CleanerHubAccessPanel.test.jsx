@@ -36,7 +36,7 @@ describe("CleanerHubAccessPanel", () => {
     renderPanel({ id: "ana", active: true }, fake);
     const toggle = await screen.findByRole("switch", { name: /Phone alerts/ });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByText(/Her notices stay in the Inbox/)).toBeInTheDocument();
+    expect(screen.getByText(/Her notices stay only in the Inbox/)).toBeInTheDocument();
     await userEvent.click(toggle);
     expect(fake.setCleanerPushAlerts).toHaveBeenCalledWith("ana", true);
     expect(await screen.findByRole("switch", { name: /Phone alerts/ })).toBeChecked();

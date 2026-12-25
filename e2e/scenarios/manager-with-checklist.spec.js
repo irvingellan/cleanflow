@@ -181,11 +181,11 @@ test("manager service with checklist reaches saved review, report, and completio
         .toMatchObject({ status: "ACTIVE" });
     });
 
-    await step(100, "Approve and complete service", async () => {
-      await page.getByRole("button", { name: "Approve and complete service" }).click();
+    await step(100, "Approve and complete job", async () => {
+      await page.getByRole("button", { name: "Approve and complete job" }).click();
       const confirmation = page.locator(".checklist-run__approval.is-confirming");
       await expect(confirmation).toBeVisible();
-      await confirmation.getByRole("button", { name: "Approve and complete service" }).click();
+      await confirmation.getByRole("button", { name: "Approve and complete job" }).click();
       await expect.poll(async () => (await jobRef.get()).data()?.operationalStatus).toBe("COMPLETED");
       const completed = (await jobRef.get()).data();
       expect(completed.completedAt).toBeTruthy();

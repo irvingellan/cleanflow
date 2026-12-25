@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appVersion } from "../../appVersion.js";
 import { content } from "../../app/content.js";
-import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { AppShell } from "../../components/shell/AppShell.jsx";
 import { useBackGesture } from "../../components/shell/screenNavigation.js";
 import { useMediaQuery } from "../../components/shell/useMediaQuery.js";
-import { Icon } from "../../components/Icon.jsx";
-import {
-  ThemeToggle,
-} from "../auth/ManagerSignIn.jsx";
-import { FeedbackPanel } from "../feedback/FeedbackPanel.jsx";
 import { NotificationInboxBadge, useNotificationInbox } from "../notifications/NotificationInbox.jsx";
 import { inboxMessage } from "../notifications/notificationInboxMessages.js";
 import { notificationInboxEnabled } from "../notifications/notificationInboxMode.js";
 import { getJobById } from "../jobs/jobService.js";
-import { NotificationControl } from "../notifications/NotificationControl.jsx";
 import { useOneSignalIdentity } from "../notifications/useOneSignalIdentity.js";
 import { PwaUpdatePrompt } from "../pwa/PwaUpdatePrompt.jsx";
 import { usePayoutsController } from "../payouts/usePayoutsController.js";
-import { WhatsNewPanel } from "../releases/WhatsNewPanel.jsx";
 import { startManagerFunctionWarmup } from "../../services/firebase/managerFunctionWarmup.js";
 import { useCleanersController } from "../cleaners/useCleanersController.js";
 import { useClientsController } from "../clients/useClientsController.js";
@@ -33,8 +24,9 @@ import { useJobDetailController } from "../jobs/useJobDetailController.js";
 import { useJobsWorklist } from "../jobs/useJobsWorklist.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { useManagerPageLoadTelemetry } from "../telemetry/useManagerPageLoadTelemetry.js";
-import { DeveloperEnvironmentControls } from "../../components/EnvironmentBanner.jsx";
 import { usePropertiesController } from "../properties/usePropertiesController.js";
+import { useRecordServices } from "../jobs/useRecordServices.js";
+import { ManagerAccountPanel } from "./ManagerAccountPanel.jsx";
 import { screenLevel, useManagerNavigation } from "./useManagerNavigation.js";
 import { PropertyViews } from "./views/PropertyViews.jsx";
 import { CleanerViews } from "./views/CleanerViews.jsx";
@@ -48,7 +40,7 @@ import { DeveloperViews } from "./views/DeveloperViews.jsx";
 import { JobViews } from "./views/JobViews.jsx";
 
 export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, onSignOut }) {
-  const { language, setLanguage, translate } = useTranslation();
+  const { language, translate } = useTranslation();
   const [installSheetOpen, setInstallSheetOpen] = useState(false);
   const closeInstallSheet = useCallback(() => setInstallSheetOpen(false), []);
   const isWideWorkspace = useMediaQuery("(min-width: 1280px)");
@@ -106,6 +98,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const clientsController = useClientsController({ view, actorUid: authUser?.uid, includeArchived });
   const payoutsController = usePayoutsController({ view });
   const propertiesController = usePropertiesController({ actorUid: authUser?.uid, includeArchived });
+  const recordServices = useRecordServices(view === "property-list" || view === "client-list");
   const dashboardController = useDashboardController({ view });
   const {
     dashboardData,
@@ -151,6 +144,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       hasCreateChecklistRunError,
       refreshChecklistRun,
       refreshWorkedTime,
+      retryTeam,
       checklistCapability,
       isLoadingChecklistCapability,
       hasChecklistCapabilityError,
@@ -482,6 +476,14 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function openPayoutJob(job) {
+    setJobDetailInitialFocus(null);
+    setActiveSection("payouts");
+    setJobDetailOrigin("payouts");
+    openJobDetail(job);
+    setView("job-detail");
+  }
+
   function returnToWeeklyClose() {
     closeJobDetail();
     setView("weekly-close-preview");
@@ -809,7 +811,6 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       primaryAction={{ label: translate("jobs.newService"), onSelect: showNewJob }}
       inbox={notificationInboxEnabled() ? {
         label: inboxMessage(language, "inbox.title"),
-        shortLabel: translate("shell.inboxShort"),
         active: isInboxView,
         // Opening the Inbox from the menu starts at the top; only "Back" restores the place.
         onSelect: () => { setInboxReturn(null); setView("notification-inbox"); },
@@ -822,50 +823,14 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         initials: initialsFor(identityName),
       }}
       accountPanel={(
-        <>
-          <div className="cf-account-panel__group">
-            <label className="cf-field-row">
-              <span><Icon name="globe" /> {translate("common.language")}</span>
-              <LanguageSelector language={language} onChange={setLanguage} />
-            </label>
-            <div className="cf-field-row">
-              <span><Icon name="moon" /> {translate("shell.appearance")}</span>
-              <ThemeToggle />
-            </div>
-          </div>
-          <div className="cf-account-panel__group">
-            <p className="cf-account-panel__label">{translate("shell.notifications")}</p>
-            <NotificationControl userId={authUser.uid} />
-          </div>
-          {!installInvite.standalone && (
-            <div className="cf-account-panel__group">
-              <button className="button button--small" type="button" data-testid="install-menu" onClick={() => setInstallSheetOpen(true)}>
-                <Icon name="phone" /> {installText(language, "menu.manager")}
-              </button>
-            </div>
-          )}
-          <div className="cf-account-panel__group cf-account-panel__tools">
-            <FeedbackPanel screen={view} />
-            <WhatsNewPanel />
-            {canPreviewLifecycle && <button className="button button--small" type="button"
-              onClick={() => setView("sandbox-lifecycle-preview")}>
-              {translate("lifecycle.previewEntry")}
-            </button>}
-          </div>
-          <div className="cf-account-panel__group cf-account-panel__meta">
-            <DeveloperEnvironmentControls user={authUser} />
-            <span className="badge">{appVersion}</span>
-          </div>
-          <button
-            className="header-sign-out"
-            type="button"
-            disabled={isSigningOut}
-            onClick={onSignOut}
-          >
-            <Icon name="logout" />
-            {isSigningOut ? translate("auth.signingOut") : translate("auth.signOut")}
-          </button>
-        </>
+        <ManagerAccountPanel
+          user={authUser}
+          screen={view}
+          onInstall={installInvite.standalone ? undefined : () => setInstallSheetOpen(true)}
+          onPreviewLifecycle={canPreviewLifecycle ? () => setView("sandbox-lifecycle-preview") : undefined}
+          isSigningOut={isSigningOut}
+          onSignOut={onSignOut}
+        />
       )}
     >
         {hasSignOutError && (
@@ -907,6 +872,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           showWeeklyClose={showWeeklyClose}
           weeklyCloseSelection={weeklyCloseSelection}
           openWeeklyCloseJob={openWeeklyCloseJob}
+          openPayoutJob={openPayoutJob}
           openPayoutReview={openPayoutReview}
           attachProof={attachProof}
           getProofUrl={getProofUrl}
@@ -920,7 +886,6 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           view={view}
           inbox={inbox}
           language={language}
-          showDashboard={showDashboard}
           openInboxTarget={openInboxTarget}
           inboxReturn={inboxReturn}
           rememberInboxPosition={(position) => { inboxPosition.current = position; }}
@@ -945,6 +910,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           isRefreshingProperties={isRefreshingProperties}
           hasPropertyError={hasPropertyError}
           retryProperties={retryProperties}
+          recordServices={recordServices}
           openProperty={openProperty}
           showNewProperty={showNewProperty}
           canManageExcludedRecords={canManageExcludedRecords}
@@ -1045,11 +1011,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           returnToCleanerDetail={returnToCleanerDetail}
           returnToCleanerAgenda={returnToCleanerAgenda}
           returnToWeeklyClose={returnToWeeklyClose}
+          showPayouts={showPayouts}
           showOfferCleaners={showOfferCleaners}
           refreshJobOffers={refreshJobOffers}
           refreshJobIssues={refreshJobIssues}
           refreshChecklistRun={refreshChecklistRun}
           refreshWorkedTime={refreshWorkedTime}
+          retryTeam={retryTeam}
           createAndOpenChecklistRun={createAndOpenChecklistRun}
           openChecklistRun={openChecklistRun}
           refreshChecklistCapability={refreshChecklistCapability}
@@ -1126,6 +1094,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           hasClientsError={hasClientsError}
           isRefreshingClients={isRefreshingClients}
           retryClients={retryClients}
+          properties={isLoadingProperties || (hasPropertyError && properties.length === 0) ? null : properties}
+          recordServices={recordServices}
           showNewClient={showNewClient}
           openClient={openClient}
           canManageExcludedRecords={canManageExcludedRecords}

@@ -160,6 +160,28 @@ test("one tap is enough on the sign-in buttons while a field is in use", async (
   }
 });
 
+test("the offer a cleaner opens from a message fits a small phone in every language", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: "block", viewport: { width: 320, height: 568 } });
+  await localOnly(context, baseURL);
+  const page = await context.newPage();
+  try {
+    for (const preferredLanguage of ["pt", "en", "es"]) {
+      await page.route("**/api/public-offer?*", (route) => route.fulfill({ json: { offer: {
+        status: "PENDING", confirmationMode: "FIRST_ACCEPT_WINS", preferredLanguage, propertyName: "Cedar Cottage",
+        scheduledDate: "2026-12-28", scheduledStart: "10:00", offeredCompensation: 110,
+      } } }));
+      await page.goto("/offer/synthetic-link");
+      const answers = page.getByRole("group").getByRole("button");
+      await expect(answers).toHaveCount(2);
+      for (const answer of await answers.all()) expect((await answer.boundingBox()).height).toBeGreaterThanOrEqual(48);
+      const outside = await page.evaluate(() => [...document.querySelectorAll("main *")]
+        .filter((node) => node.getBoundingClientRect().right > window.innerWidth).map((node) => node.className || node.tagName));
+      expect(outside, preferredLanguage).toEqual([]);
+      await page.unroute("**/api/public-offer?*");
+    }
+  } finally { await context.close(); }
+});
+
 test("the network-only root worker coexists with both entry documents", async ({ page, baseURL }) => {
   for (const route of ["/", "/agenda?inbox=1", "/"]) {
     await page.goto(route);

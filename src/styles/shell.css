@@ -353,34 +353,86 @@ body {
 
 .cf-account-panel__group {
   display: grid;
-  gap: 8px;
-  padding: 12px 2px;
+  gap: 4px;
+  padding: 8px 2px;
   border-bottom: 1px solid var(--cf-divider);
 }
 
-.cf-account-panel__label {
-  margin: 0;
-  color: var(--cf-text-secondary);
-  font-size: var(--cf-text-sm);
-  font-weight: 650;
+/* Settings and actions are one list: the same height, icon column and text edge. */
+.cf-account-panel .cf-field-row,
+.cf-account-panel .cf-sheet__item {
+  min-height: 48px;
 }
 
-.cf-account-panel__tools {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+.cf-account-panel .cf-field-row > span,
+.cf-account-panel .cf-sheet__item {
+  gap: 12px;
 }
 
-.cf-account-panel__tools > * {
-  min-width: 0;
+/* The switch ends where the other controls end, and stays put when its word changes. */
+.cf-account-panel .theme-toggle {
+  flex-direction: row-reverse;
+  padding: 0;
 }
 
-.cf-account-panel__meta {
+.cf-account-panel .cf-sheet__item {
+  margin: 0 -10px;
+  padding: 0 10px;
+  font-size: inherit;
+  font-weight: 560;
+}
+
+@media (hover: hover) {
+  .cf-account-panel .cf-sheet__item:hover:not(:disabled) {
+    background: var(--cf-surface-sunken);
+  }
+}
+
+.cf-account-panel .cf-account-panel__sign-out {
+  margin: 8px -8px 0;
+  color: var(--cf-risk-text);
+}
+
+.cf-account-panel__sign-out .cf-icon {
+  color: inherit;
+}
+
+.cf-account-panel__sign-out:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.cf-account-panel .developer-environment {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--cf-divider);
   color: var(--cf-text-muted);
-  font-size: var(--cf-text-xs);
+}
+
+/* Notifications of this device: a row like the others, with its state under the name */
+.notification-control small {
+  display: block;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 400;
+}
+
+.notification-control .button {
+  flex: 0 1 auto;
+  min-height: 44px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.notification-control__note {
+  margin: 0 0 8px 32px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.45;
 }
 
 .cf-field-row {
@@ -418,28 +470,6 @@ body {
 @media (hover: hover) {
   .cf-icon-button:hover {
     background: var(--cf-surface-sunken);
-  }
-}
-
-.cf-account-panel .header-sign-out {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-top: 8px;
-  border: 1px solid var(--cf-border-strong);
-  border-radius: 12px;
-  color: var(--cf-risk-text);
-  background: var(--cf-surface);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .cf-account-panel .header-sign-out:hover {
-    border-color: var(--cf-risk-border);
-    background: var(--cf-risk-bg);
   }
 }
 
@@ -944,13 +974,6 @@ body {
   }
 }
 
-.cf-label-short { display: none; }
-
-@media (min-width: 720px) and (max-width: 1099px) {
-  .cf-nav-item--inbox .cf-label-full { display: none; }
-  .cf-nav-item--inbox .cf-label-short { display: inline; }
-}
-
 .cf-nav-item--inbox .cf-nav-item__icon {
   margin-right: 6px;
 }
@@ -962,7 +985,6 @@ body {
 }
 
 /* ---------- OLED dark: no gradients, blur or soft shadows (dark theme only) ---------- */
-:root[data-theme="dark"] .whats-new-dialog,
 :root[data-theme="dark"] .feedback-dialog {
   box-shadow: var(--cf-shadow-float);
 }

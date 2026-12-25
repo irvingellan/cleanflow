@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { translateInLanguage } from "../../i18n/translations.js";
+import { TranslationProvider, translateInLanguage } from "../../i18n/translations.js";
 import { adjustCleanerPay } from "./cleanerPayService.js";
 import { JobCleanerPay } from "./JobCleanerPay.jsx";
 
@@ -11,10 +11,10 @@ const baseJob = { id: "job", schemaVersion: 2, operationalStatus: "COMPLETED", c
 
 function setup({ job = {}, first = {}, offers = [], language = "en", ...props } = {}) {
   const onRefresh = vi.fn().mockResolvedValue();
-  const view = render(<JobCleanerPay job={{ ...baseJob, ...job }} roster={roster} names={["Example One", "Example Two"]}
+  const view = render(<TranslationProvider><JobCleanerPay job={{ ...baseJob, ...job }} roster={roster} names={["Example One", "Example Two"]}
     assignments={[{ id: "a1", cleanerId: "first", source: "MANAGER_DIRECT", ...first },
       { id: "a2", cleanerId: "second", source: "MANAGER_DIRECT" }]} offers={offers}
-    language={language} translate={(key, values) => translateInLanguage(language, key, values)} onRefresh={onRefresh} {...props} />);
+    language={language} translate={(key, values) => translateInLanguage(language, key, values)} onRefresh={onRefresh} {...props} /></TranslationProvider>);
   const row = (name) => within(screen.getByText(name).closest("li"));
   return { ...view, onRefresh, row };
 }
@@ -30,16 +30,16 @@ it("shows each amount and saves one cleaner's new amount with a required reason"
   expect(row("Example Two").getByText("$50.50")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Adjust amount: Example One" }));
   const form = within(screen.getByRole("form", { name: "Adjust amount: Example One" }));
-  expect(form.getByLabelText("New amount (US$)")).toHaveValue(50.51);
+  expect(form.getByLabelText("New amount")).toHaveValue(50.51);
   expect(form.getByText(/The client price stays the same.*without a notification/)).toBeVisible();
   const save = () => fireEvent.click(form.getByRole("button", { name: "Save amount" }));
 
   for (const amount of ["0", "", "-5"]) {
-    fireEvent.change(form.getByLabelText("New amount (US$)"), { target: { value: amount } });
+    fireEvent.change(form.getByLabelText("New amount"), { target: { value: amount } });
     save();
     expect(screen.getByRole("alert")).toHaveTextContent("Enter an amount above zero.");
   }
-  fireEvent.change(form.getByLabelText("New amount (US$)"), { target: { value: "75.25" } });
+  fireEvent.change(form.getByLabelText("New amount"), { target: { value: "75.25" } });
   fireEvent.change(form.getByLabelText("Reason"), { target: { value: "  x " } });
   save();
   expect(screen.getByRole("alert")).toHaveTextContent("3 to 200 characters");
@@ -73,7 +73,7 @@ it.each(["", "0", "-5", "10.555", "99999999"])("never turns the invalid amount %
   setup({ first: { payAdjustment: { amountCents: 9000 } } });
   fireEvent.click(screen.getByRole("button", { name: "Adjust amount: Example One" }));
   fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "A valid reason" } });
-  fireEvent.change(screen.getByLabelText("New amount (US$)"), { target: { value: amount } });
+  fireEvent.change(screen.getByLabelText("New amount"), { target: { value: amount } });
   fireEvent.click(screen.getByRole("button", { name: "Save amount" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Enter an amount above zero.");
   expect(adjustCleanerPay).not.toHaveBeenCalled();
@@ -99,7 +99,7 @@ it("keeps what was typed after a failure and explains a payment made meanwhile",
     .mockRejectedValueOnce(Object.assign(new Error("paid"), { details: { reason: "cleaner-already-paid" } }));
   const { onRefresh } = setup();
   fireEvent.click(screen.getByRole("button", { name: "Adjust amount: Example One" }));
-  fireEvent.change(screen.getByLabelText("New amount (US$)"), { target: { value: "80" } });
+  fireEvent.change(screen.getByLabelText("New amount"), { target: { value: "80" } });
   fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Extra work" } });
   fireEvent.click(screen.getByRole("button", { name: "Save amount" }));
   expect(await screen.findByText(/Could not save the amount/)).toBeVisible();
@@ -127,7 +127,7 @@ it.each(["pt", "es"])("is translated in %s", (language) => {
 it("says when a cleaner's agreed pay differs from what the service pays now, until it is adjusted or paid", () => {
   const hourlyNow = { pay: { mode: "HOURLY", rateCents: 2500 }, cleanerPayout: undefined };
   const fixedSnapshot = { paySnapshot: { offeredCompensation: 125 } };
-  const notice = "Agreed: $125.00. The service now pays $25.00 per hour. This cleaner's pay follows what was agreed.";
+  const notice = "Agreed: $125.00. The job now pays $25.00 per hour. This cleaner's pay follows what was agreed.";
   const { row, unmount } = setup({ job: hourlyNow, first: fixedSnapshot });
   expect(row("Example One").getByText(notice)).toBeVisible();
   expect(row("Example One").getByText("$125.00")).toBeVisible();
@@ -135,7 +135,7 @@ it("says when a cleaner's agreed pay differs from what the service pays now, unt
   unmount();
 
   setup({ job: hourlyNow, first: fixedSnapshot, language: "pt" });
-  expect(screen.getByText(/^Combinado: US\$ ?125,00\. O serviço agora paga US\$ ?25,00 por hora\./)).toBeVisible();
+  expect(screen.getByText(/^Combinado: \$125\.00\. O serviço agora paga \$25\.00 por hora\./)).toBeVisible();
   cleanup();
 
   for (const props of [

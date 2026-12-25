@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { validAdjustedPayCents } from "../../../functions/src/cleanerPayAmount.js";
+import { LoadError } from "../../components/LoadError.jsx";
+import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { formatPrice } from "../../lib/presentation.js";
 import { centsFromDollars } from "../billing/billingStatementModel.js";
 import { cleanerPayMessages } from "./cleanerPayMessages.js";
@@ -15,7 +17,7 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const paid = Boolean(job.payoutId || job.payoutPaidAt || job.payoutIdsByCleaner?.[assignment.cleanerId]);
-  const money = (cents) => formatPrice(cents / 100, translate, language);
+  const money = (cents) => formatPrice(cents / 100, translate);
   const canAdjust = !pay.unverified && !pay.needsHours && !paid && !job.archivedAt && adjustableStatuses.includes(job.operationalStatus);
   const terms = ({ mode, cents }) => (mode === "HOURLY" ? pricingMessage(language, "perHour", { value: money(cents) }) : money(cents));
   // A manual adjustment already decides this cleaner's amount, and a paid amount is history.
@@ -76,7 +78,7 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
           onSubmit={(event) => { event.preventDefault(); saveTyped(); }}>
           <div className="cleaner-pay__fields">
             <label>{t.amount}
-              <input type="number" inputMode="decimal" min="0.01" step="0.01" value={draft.amount} disabled={saving}
+              <MoneyInput min="0.01" value={draft.amount} disabled={saving}
                 onChange={(event) => setDraft({ ...draft, amount: event.target.value })} />
             </label>
             <label>{t.reason}
@@ -104,7 +106,7 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
 }
 
 /** What each assigned cleaner receives for this Job, with an adjustment until that cleaner is paid. */
-export function JobCleanerPay({ job, assignments, roster, offers, names, language, translate, loading, failed, onRefresh }) {
+export function JobCleanerPay({ job, assignments, roster, offers, names, language, translate, loading, failed, onRetry, onRefresh }) {
   const t = cleanerPayMessages(language);
   if (!roster.length) return null;
   const rows = cleanerPayRows({ job, assignments, roster, offers });
@@ -112,7 +114,7 @@ export function JobCleanerPay({ job, assignments, roster, offers, names, languag
   return (
     <section className="cleaner-pay" aria-labelledby="cleaner-pay-title">
       <h3 id="cleaner-pay-title">{t.title}</h3>
-      {loading && !rows.length ? <p role="status">{t.loading}</p> : failed ? <p role="alert">{t.unavailable}</p> : (
+      {loading && !rows.length ? <p role="status">{t.loading}</p> : failed ? <LoadError message={t.unavailable} onRetry={onRetry} /> : (
         <ul className="cleaner-pay__list">
           {rows.map(({ index, assignment, pay, differs }) => (
             <CleanerPayRow key={assignment.id} job={job} assignment={assignment} pay={pay} differs={differs} name={names[index]} t={t}

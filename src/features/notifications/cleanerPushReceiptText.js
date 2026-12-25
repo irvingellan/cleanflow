@@ -1,11 +1,11 @@
 import { translateInLanguage } from "../../i18n/translations.js";
+import { formatTimeOfDay } from "../../lib/presentation.js";
 
 export function cleanerPushReceiptText({ attemptedAt, receipt }, language, { lastTest = false } = {}) {
   const copy = (key, values) => translateInLanguage(language, `cleanerPushReceipt.${key}`, values);
-  const format = new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : language, {
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  });
-  const time = (iso) => iso && Number.isFinite(Date.parse(iso)) ? format.format(new Date(iso)) : null;
+  // Seconds matter here: a test usually arrives within a few of them.
+  const time = (iso) => iso && Number.isFinite(Date.parse(iso))
+    ? formatTimeOfDay(new Date(iso), language, { second: "2-digit" }) : null;
   const attempted = time(attemptedAt);
   const received = time(receipt?.receivedAt);
   const status = received

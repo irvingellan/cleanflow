@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { bringIntoView } from "../../components/bringIntoView.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate } from "../../lib/presentation.js";
+import { formatCreatedAt, formatDate } from "../../lib/presentation.js";
 import { getClientContact } from "../clients/clientService.js";
 import {
   createClientReport,
@@ -20,12 +20,6 @@ import {
 
 const noteMaximum = 1000;
 const emptyPresentation = { managerNote: "", includeCleanerNotes: true, showInPortal: true };
-
-function formatSentAt(value, language) {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(date);
-}
 
 /**
  * The manager prepares the client report (optional note, cleaner notes on or
@@ -158,7 +152,7 @@ export function ClientReportControls({
   }) : "";
   const subject = buildClientReportSubject({ language: messageLanguage, propertyName: job.propertyName });
   const clientLabel = contact?.name || job.clientName || "";
-  const sentAt = capability.lastSent ? formatSentAt(capability.lastSent.at, language) : "";
+  const sentAt = formatCreatedAt(capability.lastSent?.at, language) ?? "";
 
   const presentationForm = (
     <div className="client-report-controls__form">

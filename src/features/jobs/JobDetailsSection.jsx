@@ -119,21 +119,13 @@ export function JobDetailsSection({
 
 
     <section className="job-details-edit" aria-label={serviceTypeMessage(language, "editDetails")}>
-      {!isEditingJobDetails && (
-        <>
-          <button
-            className="button"
-            type="button"
-            disabled={!canEditJobDetails(job)}
-            onClick={startJobDetailsEdit}
-          >
+      {!isEditingJobDetails && (canEditJobDetails(job)
+        ? (
+          <button className="button" type="button" onClick={startJobDetailsEdit}>
             {serviceTypeMessage(language, "editDetails")}
           </button>
-          {!canEditJobDetails(job) && (
-            <p className="form-hint">{translate("jobs.detailsReadOnlyHistorical")}</p>
-          )}
-        </>
-      )}
+        )
+        : <p className="form-hint">{translate("jobs.detailsReadOnlyHistorical")}</p>)}
       {hasSavedJobDetails && !isEditingJobDetails && (
         <p className="form-success" role="status">{serviceTypeMessage(language, "detailsSaved")}</p>
       )}

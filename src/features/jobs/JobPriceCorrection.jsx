@@ -82,7 +82,7 @@ function formatCorrectionPrice(pricing, language, translate) {
 
 /** The reason is shown only when the manager wrote it. The server's own notes are fixed English text. */
 function correctionSummary({ kind, before = {}, after = {}, reason }, { t, language, translate }) {
-  const amount = (cents) => Number.isSafeInteger(cents) ? formatPrice(cents / 100, translate, language) : t.unknown;
+  const amount = (cents) => Number.isSafeInteger(cents) ? formatPrice(cents / 100, translate) : t.unknown;
   const minutes = (value) => Number.isInteger(value) ? formatWorkedMinutes(value) : t.unknown;
   switch (kind) {
     case "CLIENT_PRICE": return { title: t.clientPrice, reason,

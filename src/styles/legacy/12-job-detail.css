@@ -243,19 +243,6 @@
       max(16px, env(safe-area-inset-left));
   }
 
-  .whats-new-backdrop {
-    padding: 14px;
-  }
-
-  .whats-new-dialog {
-    max-height: calc(100vh - 28px);
-    padding: 18px;
-  }
-
-  .whats-new-dialog__header {
-    gap: 12px;
-  }
-
   .pwa-update-prompt {
     right: 16px;
     bottom: 16px;
@@ -347,10 +334,6 @@
     width: auto;
     min-width: 0;
     font-size: 16px;
-  }
-
-  .foundation__header .notification-control__label {
-    display: none;
   }
 
   .foundation__header .badge {
@@ -447,32 +430,6 @@
   .status-badge {
     grid-column: 2;
     grid-row: 2;
-  }
-
-  .client-property-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .client-property-card__summary {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .client-property-card .status-badge {
-    grid-column: 1;
-    grid-row: 2;
-    justify-self: start;
-  }
-
-  .client-property-card__prices {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .client-property-card .button {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    justify-self: start;
   }
 
   .payout-directory-card {

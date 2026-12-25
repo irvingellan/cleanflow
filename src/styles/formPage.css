@@ -29,6 +29,7 @@
 
 .form-page__shortcut .button {
   min-height: 44px;
+  margin-inline: -4px; /* its padding is only touch area: the words line up with the hint */
   color: var(--cf-brand-text);
   font-size: inherit;
 }
@@ -241,7 +242,139 @@
   margin: 6px 0 0;
 }
 
+/* ---------- What finishes a long form: always in reach, and solid ---------- */
+.action-bar {
+  position: sticky;
+  z-index: 5;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 12px 14px;
+  background: var(--cf-surface-elevated);
+  box-shadow: var(--cf-shadow-float);
+}
+
+.action-bar p {
+  margin: 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+/* ---------- Offer a service to cleaners ---------- */
+.offer-page__head {
+  display: grid;
+  gap: 4px;
+}
+
+.offer-page .offer-form {
+  gap: 14px;
+}
+
+.offer-page :is(.cleaner-name-search, .offer-terms > *) {
+  margin-block: 0;
+}
+
+.offer-terms {
+  display: grid;
+  gap: 12px;
+}
+
+.offer-terms__pay {
+  color: var(--cf-text);
+  font-weight: 700;
+}
+
+.offer-terms__pay small {
+  display: block;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 500;
+}
+
+.offer-terms .offer-spots {
+  justify-content: space-between;
+  color: var(--cf-text);
+  font-size: inherit;
+}
+
+.offer-terms .offer-spots__stepper .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.offer-terms__automatic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.offer-page .cleaner-name-search input {
+  border-color: var(--cf-border-strong);
+  background: var(--cf-surface);
+}
+
+.offer-page .cleaner-list {
+  gap: 8px;
+}
+
+.offer-page .cleaner-option {
+  align-items: flex-start;
+  gap: 14px;
+  border-color: var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 14px 16px;
+  color: var(--cf-text);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+}
+
+.offer-page .cleaner-option:has(input:checked) {
+  border-color: var(--cf-brand);
+  background: var(--cf-surface-selected);
+  box-shadow: inset 0 0 0 1px var(--cf-brand);
+}
+
+/* Already has this offer: nothing left to choose. */
+.offer-page .cleaner-option:has(input:disabled) {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.offer-page :is(.cleaner-option, .offer-terms__automatic) input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--cf-brand);
+}
+
 @media (max-width: 719px) {
+  /* One block with the tab bar, which is 61 px plus its safe area. */
+  .action-bar {
+    bottom: calc(61px + max(6px, env(safe-area-inset-bottom)));
+    gap: 6px;
+    /* At the end of the page it still touches the tab bar: takes back the space the shell leaves there. */
+    margin: 0 -16px calc(max(6px, env(safe-area-inset-bottom)) - env(safe-area-inset-bottom) - 35px);
+    border-width: 1px 0 0;
+    border-radius: 0;
+    padding: 8px 16px 10px;
+    background: var(--cf-surface);
+    box-shadow: none;
+  }
+
+  .action-bar > * {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+
   .form-page .cleaning-form__group,
   .form-page .property-rates,
   .form-page__card,

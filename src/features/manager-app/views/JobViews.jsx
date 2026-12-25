@@ -80,11 +80,13 @@ export function JobViews({
   returnToCleanerDetail,
   returnToCleanerAgenda,
   returnToWeeklyClose,
+  showPayouts,
   showOfferCleaners,
   refreshJobOffers,
   refreshJobIssues,
   refreshChecklistRun,
   refreshWorkedTime,
+  retryTeam,
   createAndOpenChecklistRun,
   openChecklistRun,
   refreshChecklistCapability,
@@ -267,6 +269,7 @@ export function JobViews({
             cleaner: returnToCleanerDetail,
             "cleaner-agenda": returnToCleanerAgenda,
             "weekly-close": returnToWeeklyClose,
+            payouts: showPayouts,
             "paste-schedule": showPasteSchedule,
             "new-job": leaveNewJob,
           }[jobDetailOrigin] ?? returnToJobs}
@@ -275,6 +278,7 @@ export function JobViews({
           onRefreshIssues={refreshJobIssues}
           onRefreshChecklistRun={refreshChecklistRun}
           onRefreshWorkedTime={refreshWorkedTime}
+          onRetryTeam={retryTeam}
           onCreateChecklistRun={createAndOpenChecklistRun}
           onOpenChecklistRun={openChecklistRun}
           onRefreshChecklistCapability={refreshChecklistCapability}

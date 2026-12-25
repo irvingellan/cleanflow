@@ -118,20 +118,20 @@ export async function createScenarioJob(page, fixture) {
   await page.getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: "Jobs" }).click();
   await expect(page.getByRole("heading", { name: "Cleaning jobs" })).toBeVisible();
-  await page.getByRole("region", { name: "Cleaning jobs" }).getByRole("button", { name: "New service" }).click();
+  await page.getByRole("region", { name: "Cleaning jobs" }).getByRole("button", { name: "New job" }).click();
   const form = page.locator(".cleaning-form");
   await expect(form).toBeVisible();
   await form.getByRole("searchbox").fill(fixture.propertyName);
   await form.getByRole("combobox", { name: "Property" }).selectOption(fixture.propertyId);
   await expect(form.getByRole("textbox", { name: "Client" })).toHaveValue(fixture.clientName);
   await expect(form.getByRole("spinbutton", { name: "Client price" })).toHaveValue("250");
-  await expect(form.getByRole("spinbutton", { name: "Cleaner payout" })).toHaveValue("150");
+  await expect(form.getByRole("spinbutton", { name: "Cleaner pay" })).toHaveValue("150");
   const scheduledDate = futureDateKey(7);
   const scheduledStart = "10:30";
   await form.getByRole("textbox", { name: "Date" }).fill(scheduledDate);
   await form.getByRole("textbox", { name: "Scheduled time" }).fill(scheduledStart);
   await form.getByRole("textbox", { name: "Notes" }).fill(fixture.runLabel);
-  await form.getByRole("button", { name: "Create cleaning" }).click();
+  await form.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { name: fixture.propertyName })).toBeVisible();
   const jobs = await fixture.orgRef.collection("jobs").where("propertyId", "==", fixture.propertyId).get();
   expect(jobs.size).toBe(1);

@@ -45,7 +45,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 describe("manager cleaner selection context", () => {
   it("orders cleaners by recent house history and keeps a same-day job selectable", async () => {
     render(page({ onSent: vi.fn() }));
-    const scheduled = await screen.findByText("Already scheduled that day · 08:30 · This same house; Time not set · Other example");
+    const scheduled = await screen.findByText("Already scheduled that day · 8:30 AM · This same house; Time not set · Other example");
     expect(scheduled).toBeVisible();
     expect(screen.getByText("Cleaned here 3 times in recent history · Last: Nov 1, 2026")).toBeVisible();
     expect(checkboxOrder()).toEqual(["Riley Demo", "Taylor Demo", "Alex Demo"]);
@@ -79,7 +79,7 @@ describe("manager cleaner selection context", () => {
     expect(screen.getByRole("checkbox", { name: "Taylor Demo" })).not.toBeChecked();
     fireEvent.click(reveal);
     expect(reveal).toHaveAttribute("aria-expanded", "true");
-    const blocked = await screen.findByRole("checkbox", { name: "Riley Demo", description: /Unavailable this day.*9:00 AM–12:00 PM/ });
+    const blocked = await screen.findByRole("checkbox", { name: "Riley Demo", description: /Unavailable this day.*9:00\u00a0AM–12:00\u00a0PM/ });
     expect(screen.getAllByRole("checkbox").filter(input => input.getAttribute("aria-label")).map(input => input.getAttribute("aria-label")))
       .toEqual(["Taylor Demo", "Riley Demo", "Alex Demo"]);
     expect(blocked).toBeEnabled();
@@ -154,7 +154,7 @@ describe("manager cleaner selection context", () => {
     context.byCleanerId.other.unavailability = { state: "unknown", periods: [{ startTime: "13:30", endTime: "15:00" }] };
     mocks.context.mockResolvedValueOnce(context).mockResolvedValueOnce(result());
     const { rerender } = render(page());
-    const affected = await screen.findByRole("checkbox", { name: "Taylor Demo", description: /Possible time conflict.*1:30 PM–3:00 PM/ });
+    const affected = await screen.findByRole("checkbox", { name: "Taylor Demo", description: /Possible time conflict.*1:30\u00a0PM–3:00\u00a0PM/ });
     expect(screen.queryByRole("button", { name: /Show .*unavailable cleaner/ })).toBeNull();
     fireEvent.click(affected);
     expect(screen.getByText("Check the time with Taylor Demo before confirming.")).toBeVisible();

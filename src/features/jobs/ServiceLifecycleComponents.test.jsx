@@ -19,14 +19,15 @@ beforeEach(() => localStorage.removeItem("cleanflow-language"));
 describe("service lifecycle presentation components", () => {
   it("renders exactly five labelled stages, only one current step, and no interactive domain controls", () => {
     renderPresentation({ job: { operationalStatus: "IN_PROGRESS" }, checklistRun: null, capability: { state: "NONE" } });
-    const rail = screen.getByRole("region", { name: "Service progress" });
+    const rail = screen.getByRole("region", { name: "Job progress" });
     expect(within(rail).getAllByRole("listitem")).toHaveLength(5);
     const current = rail.querySelectorAll('[aria-current="step"]');
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveTextContent("In progress");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText("No checklist created")).toBeVisible();
-    expect(screen.getByText("No link issued")).toBeVisible();
+    // No checklist, no link: a line about it would only repeat the news.
+    expect(screen.queryByText("Cleaner link")).not.toBeInTheDocument();
     expect(rail.querySelector(".service-lifecycle__marker")).toBeNull();
     expect(rail.querySelector(".service-lifecycle__stage-state")).toBeNull();
     expect(within(rail).queryByText("Current")).not.toBeInTheDocument();
@@ -35,7 +36,7 @@ describe("service lifecycle presentation components", () => {
 
   it("describes skipped, unknown past, completed, current and future states accessibly without fake checks", () => {
     const { rerender } = renderPresentation({ job: { operationalStatus: "ASSIGNED" }, offers: [], checklistRun: null });
-    const rail = screen.getByRole("region", { name: "Service progress" });
+    const rail = screen.getByRole("region", { name: "Job progress" });
     expect(within(rail).getByRole("listitem", { name: "Unassigned: Completed stage" })).toHaveClass("service-lifecycle__stage--completed");
     expect(within(rail).getByRole("listitem", { name: "Offered: Not used" })).toHaveClass("service-lifecycle__stage--skipped");
     expect(within(rail).getByRole("listitem", { name: "Assigned: Current" })).toHaveAttribute("aria-current", "step");
@@ -49,7 +50,7 @@ describe("service lifecycle presentation components", () => {
 
   it("draws the stages as plain segments: the words are the labels, never a typed symbol", () => {
     renderPresentation({ job: { operationalStatus: "IN_PROGRESS" }, offers: [], checklistRun: null });
-    const rail = screen.getByRole("region", { name: "Service progress" });
+    const rail = screen.getByRole("region", { name: "Job progress" });
     expect(within(rail).getAllByRole("listitem").map((stage) => stage.textContent))
       .toEqual(["Unassigned", "Offered", "Assigned", "In progress", "Completed"]);
   });
@@ -86,7 +87,10 @@ describe("service lifecycle presentation components", () => {
     const bar = screen.getByRole("progressbar", { name: "Saved checklist answers" });
     expect(bar).toHaveAttribute("aria-valuenow", "39");
     expect(bar).toHaveAttribute("aria-valuetext", "7 of 18 items saved");
-    expect(document.querySelector("time")).toHaveAttribute("datetime", "2026-10-03T14:36:00.000Z");
+    const saved = document.querySelector("time");
+    expect(saved).toHaveAttribute("datetime", "2026-10-03T14:36:00.000Z");
+    // With the day: this page is also read long after the cleaning.
+    expect(saved).toHaveTextContent(/^Oct 3, 2026, \d{1,2}:36 [AP]M$/);
   });
 
   it("never forces a READY Run to 100% or describes missing photos as confirmed evidence", () => {
@@ -103,7 +107,7 @@ describe("service lifecycle presentation components", () => {
 
   it.each([
     ["ASSIGNED", "Stale · needs attention", true],
-    ["COMPLETED", "Closed with the service", false],
+    ["COMPLETED", "Closed with the job", false],
   ])("warns about an old link only while the service is open: %s", (operationalStatus, text, isWarning) => {
     renderPresentation({ job: { operationalStatus }, capability: { state: "STALE" }, checklistRun: { status: "DRAFT" } });
     expect(screen.getByText(text).classList.contains("service-checklist-summary__warning")).toBe(isWarning);
@@ -119,7 +123,7 @@ describe("service lifecycle presentation components", () => {
   });
 
   it.each([
-    ["en", "Service progress", "Draft", "0 of 18 items saved", "No link issued"],
+    ["en", "Job progress", "Draft", "0 of 18 items saved", "No link issued"],
     ["pt", "Progresso do serviço", "Rascunho", "0 de 18 itens salvos", "Nenhum link emitido"],
     ["es", "Progreso del servicio", "Borrador", "0 de 18 elementos guardados", "No se ha emitido un enlace"],
   ])("renders saved zero with complete %s labels", (language, region, state, saved, link) => {

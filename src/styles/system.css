@@ -258,13 +258,19 @@ input[type="radio"] {
   font-weight: 600;
 }
 
+/* Safari keeps a native select 26 px tall whatever its min-height says. The chevron takes the
+ * text colour, so it needs no second picture for the dark theme. */
 .language-selector {
-  min-height: 40px;
+  appearance: none;
+  min-height: 44px;
   border: 1px solid var(--cf-border-input);
   border-radius: 10px;
   padding: 0 30px 0 12px;
   color: var(--cf-text);
-  background-color: var(--cf-surface);
+  background:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%) right 17px center / 5px 5px no-repeat,
+    linear-gradient(135deg, currentcolor 50%, transparent 50%) right 12px center / 5px 5px no-repeat,
+    var(--cf-surface);
   font-size: var(--cf-text-sm);
   font-weight: 600;
 }

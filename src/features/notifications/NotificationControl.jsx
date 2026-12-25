@@ -1,15 +1,50 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import {
   enablePushNotifications,
+  getCachedFcmRegistrationState,
   getPushChannelDiagnostics,
   refreshPushNotifications,
   testCurrentDeviceNotifications,
 } from "./notificationService.js";
 import { reportCurrentManagerNotificationHealth } from "./notificationHealthReporter.js";
 
+// What the row says in each state, and the one thing that can be done about it.
+const states = {
+  checking: { label: "notifications.checking" },
+  unavailable: { label: "notifications.unavailable", note: "notifications.currentDeviceUnsupported", action: "notifications.checkAgain" },
+  denied: { label: "notifications.denied", note: "notifications.deniedGuidance", action: "notifications.checkAgain" },
+  ready: { label: "notifications.off", action: "notifications.enable" },
+  enabling: { label: "notifications.enabling", action: "notifications.enable" },
+  enabled: { label: "notifications.enabled", action: "notifications.currentDeviceTest" },
+  incomplete: { label: "notifications.incomplete", action: "notifications.finish" },
+  error: { label: "notifications.error", action: "common.retry" },
+};
+
+const stateAfterTest = {
+  "fcm-accepted": "enabled",
+  "permission-blocked": "denied",
+  "permission-default": "ready",
+  unsupported: "unavailable",
+  "registration-failed": "error",
+  "fcm-rejected": "error",
+  unauthorized: "error",
+};
+
+const testResults = {
+  "permission-default": "notifications.currentDevicePermissionDefault",
+  "registration-failed": "notifications.currentDeviceRegistrationFailed",
+  "fcm-rejected": "notifications.currentDeviceRejected",
+  "fcm-accepted": "notifications.currentDeviceAccepted",
+  unknown: "notifications.currentDeviceUnknown",
+  cooldown: "notifications.currentDeviceCooldown",
+  unauthorized: "notifications.currentDeviceUnauthorized",
+};
+
+/** Notifications of this device in one row of the account panel. */
 export function NotificationControl({ userId }) {
+  const rowId = useId();
   const { language, translate } = useTranslation();
   const [state, setState] = useState("checking");
   const [testResult, setTestResult] = useState(null);
@@ -120,7 +155,9 @@ export function NotificationControl({ userId }) {
 
     try {
       const result = await enablePushNotifications({ userId });
-      if (isCurrentAction(operation)) setState(result.state);
+      if (!isCurrentAction(operation)) return;
+      setState(result.state);
+      if (result.state === "ready") setTestResult("permission-default");
     } catch {
       if (isCurrentAction(operation)) setState("error");
     } finally {
@@ -148,93 +185,56 @@ export function NotificationControl({ userId }) {
     }
   }
 
+  /** Sends a test. On a device that is not on yet, this is also the way to recover it. */
   async function testNotifications() {
     const operation = beginAction();
     if (operation === null) return;
+    const wasOn = state === "enabled";
     setTestResult(null);
-    setIsTesting(true);
+    if (wasOn) setIsTesting(true);
+    else setState("enabling");
 
     try {
       // Invoke directly from the click: the service must retain the permission user gesture.
       const result = await testCurrentDeviceNotifications();
       if (!isCurrentAction(operation)) return;
       setTestResult(result.state);
-      if (result.state === "fcm-accepted") setState("enabled");
-      if (result.state === "permission-blocked") setState("denied");
-      if (result.state === "permission-default") setState("ready");
-      if (result.state === "unsupported") setState("unavailable");
-      if (result.state === "registration-failed" || result.state === "fcm-rejected") setState("error");
-      if (result.state === "unauthorized" || (state === "checking" && ["unknown", "cooldown"].includes(result.state))) {
-        setState("error");
-      }
+      // A test with no clear answer still leaves the device on, if it got to register.
+      setState(stateAfterTest[result.state] || (getCachedFcmRegistrationState() === "registered" ? "enabled" : "error"));
     } catch {
-      if (isCurrentAction(operation)) {
-        setTestResult("unknown");
-        if (state === "checking") setState("error");
-      }
+      if (!isCurrentAction(operation)) return;
+      setTestResult("unknown");
+      if (!wasOn) setState("error");
     } finally {
       finishAction(operation);
     }
   }
 
-  const status = {
-    checking: { label: "notifications.checking", disabled: true },
-    unavailable: { label: "notifications.unavailable", disabled: true },
-    denied: { label: "notifications.denied", disabled: true },
-    ready: { label: "notifications.enable", disabled: false },
-    enabling: { label: "notifications.enabling", disabled: true },
-    enabled: { label: "notifications.enabled", disabled: true },
-    incomplete: { label: "notifications.incomplete", disabled: false },
-    error: { label: "notifications.error", disabled: false },
-  }[state];
-  const resultLabel = {
-    "permission-blocked": "notifications.currentDevicePermissionBlocked",
-    "permission-default": "notifications.currentDevicePermissionDefault",
-    unsupported: "notifications.currentDeviceUnsupported",
-    "registration-failed": "notifications.currentDeviceRegistrationFailed",
-    "fcm-rejected": "notifications.currentDeviceRejected",
-    "fcm-accepted": "notifications.currentDeviceAccepted",
-    unknown: "notifications.currentDeviceUnknown",
-    cooldown: "notifications.currentDeviceCooldown",
-    unauthorized: "notifications.currentDeviceUnauthorized",
-  }[testResult];
+  const { label, note, action } = states[state];
+  // The first tap turns them on. After a failure, the next one goes through the
+  // test: it asks for the permission right from the tap and renews a stale registration.
+  const run = note ? recheckNotifications
+    : state === "ready" && !testResult ? enableNotifications
+      : testNotifications;
+  const noteLabel = note || testResults[testResult];
 
   return (
-    <div className="notification-control__group">
-      <button
-        className={`notification-control notification-control--${state}`}
-        type="button"
-        disabled={status.disabled || isActionPending}
-        aria-label={translate(status.label)}
-        title={translate(status.label)}
-        onClick={enableNotifications}
-      >
-        <Icon name="bell" />
-        <span className="notification-control__label">{translate(status.label)}</span>
-      </button>
-      <button
-        className="notification-control notification-control__test"
-        type="button"
-        disabled={isActionPending}
-        aria-busy={isTesting}
-        onClick={testNotifications}
-      >
-        <Icon name="bell" />
-        <span>{translate(isTesting ? "notifications.currentDeviceTesting" : "notifications.currentDeviceTest")}</span>
-      </button>
-      {resultLabel && (
-        <p className="notification-control__result" role="status">
-          {translate(resultLabel)}
-        </p>
-      )}
-      {state === "denied" && (
-        <div className="notification-control__recovery" role="status">
-          <span>{translate("notifications.deniedGuidance")}</span>
-          <button type="button" disabled={isActionPending} onClick={recheckNotifications}>
-            {translate("notifications.checkAgain")}
+    <div className="notification-control">
+      <div className="cf-field-row">
+        <span>
+          <Icon name="bell" size={20} />
+          <span id={rowId}>
+            {translate("shell.notifications")} <small role="status">{translate(label)}</small>
+          </span>
+        </span>
+        {action && (
+          <button className="button button--small" type="button" aria-describedby={rowId} aria-busy={isTesting}
+            disabled={isActionPending} onClick={run}>
+            {translate(isTesting ? "notifications.currentDeviceTesting" : action)}
           </button>
-        </div>
-      )}
+        )}
+      </div>
+      {noteLabel && <p className="notification-control__note" role="status">{translate(noteLabel)}</p>}
     </div>
   );
 }

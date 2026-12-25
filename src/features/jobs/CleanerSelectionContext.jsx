@@ -74,7 +74,7 @@ function cleanerContextLabels(cleanerId, context, language) {
   if (entry.sameDayServices.length) {
     const services = entry.sameDayServices.map(({ start, propertyName, atThisHouse }) => {
       const place = atThisHouse ? t("thisHouse") : propertyName;
-      return [start ?? t("timeNotSet"), place].filter(Boolean).join(" · ");
+      return [formatServiceTime(start, language) ?? t("timeNotSet"), place].filter(Boolean).join(" · ");
     });
     labels.push({ type: "schedule", text: `${t("scheduled")} · ${services.join("; ")}` });
   }

@@ -61,7 +61,7 @@ describe("the manager's availability section on a cleaner profile", () => {
     expect(section.getByText("No periods added.")).toBeVisible();
   });
 
-  it.each([["pt", "Dias indisponíveis", "Nenhum período adicionado."], ["es", "Días no disponibles", "No hay períodos añadidos."]])(
+  it.each([["pt", "Dias indisponíveis", "Nenhum período adicionado."], ["es", "Días no disponibles", "No hay períodos agregados."]])(
     "uses the manager's %s language", async (language, title, empty) => {
       window.localStorage.setItem("cleanflow-language", language);
       managerAvailabilityForCleaner.mockReturnValue({ list: async () => ({ blocks: [] }) });

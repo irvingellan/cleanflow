@@ -3,7 +3,7 @@ import { bringIntoView } from "../../components/bringIntoView.js";
 import { Icon } from "../../components/Icon.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { BackButton, DetailItem, StateCard } from "../../components/UiPrimitives.jsx";
-import { formatDate, formatOperationalStatus } from "../../lib/presentation.js";
+import { formatCreatedAt, formatDate, formatOperationalStatus } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { formatChecklistInventoryAnswer, withChecklistInventoryMessages } from "../../i18n/checklistInventoryMessages.js";
 import { correctChecklistAnswer, getChecklistEvidence, setReportPhotoVisibility } from "./checklistRunService.js";
@@ -14,18 +14,6 @@ import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
 import { withServiceTypeChecklistMessages } from "./serviceTypeChecklistMessages.js";
 
 const attentionNameLimit = 6;
-
-function formatRunCreatedAt(value, language) {
-  if (!value) return null;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return new Intl.DateTimeFormat(
-    { en: "en-US", pt: "pt-BR", es: "es-ES" }[language] || "en-US",
-    { dateStyle: "medium", timeStyle: "short" },
-  ).format(date);
-}
 
 function assignedCleanerDisplayName(job, assignments, fallback) {
   const assignmentNames = (assignments || [])
@@ -102,15 +90,15 @@ export function ChecklistRunDetail({
 }) {
   const { language, translate: baseTranslate } = useTranslation();
   const translate = withServiceTypeChecklistMessages(withChecklistInventoryMessages(baseTranslate, language), language);
-  const createdAt = formatRunCreatedAt(checklistRun.createdAt, language);
+  const createdAt = formatCreatedAt(checklistRun.createdAt, language);
   const requiredPhotoTypes = checklistRun.requiredPhotoTypes || [];
   const requiredPhotoCount = Number.isInteger(checklistRun.requiredPhotoCount)
     ? checklistRun.requiredPhotoCount
     : requiredPhotoTypes.length;
   const draft = checklistRun.draft;
-  const lastSavedAt = formatRunCreatedAt(draft?.lastSavedAt, language);
-  const readyForReviewAt = formatRunCreatedAt(checklistRun.readyForReviewAt, language);
-  const abandonedAt = formatRunCreatedAt(checklistRun.abandonedAt, language);
+  const lastSavedAt = formatCreatedAt(draft?.lastSavedAt, language);
+  const readyForReviewAt = formatCreatedAt(checklistRun.readyForReviewAt, language);
+  const abandonedAt = formatCreatedAt(checklistRun.abandonedAt, language);
   const isDraft = checklistRun.status === "DRAFT";
   const isReadyForReview = checklistRun.status === "READY_FOR_REVIEW";
   const isAbandoned = checklistRun.status === "ABANDONED";

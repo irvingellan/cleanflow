@@ -139,7 +139,7 @@ export function CreateCleaningForm({
       <BackButton onClick={onBack} />
 
       <h2 id="create-cleaning-title" className="panel__title">
-        {translate("jobs.create")}
+        {translate("jobs.newService")}
       </h2>
       {!property && onPasteSchedule && (
         <p className="form-page__shortcut">

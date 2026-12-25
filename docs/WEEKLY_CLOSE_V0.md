@@ -3,14 +3,14 @@
 Issue #56. The original preview was selectively ported from `6d2de2b`
 onto the then-current main `ff14c2b`.
 Preview route: `/weekly-close-preview`, behind existing manager authorization,
-reachable from the read-only Preview entry in Payouts. Back clears the route;
+reachable from **Weekly close** in Payouts. Back clears the route;
 refresh/deep-link preserves the view and Payouts navigation.
 No mutation, invoice generation, payout editing or migration.
 
 ## Service periods and client selection
 
-Open **Weekly close · Preview** from Payouts. The initial view and the two week
-shortcuts use Monday–Sunday in America/Los_Angeles. The date fields also accept
+Open **Weekly close** from Payouts. The initial view, the arrows that step one
+week and **This week** use Monday–Sunday in America/Los_Angeles. **Choose dates** also accepts
 an explicit inclusive interval of one to 31 days. Dates apply together to avoid
 running intermediate queries while the manager is changing a period. Choose a
 client from the eligible services returned by that read to narrow the figures

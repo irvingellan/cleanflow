@@ -1,0 +1,24 @@
+.money-input {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* Drawn, not written: it stays out of the field's name and of what a screen reader says. */
+.money-input::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  color: var(--cf-text-secondary);
+  font-weight: 400;
+  content: "$";
+  content: "$" / "";
+  pointer-events: none;
+}
+
+.money-input input:not([hidden]):not([type="hidden"]) {
+  width: 100%;
+  padding-left: 32px;
+}

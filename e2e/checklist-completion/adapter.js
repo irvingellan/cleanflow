@@ -60,4 +60,12 @@ export async function uploadPublicChecklistEvidence({ token, requirementId, file
   data.checklist.evidence = [{ requirementId, contentType: file.type, sizeBytes: file.size }]; persist(token);
   return { evidence: structuredClone(data.checklist.evidence) };
 }
+export async function removePublicChecklistEvidence({ token, evidenceId }) {
+  await pause(250);
+  const data = record(token);
+  if (data.checklist.status !== 'DRAFT') throw { code: 'checklist_photo_unavailable' };
+  data.checklist.evidence = data.checklist.evidence.filter((item) => item.evidenceId !== evidenceId);
+  data.checklist.evidenceRevision = (data.checklist.evidenceRevision || 0) + 1; persist(token);
+  return { removed: true, evidence: structuredClone(data.checklist.evidence), evidenceRevision: data.checklist.evidenceRevision };
+}
 export function publicChecklistEvidenceUrl() { return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1sAAAAASUVORK5CYII='; }

@@ -58,7 +58,7 @@ describe("reading", () => {
     expect(row("Casa Verde")).toHaveTextContent("Deep cleaning");
     // A price nobody saved is never shown as zero.
     expect(row("Casa Verde")).toHaveTextContent("Client not set · Cleaner not set");
-    expect(await screen.findByRole("button", { name: "Create 2 services" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Create 2 jobs" })).toBeEnabled();
   });
 
   it("does not end a sentence twice after an abbreviated month", () => {
@@ -81,7 +81,7 @@ describe("reading", () => {
   it("says when nothing was found and how to write it", () => {
     open();
     type("bom dia!");
-    expect(screen.getByText("No service was found in this text.")).toBeVisible();
+    expect(screen.getByText("No job was found in this text.")).toBeVisible();
   });
 
   it("lists the lines it did not use", () => {
@@ -99,7 +99,7 @@ describe("reading", () => {
     expect(screen.getByRole("button", { name: "Checking the schedule…" })).toBeDisabled();
     await waitFor(() => expect(service.getServicePeriodJobs).toHaveBeenCalled());
     await act(async () => answer(agenda()));
-    expect(screen.getByRole("button", { name: "Create 1 service" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Create 1 job" })).toBeEnabled();
   });
 });
 
@@ -109,7 +109,7 @@ describe("answering", () => {
     type("Loft 28/12");
     fireEvent.click(within(row("Loft")).getByRole("button", { name: "Loft 2" }));
     expect(row("Loft 2")).toBeVisible();
-    expect(await screen.findByRole("button", { name: "Create 1 service" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Create 1 job" })).toBeEnabled();
   });
 
   it("lets her pick an unknown house from the list", () => {
@@ -144,7 +144,7 @@ describe("answering", () => {
     fireEvent.click(within(row("Beach House")).getByRole("button", { name: "Edit Beach House" }));
     fireEvent.change(within(row("Beach House")).getByLabelText("Scheduled time"), { target: { value: "09:30" } });
     expect(row("Beach House")).toHaveTextContent("9:30 AM");
-    fireEvent.click(await screen.findByRole("button", { name: "Create 1 service" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create 1 job" }));
     await waitFor(() => expect(service.createJob).toHaveBeenCalledWith(expect.objectContaining({ propertyId: "beach", scheduledStart: "09:30", notes: "" })));
   });
 });
@@ -160,7 +160,7 @@ describe("what is already scheduled", () => {
     expect(row("Beach House")).toHaveTextContent("It is scheduled for 9:00 AM.");
     expect(within(row("Beach House")).getByRole("checkbox")).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Mark what to create" })).toBeDisabled();
-    fireEvent.click(within(row("Beach House")).getByRole("button", { name: "Open service" }));
+    fireEvent.click(within(row("Beach House")).getByRole("button", { name: "Open job" }));
     expect(callbacks.onOpenJob).toHaveBeenCalledExactlyOnceWith(existing);
   });
 
@@ -172,7 +172,7 @@ describe("what is already scheduled", () => {
     expect(screen.queryByRole("button", { name: /^Create/ })).not.toBeInTheDocument();
     service.getServicePeriodJobs.mockResolvedValue(agenda());
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("button", { name: "Create 1 service" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Create 1 job" })).toBeEnabled();
   });
 });
 
@@ -180,9 +180,9 @@ describe("creating", () => {
   it("creates, says nobody was notified, and leads to the next step", async () => {
     open();
     type("Beach House 28/12\nLoft 2 29/12");
-    fireEvent.click(await screen.findByRole("button", { name: "Create 2 services" }));
-    expect(await screen.findByRole("heading", { name: "2 services created" })).toBeVisible();
-    expect(screen.getByText("No cleaner was notified. 2 services still need a cleaner.")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Create 2 jobs" }));
+    expect(await screen.findByRole("heading", { name: "2 jobs created" })).toBeVisible();
+    expect(screen.getByText("No cleaner was notified. 2 jobs still need a cleaner.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Open Loft 2" }));
     expect(callbacks.onOpenJob).toHaveBeenLastCalledWith(expect.objectContaining({ id: "new-loft2" }));
     fireEvent.click(screen.getByRole("button", { name: "Choose cleaners" }));
@@ -194,8 +194,8 @@ describe("creating", () => {
     try {
       open();
       type("Beach House 28/12");
-      fireEvent.click(await screen.findByRole("button", { name: "Create 1 service" }));
-      const title = await screen.findByRole("heading", { name: "1 service created" });
+      fireEvent.click(await screen.findByRole("button", { name: "Create 1 job" }));
+      const title = await screen.findByRole("heading", { name: "1 job created" });
       expect(title).toHaveFocus();
       expect(Element.prototype.scrollIntoView.mock.contexts).toContain(title);
     } finally {
@@ -207,16 +207,16 @@ describe("creating", () => {
     const draft = { current: null };
     const first = open({ draft });
     type("Beach House 28/12\nLoft 2 29/12");
-    fireEvent.click(await screen.findByRole("button", { name: "Create 2 services" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create 2 jobs" }));
     fireEvent.click(await screen.findByRole("button", { name: "Open Beach House" }));
     first.unmount();
 
     const [beach, loft] = await Promise.all(service.createJob.mock.results.map(({ value }) => value));
     service.getServicePeriodJobs.mockResolvedValue(agenda([{ ...beach, operationalStatus: "ASSIGNED" }, loft]));
     open({ draft });
-    expect(screen.getByRole("heading", { name: "2 services created" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "2 jobs created" })).toBeVisible();
     expect(await screen.findByText("Assigned")).toBeVisible();
-    expect(screen.getByText("1 service still needs a cleaner.")).toBeVisible();
+    expect(screen.getByText("1 job still needs a cleaner.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     callbacks.onOpenJob.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Choose cleaners" }));
@@ -226,7 +226,7 @@ describe("creating", () => {
   it("starts another text after everything was created", async () => {
     open();
     type("Beach House 28/12");
-    fireEvent.click(await screen.findByRole("button", { name: "Create 1 service" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create 1 job" }));
     fireEvent.click(await screen.findByRole("button", { name: "Paste another text" }));
     expect(field()).toHaveValue("");
   });
@@ -234,9 +234,9 @@ describe("creating", () => {
   it("can be undone at once", async () => {
     open();
     type("Beach House 28/12");
-    fireEvent.click(await screen.findByRole("button", { name: "Create 1 service" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create 1 job" }));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    expect(await screen.findByText("Undone. The services left the schedule.")).toBeVisible();
+    expect(await screen.findByText("Undone. The jobs left the schedule.")).toBeVisible();
     expect(service.archiveJob).toHaveBeenCalledExactlyOnceWith("new-beach", "manager-1", { reason: "MISTAKE_OR_DUPLICATE" });
     expect(row("Beach House")).toBeVisible();
   });
@@ -244,7 +244,7 @@ describe("creating", () => {
   it("goes back to what still needs attention", async () => {
     open();
     type("Beach House 28/12\nLoft 29/12");
-    fireEvent.click(await screen.findByRole("button", { name: "Create 1 service" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create 1 job" }));
     expect(await screen.findByText("1 other in the text was not created.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Back to the list" }));
     expect(within(row("Beach House")).getByText("Already scheduled")).toBeVisible();

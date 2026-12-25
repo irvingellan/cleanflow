@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { RecordEditButton, RecordPage, RecordServiceRow } from "../../components/RecordPage.jsx";
+import { RecordEditButton, RecordPage } from "../../components/RecordPage.jsx";
 import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatPrice } from "../../lib/presentation.js";
 import { AvailabilityPanel } from "../availability/AvailabilityPanel.jsx";
 import { availabilityMessage } from "../availability/availabilityMessages.js";
 import { managerAvailabilityForCleaner } from "../availability/managerAvailabilityService.js";
 import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { cleanerHistoryPay } from "../jobs/jobCompatibility.js";
 import { getCleanerJobHistory } from "../jobs/jobService.js";
+import { RecordServiceRow } from "../jobs/RecordServiceRow.jsx";
 import {
   cleanerTeamTypeLabel,
   paymentMethodLabel,
@@ -22,9 +22,6 @@ export function CleanerDetail({ cleaner, onBack, onEdit, onOpenJob, onSaveDataPr
   const [history, setHistory] = useState(null);
   const [hasHistoryError, setHasHistoryError] = useState(false);
   const cleanerName = cleaner.name || translate("common.notProvided");
-  const cleanerStatus = cleaner.active === false
-    ? translate("common.inactive")
-    : translate("common.active");
 
   useEffect(() => {
     let isCurrent = true;
@@ -56,8 +53,6 @@ export function CleanerDetail({ cleaner, onBack, onEdit, onOpenJob, onSaveDataPr
     <RecordPage
       titleId="cleaner-detail-title"
       title={cleanerName}
-      status={cleanerStatus}
-      isActive={cleaner.active !== false}
       record={cleaner}
       onBack={onBack}
       onSaveDataProvenance={onSaveDataProvenance}
@@ -154,7 +149,7 @@ function CleanerOperationalHistory({ cleanerId, history, hasError, onOpenJob }) 
         {history && history.upcomingJobs.length > 0 && (
           <div className="property-history-list">
             {history.upcomingJobs.map((job) => (
-              <CleanerHistoryJob key={job.id} cleanerId={cleanerId} job={job} onOpen={onOpenJob} />
+              <CleanerHistoryJob key={job.id} cleanerId={cleanerId} job={job} usualStatus="ASSIGNED" onOpen={onOpenJob} />
             ))}
           </div>
         )}
@@ -170,7 +165,7 @@ function CleanerOperationalHistory({ cleanerId, history, hasError, onOpenJob }) 
         {history && history.recentJobs.length > 0 && (
           <div className="property-history-list">
             {history.recentJobs.map((job) => (
-              <CleanerHistoryJob key={job.id} cleanerId={cleanerId} job={job} onOpen={onOpenJob} />
+              <CleanerHistoryJob key={job.id} cleanerId={cleanerId} job={job} usualStatus="COMPLETED" onOpen={onOpenJob} />
             ))}
           </div>
         )}
@@ -179,15 +174,17 @@ function CleanerOperationalHistory({ cleanerId, history, hasError, onOpenJob }) 
   );
 }
 
-function CleanerHistoryJob({ job, cleanerId, onOpen }) {
-  const pay = cleanerHistoryPay(job, cleanerId);
-  const { language, translate } = useTranslation();
+function CleanerHistoryJob({ job, cleanerId, usualStatus, onOpen }) {
+  const { translate } = useTranslation();
 
   return (
     <RecordServiceRow
       job={job}
-      lines={[job.propertyName || translate("properties.unnamed")]}
-      amount={pay !== null && `${translate("jobs.cleanerPayout")}: ${formatPrice(pay, translate, language)}`}
+      who={[job.propertyName || translate("properties.unnamed")]}
+      amount={cleanerHistoryPay(job, cleanerId)}
+      amountLabel={translate("jobs.cleanerPayout")}
+      isAmountObvious
+      usualStatus={usualStatus}
       onOpen={onOpen}
     />
   );
