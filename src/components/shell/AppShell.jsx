@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { BrandMark } from "../BrandMark.jsx";
 import { Icon } from "../Icon.jsx";
 import { scrollPageToTop } from "./pageScroll.js";
 import { ScreenStage } from "./ScreenStage.jsx";
@@ -11,7 +12,7 @@ export const compactShellQuery = "(max-width: 719px)";
  * Manager application shell. Presentation only: every destination and control
  * arrives as props with the existing handlers; the shell owns no business state.
  *
- * - ≥1100 px: forest sidebar with labels.
+ * - ≥1100 px: sea-green sidebar with labels.
  * - 720–1099 px: the same sidebar as an icon rail with short labels.
  * - <720 px: top bar + bottom tabs (first destinations) + "More" sheet.
  * Only one navigation landmark is rendered at a time.
@@ -139,7 +140,7 @@ export function AppShell({
       {!isCompact && (
         <aside className="cf-sidebar">
           <div className="cf-brand">
-            <span className="cf-brand__mark" aria-hidden="true"><Icon name="broom" size={18} /></span>
+            <BrandMark />
             <h1 id="page-title" className="cf-brand__name">{brandName}</h1>
           </div>
           {primaryAction && (
@@ -173,7 +174,7 @@ export function AppShell({
       {isCompact && (
         <header className="cf-topbar">
           <div className="cf-brand">
-            <span className="cf-brand__mark" aria-hidden="true"><Icon name="broom" size={16} /></span>
+            <BrandMark />
             <h1 id="page-title" className="cf-brand__name">{brandName}</h1>
           </div>
           <div className="cf-topbar__actions">

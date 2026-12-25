@@ -213,7 +213,7 @@ const M = {
   "hb.onb.schedule.empty": ["Nenhuma limpeza confirmada ainda. Quando a gerente confirmar, ela aparece aqui sozinha.", "No confirmed cleanings yet. When the manager confirms one, it appears here on its own.", "Aún no hay limpiezas confirmadas. Aparecen solas cuando la gerente confirma."],
   "hb.onb.reopen.title": ["Para abrir de novo", "To open it again", "Para abrir de nuevo"],
   "hb.onb.reopen.link": ["Abra pelo mesmo link que você recebeu da gerente. Você continua conectada.", "Open the same link the manager sent you. You stay signed in.", "Abra el mismo enlace que le envió la gerente. Sigue conectada."],
-  "hb.onb.reopen.body": ["Procure o ícone CleanFlow na tela inicial do celular. Você continua conectada.", "Look for the CleanFlow icon on your Home Screen. You stay signed in.", "Busque el ícono CleanFlow en la pantalla de inicio. Sigue conectada."],
+  "hb.onb.reopen.body": ["Procure o ícone “Minha agenda” na tela inicial do celular. Você continua conectada.", "Look for the “Minha agenda” icon on your Home Screen. You stay signed in.", "Busque el ícono “Minha agenda” en la pantalla de inicio. Sigue conectada."],
 };
 
 export const hubLanguages = ["pt", "en", "es"];

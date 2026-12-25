@@ -32,8 +32,8 @@ roles, so older screens inherit the palette; new code must not use them.
 | Surfaces | `canvas`, `surface`, `surface-subtle`, `surface-elevated`, `surface-selected`, `surface-sunken`, `surface-internal` |
 | Text | `text`, `text-secondary`, `text-muted`, `text-disabled` |
 | Lines | `border`, `border-strong`, `border-input`, `border-selected`, `divider`, `focus` |
-| Brand | `brand` (forest #2d5a46 / mint #8cc3a2), `brand-hover`, `brand-text`, `on-brand`, `brand-soft` |
-| Shell | `shell` (#1c3329 forest / #0f1312), `shell-raised`, `shell-text`, `shell-muted`, `shell-title`, `shell-active`, `shell-active-text`, `shell-line` |
+| Brand | `brand` (sea green #0e7362 / vivid mint #3ddc97), `brand-hover`, `brand-text`, `on-brand`, `brand-soft` |
+| Shell | `shell` (deep sea green #0b3f38 / #0a0a0b), `shell-raised`, `shell-text`, `shell-muted`, `shell-title`, `shell-active`, `shell-active-text`, `shell-line` |
 | States | `info-*`, `attention-*`, `warning-*`, `risk-*`, `success-*`, `sandbox-*` (each `bg`, `border`, `text`) |
 | Elevation | `shadow-raise` (resting blocks), `shadow-float` (menus, sheets, dialogs only) |
 | Loading | `track`, `track-light` (the shape of a list that is still on its way) |
@@ -42,12 +42,25 @@ roles, so older screens inherit the palette; new code must not use them.
 | Space / radius / size | 4-px scale; radius 8/10/14/18; controls 44 (36 small); sidebar 248; rail 88 |
 
 In light, `.cf-app` (manager shell) and `.checklist-public-page` (the pages opened by
-link) use a greener canvas (`#f3f8f5` to `#e4efe9`) and border (`#cfdfd6`) so white
+link) use a greener canvas (`#e2f1ec`) and border (`#c8e0d8`) so white
 cards stand apart. Dark and the cleaner Hub keep the shared values.
 
 The Cleaner Hub maps its `--v2-*` names onto the same roles
 (`cleanerHub.css`, "Definitive system alignment"), so cleaner and manager share one
 palette in both themes. `.hb-root[data-theme="dark"]` also receives the dark roles.
+
+`src/styles/palette.test.js` reads both themes and fails when a text that people have to
+read drops below 4.5:1 on its background. Change a colour there, not in a screen.
+
+### Brand mark
+
+The mark is a home with the light on, inside a soap bubble. It has no letters, so a new
+product name does not change it. `scripts/brand/drawMark.mjs` holds the only drawing, in
+three levels of detail: the installed icon, the mark beside the name and the browser tab.
+`node scripts/brand/writeMark.mjs` writes every file from it, and `BrandMark.test.js` fails
+when a file was changed by hand. The cleaner's installed app ("Minha agenda") keeps the same
+tile with a calendar in the bubble, so the two icons are never confused on one phone. In a
+screen, use `BrandMark`; the place around it sets the size and the corners.
 
 Inter is a deliberate Operate-mode workhorse: it was already the product face and
 is now self-hosted, so iPhone, Android and desktop render the same letterforms.
@@ -76,7 +89,7 @@ screen readers. The full rail on the Job keeps skipped and unproven stages as op
 | Component | File | Notes |
 |---|---|---|
 | `Icon` | `src/components/Icon.jsx` | One 24-grid stroke family for manager, Hub and checklist. No emoji. `OperationalIcon` and `HubIcon` wrap it. |
-| `AppShell` | `src/components/shell/AppShell.jsx` | Presentation only. ≥1100 sidebar; 720–1099 rail; <720 forest top bar + bottom tabs (Painel, Serviços, Avisos, Mais) + "Mais" sheet. One navigation landmark at a time. The phone top bar is `position: fixed`: iPhones drop a sticky one for some frames when a long page jumps to its top. Account panel always mounted (hidden) so notification health keeps running. |
+| `AppShell` | `src/components/shell/AppShell.jsx` | Presentation only. ≥1100 sidebar; 720–1099 rail; <720 brand top bar + bottom tabs (Painel, Serviços, Avisos, Mais) + "Mais" sheet. One navigation landmark at a time. The phone top bar is `position: fixed`: iPhones drop a sticky one for some frames when a long page jumps to its top. Account panel always mounted (hidden) so notification health keeps running. |
 | Page header | `.cf-page-header` | Title + one context line + actions. No eyebrow. |
 | Pulse | `.cf-pulse` + `SummaryCard` | Counts as filters over loaded data, never "total". Horizontal scroll on phones. |
 | `ScreenStage` | `src/components/shell/ScreenStage.jsx` | Holds the open screen: a new one starts at the top, Back returns to where the list was left, and each arrives from the side it is on. |

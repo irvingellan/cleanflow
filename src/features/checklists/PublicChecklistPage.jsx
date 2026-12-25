@@ -1,3 +1,4 @@
+import { BrandMark } from "../../components/BrandMark.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -516,7 +517,7 @@ export function PublicChecklistPage({ token }) {
       <section className="panel public-checklist" aria-labelledby="public-checklist-title">
         <header className="public-checklist__header">
           <div className="public-checklist__topline">
-            <p className="public-checklist__brand"><span className="public-checklist__mark" aria-hidden="true"><Icon name="broom" size={16} /></span>CleanFlow</p>
+            <p className="public-checklist__brand"><BrandMark className="public-checklist__mark" />CleanFlow</p>
             <LanguagePicker language={language} setLanguage={setLanguage} translate={translate} />
           </div>
           <h1 id="public-checklist-title" className="panel__title">{translate("checklists.publicTitle")}</h1>

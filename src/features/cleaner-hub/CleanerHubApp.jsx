@@ -2,6 +2,7 @@ import { WorkedTimeForm } from "../pricing/WorkedTimeForm.jsx";
 import { workedTimeMessages } from "../pricing/workedTimeMessages.js";
 import { reportMyWorkedTime } from "./cleanerHubService.js";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BrandMark } from "../../components/BrandMark.jsx";
 import { DayHeading } from "../../components/DayHeading.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
 import { playEntrance } from "../../components/shell/screenEntrance.js";
@@ -928,7 +929,7 @@ function FirstRun({ t, hub, platform, displayMode, install, onDone }) {
             {/* One sentence, and the right one: the Home Screen icon only exists if she installed. */}
             {id === "reopen" && (!(displayMode === "standalone" || (steps.includes("install") && !skippedInstall))
               ? <div className="hb-onb-note tone-info"><HubIcon name="message" size={18} /><p>{t("hb.onb.reopen.link")}</p></div>
-              : <div className="hb-onb-note tone-info"><span className="ig-art-icon">CF</span><p>{t("hb.onb.reopen.body")}</p></div>)}
+              : <div className="hb-onb-note tone-info"><img className="ig-art-icon" src={hubIcon} width="30" height="30" alt="" /><p>{t("hb.onb.reopen.body")}</p></div>)}
             <div className="hb-onb-actions">
               <button type="button" className="cfv2-button cfv2-button-primary mw-btn mw-btn-block" onClick={next}>{t(step === steps.length - 1 ? "hb.onb.finish" : "hb.onb.continue")}</button>
             </div>
@@ -961,7 +962,7 @@ function Shell({ t, theme, children, bar, tabs }) {
 }
 
 function Brand({ t }) {
-  return <span className="hb-brand"><span className="hb-logo" aria-hidden="true"><HubIcon name="broom" size={16} /></span>{t("hb.brand")}</span>;
+  return <span className="hb-brand"><BrandMark className="hb-logo" />{t("hb.brand")}</span>;
 }
 
 export function CleanerHubApp({ hubOptions, initialCode = "" }) {

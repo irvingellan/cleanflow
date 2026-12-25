@@ -290,7 +290,7 @@
 .hb-app { position: relative; width: min(430px, 100%); height: min(880px, calc(100dvh - 48px)); display: flex; flex-direction: column; border-radius: 36px; border: 10px solid var(--v2-color-text-primary); background: var(--v2-color-canvas); overflow: hidden; box-shadow: var(--v2-elevation-overlay); flex: none; }
 .hb-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 8px 14px; background: var(--v2-color-surface); border-bottom: 1px solid var(--v2-color-divider); }
 .hb-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
-.hb-logo, .ig-art-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--v2-color-brand); color: var(--v2-color-surface); font-size: 12px; font-weight: 800; flex: none; }
+.ig-art-icon { width: 30px; height: 30px; border-radius: 8px; flex: none; }
 .hb-barchip { border: 0; background: transparent; padding: 0; }
 .hb-root .hb-inbox-trigger .mw-badge { position: static; flex: 0 0 auto; }
 .hb-main { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -357,9 +357,11 @@
 .hb-job-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .hb-job-foot > .mw-icon { margin-right: -5px; color: var(--v2-color-text-muted); }
 .hb-job-main { display: grid; gap: 1px; min-width: 0; color: var(--v2-color-text-secondary); font-size: 13.5px; line-height: 1.45; }
-.hb-job-meta { display: flex; flex-wrap: wrap; gap: 0 8px; }
+/* Every item brings its own dot, and the one that opens a line is clipped away:
+ * a wrapped line never starts with a loose dot. */
+.hb-job-meta { display: flex; flex-wrap: wrap; margin-left: -20px; clip-path: inset(0 0 0 20px); }
 .hb-job-meta > strong { color: var(--v2-color-text-primary); }
-.hb-job-meta > * + *::before { content: "·"; padding-right: 8px; }
+.hb-job-meta > *::before { content: "·"; display: inline-block; width: 20px; text-align: center; }
 .hb-job .mw-icon { flex-shrink: 0; }
 .hb-instructions { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--v2-color-border); border-radius: 14px; background: var(--v2-color-surface); }
 .hb-instructions h3 { font-size: 16px; }
@@ -555,7 +557,7 @@
   font-family: var(--cf-font);
 }
 
-/* Forest bar: the same identity the manager sees on a phone */
+/* The same bar the manager sees on a phone */
 .hb-root .hb-bar {
   min-height: 56px;
   border-bottom: 0;
@@ -577,11 +579,10 @@
 }
 
 .hb-root .hb-logo {
+  flex: 0 0 auto;
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  color: var(--cf-shell);
-  background: linear-gradient(160deg, #c9e8d5, #8fc6a6);
 }
 
 .hb-root .hb-inbox-trigger {

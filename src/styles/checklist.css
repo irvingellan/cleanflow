@@ -22,9 +22,9 @@
 
 /* Light: the manager's soft green ground, so white cards stand apart. */
 :root:not([data-theme="dark"]) .checklist-public-page {
-  --cf-canvas: #e4efe9;
-  --cf-border: #cfdfd6;
-  background: linear-gradient(180deg, #f3f8f5 0, var(--cf-canvas) 720px) var(--cf-canvas);
+  --cf-canvas: #e2f1ec;
+  --cf-border: #c8e0d8;
+  background: linear-gradient(180deg, #f2faf7 0, var(--cf-canvas) 720px) var(--cf-canvas);
 }
 
 .checklist-public-page ::selection {
@@ -172,18 +172,10 @@
 }
 
 .checklist-public-page .public-checklist__mark {
-  display: inline-grid;
-  place-items: center;
+  flex: 0 0 auto;
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  color: #fff;
-  background: var(--cf-shell);
-}
-
-:root[data-theme="dark"] .checklist-public-page .public-checklist__mark {
-  color: var(--cf-on-brand);
-  background: var(--cf-brand);
 }
 
 .checklist-public-page .public-checklist__language {
@@ -1397,10 +1389,10 @@
 /* Printing from the dark theme still prints dark text on white paper. */
 @media print {
   :root[data-theme="dark"] .checklist-public-page {
-    --cf-canvas: #ffffff; --cf-surface: #ffffff; --cf-surface-subtle: #f7faf8; --cf-surface-selected: #e9f2ed; --cf-surface-sunken: #ecf2ee;
-    --cf-text: #16241e; --cf-text-secondary: #4f6158; --cf-text-muted: #5f6d66; --cf-border: #cccccc; --cf-divider: #e6ece9;
-    --cf-border-selected: #6f9a84; --cf-brand: #2d5a46; --cf-brand-text: #2f5a47; --cf-on-brand: #ffffff; --cf-brand-soft: #dcebe3;
-    --cf-success-bg: #eaf4ee; --cf-success-border: #c1dacb; --cf-success-text: #2b5c44;
+    --cf-canvas: #ffffff; --cf-surface: #ffffff; --cf-surface-subtle: #f6fbf9; --cf-surface-selected: #e3f4ef; --cf-surface-sunken: #eaf4f1;
+    --cf-text: #12261f; --cf-text-secondary: #49625a; --cf-text-muted: #5a6f68; --cf-border: #cccccc; --cf-divider: #e3eeea;
+    --cf-border-selected: #4fa892; --cf-brand: #0e7362; --cf-brand-text: #0c6556; --cf-on-brand: #ffffff; --cf-brand-soft: #d2efe8;
+    --cf-success-bg: #e4f6ef; --cf-success-border: #b3dfd0; --cf-success-text: #12634b;
     --cf-warning-bg: #fdf1e7; --cf-warning-border: #efcaa9; --cf-warning-text: #8a4518;
   }
 }

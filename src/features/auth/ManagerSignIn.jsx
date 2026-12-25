@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { appVersion } from "../../appVersion.js";
 import { content } from "../../app/content.js";
+import { BrandMark } from "../../components/BrandMark.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
@@ -135,7 +136,7 @@ export function AuthenticationLayout({ children, language, onLanguageChange }) {
       <section className="cf-auth__card" aria-labelledby="page-title">
         <header className="cf-auth__header">
           <div className="cf-brand cf-brand--on-surface">
-            <span className="cf-brand__mark" aria-hidden="true"><Icon name="broom" size={18} /></span>
+            <BrandMark />
             <h1 id="page-title" className="cf-brand__name">{content.productName}</h1>
           </div>
           <LanguageSelector language={language} onChange={onLanguageChange} />

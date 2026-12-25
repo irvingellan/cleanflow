@@ -5,42 +5,42 @@
 .hb-root[data-theme="light"] {
   color-scheme: light;
   /* Surfaces */
-  --cf-canvas: #f3f6f4;
+  --cf-canvas: #f2f8f6;
   --cf-surface: #ffffff;
-  --cf-surface-subtle: #f7faf8;
+  --cf-surface-subtle: #f6fbf9;
   --cf-surface-elevated: #ffffff;
-  --cf-surface-selected: #e9f2ed;
-  --cf-surface-sunken: #ecf2ee;
+  --cf-surface-selected: #e3f4ef;
+  --cf-surface-sunken: #eaf4f1;
   --cf-surface-internal: #f3f4f6;
   /* An empty bar or a row still loading, seen on a card */
-  --cf-track: #ecf2ee;
-  --cf-track-light: #f7faf8;
+  --cf-track: #eaf4f1;
+  --cf-track-light: #f6fbf9;
   /* Text */
-  --cf-text: #16241e;
-  --cf-text-secondary: #4f6158;
-  --cf-text-muted: #5f6d66;
-  --cf-text-disabled: #98a39d;
+  --cf-text: #12261f;
+  --cf-text-secondary: #49625a;
+  --cf-text-muted: #5a6f68;
+  --cf-text-disabled: #95a5a0;
   /* Lines */
-  --cf-border: #dbe4df;
-  --cf-border-strong: #b8c9c1;
-  --cf-border-input: #84978d;
-  --cf-border-selected: #6f9a84;
-  --cf-divider: #e6ece9;
-  --cf-focus: #2f6d52;
+  --cf-border: #d6e6e1;
+  --cf-border-strong: #afcac2;
+  --cf-border-input: #7d968e;
+  --cf-border-selected: #4fa892;
+  --cf-divider: #e3eeea;
+  --cf-focus: #12806c;
   /* Brand */
-  --cf-brand: #2d5a46;
-  --cf-brand-hover: #234a39;
-  --cf-brand-text: #2f5a47;
+  --cf-brand: #0e7362;
+  --cf-brand-hover: #0a5f51;
+  --cf-brand-text: #0c6556;
   --cf-on-brand: #ffffff;
-  --cf-brand-soft: #dcebe3;
-  /* Shell (the forest rail that carries the identity) */
-  --cf-shell: #1c3329;
-  --cf-shell-raised: #264337;
-  --cf-shell-text: #d5e6dc;
-  --cf-shell-muted: #9fbcad;
-  --cf-shell-active: #eaf5ee;
-  --cf-shell-title: #f1f8f3;
-  --cf-shell-active-text: #1c3329;
+  --cf-brand-soft: #d2efe8;
+  /* Shell (the deep sea-green rail that carries the identity) */
+  --cf-shell: #0b3f38;
+  --cf-shell-raised: #15524a;
+  --cf-shell-text: #cfe9e2;
+  --cf-shell-muted: #93c0b6;
+  --cf-shell-active: #e4f7f2;
+  --cf-shell-title: #f0fbf8;
+  --cf-shell-active-text: #0b3f38;
   --cf-shell-line: rgb(255 255 255 / 9%);
   /* States: icon + words + colour, never colour alone */
   --cf-info-bg: #edf3f8;
@@ -55,17 +55,17 @@
   --cf-risk-bg: #fdf2f0;
   --cf-risk-border: #e7c2ba;
   --cf-risk-text: #8a3628;
-  --cf-success-bg: #eaf4ee;
-  --cf-success-border: #c1dacb;
-  --cf-success-text: #2b5c44;
-  --cf-sandbox-bg: #ecf2ee;
-  --cf-sandbox-border: #9db5a9;
-  --cf-sandbox-text: #2f5a47;
-  --cf-scrim: rgb(22 36 30 / 44%);
-  --cf-tap: rgb(45 90 70 / 14%); /* under a finger, on controls with no press style of their own */
+  --cf-success-bg: #e4f6ef;
+  --cf-success-border: #b3dfd0;
+  --cf-success-text: #12634b;
+  --cf-sandbox-bg: #eaf4f1;
+  --cf-sandbox-border: #92bdb1;
+  --cf-sandbox-text: #0c6556;
+  --cf-scrim: rgb(9 38 33 / 46%);
+  --cf-tap: rgb(14 115 98 / 14%); /* under a finger, on controls with no press style of their own */
   /* Elevation: only things that float carry a shadow */
-  --cf-shadow-raise: 0 1px 2px rgb(22 46 36 / 6%);
-  --cf-shadow-float: 0 14px 36px rgb(22 46 36 / 14%), 0 3px 8px rgb(22 46 36 / 7%);
+  --cf-shadow-raise: 0 1px 2px rgb(9 62 53 / 6%);
+  --cf-shadow-float: 0 14px 36px rgb(9 62 53 / 14%), 0 3px 8px rgb(9 62 53 / 7%);
   /* Type */
   --cf-font: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --cf-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -113,7 +113,7 @@
   --color-brand-muted: var(--cf-text-muted);
   --color-readonly-text: var(--cf-text-muted);
   --color-text-support: var(--cf-text-secondary);
-  --color-chart: #5e9078;
+  --color-chart: #3f9c86;
   --color-muted: var(--cf-text-muted);
   --color-warning-text: var(--cf-attention-text);
   --color-warning-label: var(--cf-attention-text);
@@ -135,10 +135,10 @@
   --color-attention-bg: var(--cf-attention-bg);
   --color-error-bg: var(--cf-risk-bg);
   --color-on-brand: var(--cf-on-brand);
-  --shadow-card: rgb(22 46 36 / 6%);
-  --shadow-card-subtle: rgb(22 46 36 / 4%);
-  --focus-ring: rgb(47 109 82 / 16%);
-  --focus-ring-strong: rgb(47 109 82 / 28%);
+  --shadow-card: rgb(9 62 53 / 6%);
+  --shadow-card-subtle: rgb(9 62 53 / 4%);
+  --focus-ring: rgb(18 128 108 / 16%);
+  --focus-ring-strong: rgb(18 128 108 / 28%);
 
   font-family: var(--cf-font);
   font-feature-settings: "cv11", "ss01";

@@ -64,7 +64,7 @@ const steps = {
   pt: (name, url) => [
     `Olá, ${name}! Para receber os avisos do CleanFlow no celular:`,
     `1. Abra sua agenda: ${url}`,
-    "2. No iPhone: toque em Compartilhar › “Adicionar à Tela de Início” e abra sempre pelo ícone CleanFlow.",
+    "2. No iPhone: toque em Compartilhar › “Adicionar à Tela de Início” e abra sempre pelo ícone “Minha agenda”.",
     "3. Toque em “Conta”.",
     "4. Toque em “Ativar avisos neste aparelho” e permita as notificações.",
     "Qualquer dúvida, me chame.",
@@ -72,7 +72,7 @@ const steps = {
   en: (name, url) => [
     `Hi ${name}! To get CleanFlow alerts on your phone:`,
     `1. Open your schedule: ${url}`,
-    "2. On iPhone: tap Share › “Add to Home Screen” and always open it from the CleanFlow icon.",
+    "2. On iPhone: tap Share › “Add to Home Screen” and always open it from the “Minha agenda” icon.",
     "3. Tap “Account”.",
     "4. Tap “Enable alerts on this device” and allow notifications.",
     "Any questions, just message me.",
@@ -80,7 +80,7 @@ const steps = {
   es: (name, url) => [
     `¡Hola, ${name}! Para recibir los avisos de CleanFlow en el celular:`,
     `1. Abre tu agenda: ${url}`,
-    "2. En iPhone: toca Compartir › “Agregar a inicio” y ábrela siempre desde el ícono CleanFlow.",
+    "2. En iPhone: toca Compartir › “Agregar a inicio” y ábrela siempre desde el ícono “Minha agenda”.",
     "3. Toca “Cuenta”.",
     "4. Toca “Activar avisos en este dispositivo” y permite las notificaciones.",
     "Cualquier duda, escríbeme.",
