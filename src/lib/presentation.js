@@ -1,4 +1,6 @@
 const localeByLanguage = { en: "en-US", pt: "pt-BR", es: "es-ES" };
+// Amounts are US dollars: Spain writes "3715,00 US$", Spanish speakers in the United States read "$3,715.00".
+const moneyLocaleByLanguage = { ...localeByLanguage, es: "es-US" };
 const missingValue = "Not provided";
 
 export function hasValue(value) {
@@ -10,7 +12,7 @@ export function formatPrice(value, translate = null, language = "en") {
     return translate ? translate("common.notProvided") : missingValue;
   }
 
-  return new Intl.NumberFormat(localeByLanguage[language] || "en-US", {
+  return new Intl.NumberFormat(moneyLocaleByLanguage[language] || "en-US", {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 2,

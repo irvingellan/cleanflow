@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatPrice } from "../../lib/presentation.js";
 import { workedTimeMessages } from "./workedTimeMessages.js";
 import { clockDuration, endsNextDay, formatClockRange } from "./workClock.js";
 import "./workedTime.css";
@@ -52,9 +53,7 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
 
   if (approvedMinutes != null && !correcting) {
     const payoutCents = (manager ? result?.payoutCents : undefined) ?? work?.payoutCents;
-    const money = payoutCents == null ? "" : new Intl.NumberFormat(language, {
-      style: "currency", currency: "USD",
-    }).format(payoutCents / 100);
+    const money = payoutCents == null ? "" : formatPrice(payoutCents / 100, null, language);
     return <>
       {reportedMinutes != null && <p className="worked-time__note">{manager ? t.reportedByCleaner : t.submitted} · {reported(reportedMinutes)}</p>}
       {detail}

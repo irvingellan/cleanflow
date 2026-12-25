@@ -49,7 +49,7 @@ const messages = {
     notSet: "Sin definir", edit: "Editar precios", close: "Cerrar editor", teamRates: "Definir un pago específico por tamaño del equipo",
     teamSize: "Tamaño del equipo", teamAmount: "Importe por profesional (USD)", teamSummary: "Equipo de {count}: {value} por persona",
     defaults: "El servicio estándar usa los precios predeterminados cuando su fila está vacía.",
-    invalid: "Ingresa un importe válido en USD con hasta dos decimales (máximo de 100.000 US$).",
+    invalid: "Ingresa un importe válido en USD con hasta dos decimales (máximo de $100,000).",
     baseRequired: "Ingresa el pago base para definir importes por tamaño del equipo.",
   },
 };
