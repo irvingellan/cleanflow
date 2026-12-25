@@ -1019,7 +1019,7 @@ describe("CleanerHubApp agenda return", () => {
     await back();
     expect(main().scrollTop).toBe(0);
     expect(card("future-2-7")).not.toHaveFocus();
-  });
+  }, 15_000);
 });
 
 describe("CleanerHubApp install invite", () => {

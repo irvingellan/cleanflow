@@ -1,4 +1,4 @@
-/* Manager shell: forest sidebar (wide), icon rail (medium), top bar + tabs (compact). */
+/* Manager shell: sea-green sidebar (wide), icon rail (medium), top bar + tabs (compact). */
 
 body {
   background: var(--cf-canvas);
@@ -36,9 +36,9 @@ body {
 /* Manager ground (light): soft green, so white cards stand apart. Scoped to the
  * manager shell; the link pages repeat it in checklist.css, the cleaner Hub keeps its own. */
 :root:not([data-theme="dark"]) .cf-app {
-  --cf-canvas: #e4efe9;
-  --cf-border: #cfdfd6;
-  background: linear-gradient(180deg, #f3f8f5 0, var(--cf-canvas) 720px) var(--cf-canvas);
+  --cf-canvas: #e2f1ec;
+  --cf-border: #c8e0d8;
+  background: linear-gradient(180deg, #f2faf7 0, var(--cf-canvas) 720px) var(--cf-canvas);
 }
 
 .cf-app--wide {
@@ -55,13 +55,10 @@ body {
 }
 
 .cf-brand__mark {
-  display: inline-grid;
-  place-items: center;
+  flex: 0 0 auto;
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  color: var(--cf-shell);
-  background: linear-gradient(160deg, #c9e8d5, #8fc6a6);
 }
 
 .cf-brand__name {
@@ -71,11 +68,6 @@ body {
   font-weight: 750;
   letter-spacing: -0.025em;
   line-height: 1;
-}
-
-.cf-brand--on-surface .cf-brand__mark {
-  color: #fff;
-  background: var(--cf-shell);
 }
 
 .cf-brand--on-surface .cf-brand__name {
@@ -114,7 +106,7 @@ body {
   border-radius: 12px;
   padding: 0 14px;
   color: var(--cf-shell);
-  background: #d4ecdd;
+  background: #cbf0e6;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 160ms var(--cf-ease);
@@ -122,7 +114,7 @@ body {
 
 @media (hover: hover) {
   .cf-sidebar__primary:hover {
-    background: #e6f5eb;
+    background: #dff8f1;
   }
 }
 
@@ -1018,11 +1010,6 @@ body {
 }
 
 /* ---------- OLED dark: no gradients, blur or soft shadows (dark theme only) ---------- */
-:root[data-theme="dark"] .cf-brand__mark,
-.hb-root[data-theme="dark"] .hb-logo {
-  background: var(--cf-brand);
-}
-
 :root[data-theme="dark"] .cf-auth {
   background: var(--cf-canvas);
 }

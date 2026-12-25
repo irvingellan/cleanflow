@@ -1,5 +1,5 @@
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
-import { Icon } from "../../components/Icon.jsx";
+import { BrandMark } from "../../components/BrandMark.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { ThemeToggle } from "../auth/ManagerSignIn.jsx";
 import { PlatformConsole } from "./PlatformConsole.jsx";
@@ -12,7 +12,7 @@ export function PlatformPage({ onSignOut, isSigningOut, hasSignOutError }) {
     <main className="platform-page">
       <header className="platform-page__bar">
         <span className="cf-brand cf-brand--on-surface">
-          <span className="cf-brand__mark" aria-hidden="true"><Icon name="broom" size={18} /></span>
+          <BrandMark />
           <span className="cf-brand__name">CleanFlow</span>
         </span>
         <div className="platform-page__controls">

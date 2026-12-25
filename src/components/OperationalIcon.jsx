@@ -12,7 +12,7 @@ const operationalIcons = {
   key: "key",
   package: "package",
   wrench: "wrench",
-  sparkle: "broom",
+  sparkle: "bubbles",
 };
 
 export function OperationalIcon({ name, size = 18 }) {

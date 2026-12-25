@@ -383,7 +383,7 @@ export function JobsPage({
               aria-pressed={filters.status === "in-progress"}
               onClick={() => toggleQuickStatus("in-progress")}
             >
-              <Icon name="broom" size={16} />{translate("jobs.filterInProgress")}
+              <Icon name="bubbles" size={16} />{translate("jobs.filterInProgress")}
             </button>
             <button
               className={`job-filter-chip${
