@@ -6,10 +6,11 @@ import { formatDateRange } from "../../lib/presentation.js";
 import {
   currentServiceMonth, currentServiceWeek, previousServiceWeek, servicePeriod, shiftServiceWeek,
 } from "./weeklyCloseModel.js";
+import "./weeklyClose.css";
 
 const isSame = (one, other) => one.start === other.start && one.end === other.end;
 
-/** The dates on screen: one step to the week before or after, any other dates behind one button, and one client. */
+/** The dates on screen: one step to the week before or after, any other dates behind one button, and, with `onSelectClient`, one client. */
 export function WeeklyClosePeriod({ period, onChange, clients, selectedClient, onSelectClient, language, translate, t }) {
   const [dates, setDates] = useState(period);
   const [invalidDates, setInvalidDates] = useState(false);
@@ -58,7 +59,7 @@ export function WeeklyClosePeriod({ period, onChange, clients, selectedClient, o
           </label>
           <button className="button button--secondary" type="submit">{t("apply")}</button>
         </PhoneFold>
-        <div className="weekly-close-period__client">
+        {onSelectClient && <div className="weekly-close-period__client">
           <label htmlFor="weekly-close-client-filter">{t("client")}</label>
           <select id="weekly-close-client-filter" value={selectedClient} disabled={!clients?.length}
             onChange={(event) => onSelectClient(event.target.value)}>
@@ -67,7 +68,7 @@ export function WeeklyClosePeriod({ period, onChange, clients, selectedClient, o
               <option key={client.key} value={client.key}>{client.clientName || t("unnamedClient")}</option>
             ))}
           </select>
-        </div>
+        </div>}
       </form>
       {invalidDates && <StateCard message={t("invalidPeriod")} status="alert" isError />}
     </>

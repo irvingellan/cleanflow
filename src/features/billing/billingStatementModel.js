@@ -1,4 +1,5 @@
 import { hourlyAmountCents as calculateHourlyAmount } from "../../../functions/src/hourlyAmount.js";
+import { normalizeDataProvenance } from "../../lib/dataProvenance.js";
 
 // Billing Statement V0 — pure model, no Firestore. See docs/BILLING_STATEMENT_V0.md.
 // All money is integer US cents. Nothing here infers hours from timestamps,
@@ -89,7 +90,8 @@ export function hourlyAmountCents(rateCents, minutes) {
 /**
  * One statement line from a completed Job, its Property and its billing
  * fields. Returns { line } or { pending: reason } — a missing price or hours
- * stays visible as "needs review", never as zero.
+ * stays visible as "needs review", never as zero. The Job owns its price and
+ * its hourly rate, as in the Weekly close, so both screens show one amount.
  */
 export function statementLine({ job, property, policy = {} }) {
   const billing = job?.billing || {};
@@ -97,17 +99,18 @@ export function statementLine({ job, property, policy = {} }) {
   const base = {
     jobId: job.id,
     date: job.scheduledDate,
+    propertyId: text(job.propertyId),
     propertyName: text(property?.name) || text(job.propertyName),
     address: text(property?.address),
+    serviceType: job.serviceType,
     mode,
   };
-  if (!base.address) return { pending: "address_missing", ...base };
 
   let baseCents;
   let minutes = null;
   let rateCents = null;
   if (mode === PRICING_HOURLY) {
-    rateCents = validCents(billing.hourlyRateCents ?? centsFromDollars(property?.defaultHourlyRate));
+    rateCents = validCents(billing.hourlyRateCents);
     if (rateCents === null) return { pending: "hourly_rate_missing", ...base };
     minutes = billableJobMinutes(job, policy);
     if (minutes === null) return { pending: "hours_not_approved", ...base };
@@ -140,11 +143,15 @@ export function statementLine({ job, property, policy = {} }) {
 
 /**
  * Draft statement for one client and one service period (inclusive dates).
- * Only completed, non-archived Jobs of this client whose Property currently
- * belongs to the client are eligible. Jobs already on an issued statement are
+ * Only completed, non-archived, real Jobs of this client are eligible. What
+ * keeps a cleaning out is always said: `pending` misses an amount or has a
+ * Property that is now under another client, `waiting` should be over by
+ * `today` but was not completed. Jobs already on an issued statement are
  * listed as excluded so nothing is billed twice.
  */
-export function buildStatementDraft({ client, period, jobs, properties, billedJobIds = new Set(), policy = {} }) {
+export function buildStatementDraft({
+  client, period, jobs, properties, billedJobIds = new Set(), policy = {}, today = period?.end,
+}) {
   if (!client?.id) throw new RangeError("A client is required.");
   if (!validDate(period?.start) || !validDate(period?.end) || period.start > period.end) {
     throw new RangeError("A valid service period is required.");
@@ -153,21 +160,35 @@ export function buildStatementDraft({ client, period, jobs, properties, billedJo
   const lines = [];
   const pending = [];
   const excluded = [];
+  const waiting = [];
   for (const job of jobs || []) {
     if (job?.clientId !== client.id) continue;
     if (!validDate(job.scheduledDate) || job.scheduledDate < period.start || job.scheduledDate > period.end) continue;
     if (job.archivedAt) { excluded.push({ jobId: job.id, reason: "archived" }); continue; }
-    if (job.operationalStatus !== "COMPLETED") { excluded.push({ jobId: job.id, reason: "not_completed" }); continue; }
-    if (billedJobIds.has(job.id)) { excluded.push({ jobId: job.id, reason: "already_billed" }); continue; }
+    if (normalizeDataProvenance(job) !== "REAL") { excluded.push({ jobId: job.id, reason: "not_real" }); continue; }
     const property = propertyById.get(job.propertyId);
-    if (!property || property.clientId !== client.id) { excluded.push({ jobId: job.id, reason: "property_not_client" }); continue; }
+    if (job.operationalStatus !== "COMPLETED") {
+      excluded.push({ jobId: job.id, reason: "not_completed" });
+      if (job.operationalStatus !== "CANCELLED" && job.scheduledDate <= today) {
+        waiting.push({ jobId: job.id, date: job.scheduledDate, propertyName: text(property?.name) || text(job.propertyName) });
+      }
+      continue;
+    }
+    if (billedJobIds.has(job.id)) { excluded.push({ jobId: job.id, reason: "already_billed" }); continue; }
     const result = statementLine({ job, property, policy });
+    if (property && property.clientId !== client.id) {
+      const { jobId, date, propertyName } = result.line ?? result;
+      pending.push({ pending: "property_not_client", jobId, date, propertyName });
+      continue;
+    }
     if (result.line) lines.push(result.line);
     else pending.push(result);
   }
   const byDate = (a, b) => a.date.localeCompare(b.date) || a.propertyName.localeCompare(b.propertyName) || String(a.jobId).localeCompare(String(b.jobId));
   lines.sort(byDate);
   pending.sort(byDate);
+  waiting.sort(byDate);
+  const withoutAddress = [...new Set(lines.filter((line) => !line.address).map((line) => line.propertyName))];
   const subtotalCents = lines.reduce((sum, line) => sum + line.baseCents, 0);
   const feeCents = lines.reduce((sum, line) => sum + line.feeCents, 0);
   return {
@@ -176,13 +197,28 @@ export function buildStatementDraft({ client, period, jobs, properties, billedJo
     period: { start: period.start, end: period.end },
     lines,
     pending,
+    waiting,
     excluded,
+    withoutAddress,
     subtotalCents,
     feeCents,
     totalCents: subtotalCents + feeCents,
     // A statement can only be issued when nothing in the period still needs review.
-    readyToIssue: lines.length > 0 && pending.length === 0,
+    readyToIssue: lines.length > 0 && pending.length === 0 && withoutAddress.length === 0,
   };
+}
+
+/** The lines by house, in the order of each house's first cleaning. */
+export function statementHouses(lines) {
+  const houses = new Map();
+  for (const line of lines) {
+    const key = line.propertyId || line.propertyName;
+    if (!houses.has(key)) houses.set(key, { key, name: line.propertyName, address: line.address, totalCents: 0, lines: [] });
+    const house = houses.get(key);
+    house.lines.push(line);
+    house.totalCents += line.totalCents;
+  }
+  return [...houses.values()];
 }
 
 /**

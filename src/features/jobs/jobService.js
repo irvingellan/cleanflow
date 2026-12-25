@@ -19,7 +19,7 @@ import {
 import { db, functions } from "../../services/firebase/client.js";
 import { httpsCallable } from "firebase/functions";
 import { readAvailabilityForPicker } from "../availability/managerAvailabilityService.js";
-import { serverFirestore, withReadDeadline } from "../../services/firebase/serverReads.js";
+import { getServerRecordsById, serverFirestore, withReadDeadline } from "../../services/firebase/serverReads.js";
 import { buildDataProvenanceUpdate } from "../../lib/dataProvenance.js";
 import { buildArchiveUpdate, buildRestoreUpdate, filterArchivedRecords } from "../../lib/archiveState.js";
 import { buildJobArchiveReason } from "./jobArchiveReason.js";
@@ -71,12 +71,22 @@ function jobFromSnapshot(snapshot) {
 export async function getJobById(jobId, { serverOnly = false } = {}) {
   const read = serverOnly ? getDocFromServer : getDoc;
   const snapshot = await read(jobDocument(jobId));
-  if (!snapshot.exists()) {
-    const error = new Error("Job not found.");
-    error.code = "job-not-found";
-    throw error;
-  }
+  if (!snapshot.exists()) throw jobNotFound();
   return jobFromSnapshot(snapshot);
+}
+
+/**
+ * A job a report knows only by its ID, in one server read. The realtime channel
+ * `getJobById` goes through can stall in Safari until the deadline.
+ */
+export async function getServerJobById(jobId) {
+  const [record] = await withReadDeadline(getServerRecordsById(organizationId, "jobs", [jobId]));
+  if (!record) throw jobNotFound();
+  return jobFromSnapshot(record);
+}
+
+function jobNotFound() {
+  return Object.assign(new Error("Job not found."), { code: "job-not-found" });
 }
 
 export function subscribeToJob(jobId, onChange) {
@@ -142,6 +152,17 @@ export async function getServicePeriodJobs({ start, end }, { signal, latestFirst
     }
     cursor = snapshot.docs.at(-1);
   }
+}
+
+/** Every job of one client in a period of up to a month, in any state: the statement says what it leaves out. */
+export async function getClientPeriodJobs(clientId, { start, end }) {
+  const snapshot = await withReadDeadline(getServerDocs(serverQuery(
+    serverCollection(serverFirestore(), "organizations", organizationId, "jobs"),
+    serverWhere("clientId", "==", clientId),
+    serverWhere("scheduledDate", ">=", start), serverWhere("scheduledDate", "<=", end),
+    serverOrderBy("scheduledDate", "desc"), // the order of the index that already exists
+  )));
+  return snapshot.docs.map(jobFromSnapshot);
 }
 
 function currentLocalDate(date = new Date()) {

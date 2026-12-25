@@ -59,7 +59,7 @@ export async function getClientContact(clientId) {
   if (!snapshot.exists()) return null;
   const data = snapshot.data();
   const text = (value) => (typeof value === "string" ? value.trim() : "");
-  return { name: text(data.name), email: text(data.email), phone: text(data.phone) };
+  return { name: text(data.name), email: text(data.email), phone: text(data.phone), whatsapp: text(data.whatsapp) };
 }
 
 export async function getActiveClients() {

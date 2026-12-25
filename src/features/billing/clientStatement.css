@@ -1,0 +1,262 @@
+/* A client's statement: the sheet the client reads, what goes with it, and the ways to send it. */
+.client-statement {
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+
+.client-statement__left-out {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.client-statement__left-out > .sort-out {
+  justify-self: stretch;
+}
+
+.client-statement__body,
+.client-statement__paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* On a phone the buttons stay in reach along the whole sheet, so they cannot sit in a box of their own. */
+.client-statement__side {
+  display: contents;
+}
+
+/* ---------- The sheet ---------- */
+.statement-sheet {
+  min-width: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 20px 18px;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+  overflow-wrap: anywhere;
+}
+
+.statement-sheet :is(h3, h4, p, ul) {
+  margin: 0;
+}
+
+.statement-sheet ul {
+  padding: 0;
+  list-style: none;
+}
+
+.statement-sheet header p,
+.statement-sheet section > p {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.statement-sheet header .statement-sheet__company {
+  margin-bottom: 4px;
+  color: var(--cf-brand-text);
+  font-weight: 700;
+}
+
+.statement-sheet h3 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.statement-sheet header .statement-sheet__client {
+  margin-top: 6px;
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+}
+
+.statement-sheet section {
+  margin-top: 16px;
+  border-top: 1px solid var(--cf-divider);
+  padding-top: 14px;
+}
+
+.statement-sheet h4 {
+  font-size: var(--cf-text-md);
+  line-height: 1.35;
+}
+
+.statement-sheet section > ul {
+  margin-top: 8px;
+}
+
+.statement-sheet li {
+  display: grid;
+  grid-template-columns: minmax(4.75rem, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 4px 0;
+}
+
+.statement-sheet li small {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.statement-sheet li b,
+.statement-sheet footer > strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.statement-sheet .statement-sheet__subtotal span {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.statement-sheet .statement-sheet__subtotal b {
+  font-weight: 750;
+}
+
+.statement-sheet footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  margin-top: 16px;
+  border-top: 2px solid var(--cf-brand-text);
+  padding-top: 12px;
+}
+
+.statement-sheet footer p span {
+  margin-left: 6px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.statement-sheet footer > strong {
+  margin-left: auto;
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.statement-sheet .statement-sheet__note {
+  margin-top: 14px;
+  white-space: pre-line;
+}
+
+.client-statement__remark,
+.client-statement__details p {
+  margin: 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+/* ---------- What goes with it ---------- */
+.client-statement__details.period-page__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 16px;
+}
+
+.client-statement__details h3 {
+  margin: 0;
+  font-size: var(--cf-text-md);
+}
+
+.client-statement__details label {
+  margin-top: 8px;
+}
+
+.client-statement__details :is(input, select, textarea) {
+  width: 100%;
+}
+
+.client-statement__details textarea {
+  min-height: 72px;
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 500;
+}
+
+.client-statement__details p {
+  margin-top: 6px;
+}
+
+.client-statement__details small {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+/* ---------- Sending ---------- */
+.client-statement__total.client-statement__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex: 1 1 100%;
+  gap: 12px;
+}
+
+.client-statement__total strong {
+  color: var(--cf-text);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.client-statement__buttons {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 8px;
+}
+
+.client-statement__buttons > .button {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 44px;
+  text-align: center;
+}
+
+.client-statement__actions .form-error.form-error {
+  flex: 1 1 100%;
+  color: var(--cf-risk-text);
+}
+
+.client-statement__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.client-statement__copy .form-error {
+  margin: 0;
+}
+
+/* ---------- Wide screens: the sheet on the left, everything about sending it on the right ---------- */
+@media (min-width: 1100px) {
+  .client-statement__body {
+    grid-template-columns: minmax(0, 760px) minmax(300px, 380px);
+    align-items: start;
+    gap: 20px;
+  }
+
+  .client-statement__side {
+    position: sticky;
+    top: 16px;
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .client-statement__actions {
+    position: static;
+    box-shadow: none;
+  }
+
+  .statement-sheet {
+    padding: 32px 36px;
+  }
+}

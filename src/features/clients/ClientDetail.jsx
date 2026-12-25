@@ -22,6 +22,7 @@ export function ClientDetail({
   onCreateProperty,
   onEdit,
   onOpenJob,
+  onOpenStatement,
   onViewAllUpcoming,
   onSaveDataProvenance,
   onArchive,
@@ -49,6 +50,7 @@ export function ClientDetail({
       canRestore={canRestore}
       actions={<>
         <RecordEditButton label={translate("clients.edit", { client: clientName })} onClick={onEdit} />
+        <button className="button" type="button" onClick={onOpenStatement}>{translate("clientStatement.open")}</button>
         <button className="button button--primary" type="button" onClick={onCreateProperty}>
           {translate("properties.new")}
         </button>

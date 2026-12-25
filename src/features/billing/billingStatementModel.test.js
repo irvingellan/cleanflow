@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   billableJobMinutes, billableMinutes, buildStatementDraft, centsFromDollars, hourlyAmountCents,
-  issueStatement, statementBalance, statementLine, statementMessage,
+  issueStatement, statementBalance, statementHouses, statementLine, statementMessage,
 } from "./billingStatementModel.js";
+import { buildWeeklyClose } from "../weekly-close/weeklyCloseModel.js";
 
 const client = { id: "client-a", name: "Synthetic Client A" };
 const period = { start: "2026-11-09", end: "2026-11-15" };
 const house = { id: "property-1", clientId: "client-a", name: "Lake House", address: "100 Example St" };
-const cabin = { id: "property-2", clientId: "client-a", name: "Cabin", address: "200 Example Rd", defaultHourlyRate: 45 };
+const cabin = { id: "property-2", clientId: "client-a", name: "Cabin", address: "200 Example Rd" };
 const job = (overrides = {}) => ({
   id: "job-1", clientId: "client-a", propertyId: "property-1", scheduledDate: "2026-11-10",
-  operationalStatus: "COMPLETED", clientPrice: 180, ...overrides,
+  operationalStatus: "COMPLETED", dataProvenance: "REAL", clientPrice: 180, ...overrides,
 });
 
 describe("money and hours", () => {
@@ -53,9 +54,9 @@ describe("statement lines", () => {
     expect(line).toMatchObject({ address: "100 Example St", mode: "FIXED", baseCents: 18000, feeCents: 5000, totalCents: 23000 });
   });
 
-  it("bills an hourly cleaning from approved hours and the property rate", () => {
+  it("bills an hourly cleaning from approved hours and the rate recorded on the job", () => {
     const { line } = statementLine({
-      job: job({ propertyId: "property-2", clientPrice: undefined, billing: { mode: "HOURLY", hours: { approved: true, start: "11:00", end: "15:30" } } }),
+      job: job({ propertyId: "property-2", clientPrice: undefined, billing: { mode: "HOURLY", hourlyRateCents: 4500, hours: { approved: true, start: "11:00", end: "15:30" } } }),
       property: cabin,
     });
     expect(line).toMatchObject({ mode: "HOURLY", minutes: 270, rateCents: 4500, baseCents: 20250, totalCents: 20250 });
@@ -63,9 +64,8 @@ describe("statement lines", () => {
 
   it("keeps missing data as 'needs review', never as zero", () => {
     expect(statementLine({ job: job({ clientPrice: undefined }), property: house }).pending).toBe("price_missing");
-    expect(statementLine({ job: job(), property: { ...house, address: "" } }).pending).toBe("address_missing");
-    expect(statementLine({ job: job({ billing: { mode: "HOURLY" } }), property: house }).pending).toBe("hourly_rate_missing");
-    expect(statementLine({ job: job({ billing: { mode: "HOURLY", hours: { start: "11:00", end: "12:00" } } }), property: cabin }).pending)
+    expect(statementLine({ job: job({ billing: { mode: "HOURLY" } }), property: { ...house, defaultHourlyRate: 45 } }).pending).toBe("hourly_rate_missing");
+    expect(statementLine({ job: job({ billing: { mode: "HOURLY", hourlyRateCents: 4500, hours: { start: "11:00", end: "12:00" } } }), property: cabin }).pending)
       .toBe("hours_not_approved");
     expect(statementLine({ job: job({ billing: { additionalFees: [{ amountCents: 5000 }] } }), property: house }).pending)
       .toBe("fee_reason_missing");
@@ -75,6 +75,79 @@ describe("statement lines", () => {
 });
 
 describe("statement draft", () => {
+  const draftOf = (jobs, options = {}) => buildStatementDraft({ client, period, jobs, properties: [house, cabin], ...options });
+
+  it("charges a cleaning whose property has no address, and says which one", () => {
+    const draft = draftOf([job()], { properties: [{ ...house, address: " " }] });
+    expect(draft.lines).toEqual([expect.objectContaining({ address: "", totalCents: 18000 })]);
+    expect(draft).toMatchObject({ totalCents: 18000, withoutAddress: ["Lake House"], readyToIssue: false });
+    // The property was deleted: the name saved in the job is what is left of it.
+    expect(draftOf([job({ propertyId: "gone", propertyName: "Old House" })])).toMatchObject({ totalCents: 18000, withoutAddress: ["Old House"] });
+  });
+
+  it("never drops a cleaning in silence when its property is now under another client", () => {
+    const draft = draftOf([job()], { properties: [{ ...house, clientId: "client-b" }] });
+    expect(draft.pending).toEqual([expect.objectContaining({ jobId: "job-1", pending: "property_not_client", propertyName: "Lake House" })]);
+    expect(draft).toMatchObject({ lines: [], totalCents: 0 });
+  });
+
+  it("names the cleanings of the past days that nobody marked as completed", () => {
+    const draft = draftOf([
+      job({ id: "forgotten", operationalStatus: "ASSIGNED", scheduledDate: "2026-11-11" }),
+      job({ id: "today", operationalStatus: "IN_PROGRESS", scheduledDate: "2026-11-12" }),
+      job({ id: "later", operationalStatus: "ASSIGNED", scheduledDate: "2026-11-13" }),
+      job({ id: "cancelled", operationalStatus: "CANCELLED", scheduledDate: "2026-11-10" }),
+    ], { today: "2026-11-12" });
+    expect(draft.waiting).toEqual([
+      { jobId: "forgotten", date: "2026-11-11", propertyName: "Lake House" },
+      { jobId: "today", date: "2026-11-12", propertyName: "Lake House" },
+    ]);
+  });
+
+  it("leaves demonstration records out, as the Weekly close does", () => {
+    const draft = draftOf([job({ dataProvenance: "DEMO" }), job({ id: "unknown", dataProvenance: "UNKNOWN" })]);
+    expect(draft).toMatchObject({ lines: [], pending: [], totalCents: 0 });
+    expect(draft.excluded.map(({ reason }) => reason)).toEqual(["not_real", "not_real"]);
+  });
+
+  it("charges exactly what the Weekly close shows for the client", () => {
+    const team = { schemaVersion: 2, assignedCleanerIds: ["a"], cleanerPayout: 90 };
+    const approved = { source: "APPROVED_ASSIGNMENTS", approved: true, approvedMinutes: 155, roster: ["a"] };
+    const jobs = [
+      job({ ...team, id: "fixed" }),
+      job({ ...team, id: "cents", clientPrice: 149.99, scheduledDate: "2026-11-11" }),
+      job({ ...team, id: "free", clientPrice: 0, scheduledDate: "2026-11-11" }),
+      job({ ...team, id: "hourly", propertyId: "property-2", clientPrice: 999, billing: { mode: "HOURLY", hourlyRateCents: 4333, hours: approved } }),
+      job({ ...team, id: "no-rate", propertyId: "property-2", clientPrice: undefined, billing: { mode: "HOURLY", hours: approved } }),
+      job({ ...team, id: "no-hours", propertyId: "property-2", clientPrice: undefined, billing: { mode: "HOURLY", hourlyRateCents: 4500 } }),
+      job({ ...team, id: "no-price", clientPrice: undefined }),
+      job({ ...team, id: "broken-price", clientPrice: "180" }),
+      job({ ...team, id: "archived", archivedAt: "2026-11-11" }),
+      job({ ...team, id: "sample", dataProvenance: "DEMO" }),
+    ];
+    const [weekly] = buildWeeklyClose({ period, jobs, clients: [client], properties: [house, cabin], cleanerNamesById: { a: "Ana" } }).clients;
+    const draft = draftOf(jobs);
+    const known = weekly.jobs.filter(({ clientCharge }) => clientCharge !== null);
+    expect(Object.fromEntries(draft.lines.map((line) => [line.jobId, line.totalCents / 100])))
+      .toEqual(Object.fromEntries(known.map((row) => [row.id, row.clientCharge])));
+    expect(draft.totalCents / 100).toBe(weekly.knownClientCharges);
+    expect(draft.pending.map(({ jobId }) => jobId).sort())
+      .toEqual(weekly.jobs.filter(({ clientCharge }) => clientCharge === null).map(({ id }) => id).sort());
+  });
+
+  it("groups the cleanings by house, with what each house costs", () => {
+    const { lines } = draftOf([
+      job({ id: "c", scheduledDate: "2026-11-13" }),
+      job({ id: "b", scheduledDate: "2026-11-12", propertyId: "property-2", clientPrice: 95.5, serviceType: "DEEP_CLEANING" }),
+      job({ id: "a" }),
+    ]);
+    expect(statementHouses(lines)).toEqual([
+      { key: "property-1", name: "Lake House", address: "100 Example St", totalCents: 36000, lines: [lines[0], lines[2]] },
+      { key: "property-2", name: "Cabin", address: "200 Example Rd", totalCents: 9550, lines: [lines[1]] },
+    ]);
+    expect(lines[1].serviceType).toBe("DEEP_CLEANING");
+  });
+
   const jobs = [
     job({ id: "job-2", scheduledDate: "2026-11-12" }),
     job({ id: "job-1", billing: { additionalFees: [{ amountCents: 4000, reason: "Excessive dirt" }] } }),
@@ -82,7 +155,6 @@ describe("statement draft", () => {
     job({ id: "job-4", archivedAt: "2026-11-11" }),
     job({ id: "job-5", scheduledDate: "2026-11-16" }),
     job({ id: "job-6", clientId: "client-b" }),
-    job({ id: "job-7", propertyId: "property-9" }),
     job({ id: "job-8", scheduledDate: "2026-11-14", clientPrice: undefined }),
     job({ id: "job-9", scheduledDate: "2026-11-13" }),
   ];
@@ -94,7 +166,6 @@ describe("statement draft", () => {
     expect(draft.excluded).toEqual(expect.arrayContaining([
       { jobId: "job-3", reason: "not_completed" },
       { jobId: "job-4", reason: "archived" },
-      { jobId: "job-7", reason: "property_not_client" },
       { jobId: "job-9", reason: "already_billed" },
     ]));
     expect(draft).toMatchObject({ subtotalCents: 36000, feeCents: 4000, totalCents: 40000, readyToIssue: false });
