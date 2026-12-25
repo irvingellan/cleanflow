@@ -307,6 +307,7 @@ export async function listNotificationInboxForRequest(database, { organizationId
       const linkConfirmation = managerCanOpen ? linkOfferConfirmationNotice(event.type, event.linkConfirmation) : null;
       const removedService = identity.role === cleanerRole ? removedServiceNotice(event.type, event.removedService) : null;
       const reschedule = target && resolveReschedule(lookups[index], details);
+      const isReview = managerCanOpen && event.type === managerTypes.checklist;
       return {
         id,
         type: event.type,
@@ -317,6 +318,8 @@ export async function listNotificationInboxForRequest(database, { organizationId
         serviceLabel: target?.serviceLabel ?? null,
         ...(notice ? { automaticOffer: notice } : {}),
         ...(linkConfirmation ? { linkConfirmation } : {}),
+        // Reading the notice is not approving the service: the Home keeps asking until then.
+        ...(isReview ? { reviewPending: jobs[index].operationalStatus !== "COMPLETED" && !jobs[index].archivedAt } : {}),
         // The Hub can share a decision across its screens only for this current assignment.
         ...(reschedule ? { jobId: event.jobId, reschedule } : {}),
         ...(removedService ? { removedService } : {}),

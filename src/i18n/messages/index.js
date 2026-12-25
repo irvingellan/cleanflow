@@ -22,10 +22,12 @@ import accessPhotos from "./21-access-photos.js";
 import jobArchive from "./22-job-archive.js";
 import dashboardEarnings from "./23-dashboard-earnings.js";
 import dashboardRound2 from "./24-dashboard-round2.js";
-import demo from "./25-demo.js";
+import uiRefinement from "./25-ui-refinement.js";
+import calmerScreens from "./26-calmer-screens.js";
+import demo from "./27-demo.js";
 
 // Order matters: a later part may override a key from an earlier one.
-const parts = [core, checklistsGallery, checklistsEvidence, checklistPreview, checklistPreviewCleaner, common, checklistsNotes, jobsFinancial, jobsEdit, publicOffer, jobsNewService, jobsAssignment, devCenter, notifications, weeklyClose, lifecycle, checklistsDraft, shell, home, offersSpots, accessPhotos, jobArchive, dashboardEarnings, dashboardRound2, demo];
+const parts = [core, checklistsGallery, checklistsEvidence, checklistPreview, checklistPreviewCleaner, common, checklistsNotes, jobsFinancial, jobsEdit, publicOffer, jobsNewService, jobsAssignment, devCenter, notifications, weeklyClose, lifecycle, checklistsDraft, shell, home, offersSpots, accessPhotos, jobArchive, dashboardEarnings, dashboardRound2, uiRefinement, calmerScreens, demo];
 
 export const messages = { en: {}, pt: {}, es: {} };
 for (const part of parts) {

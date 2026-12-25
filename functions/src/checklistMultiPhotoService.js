@@ -6,6 +6,7 @@ import { checklistCapabilityState } from "./checklistCapabilityService.js";
 import { createChecklistEvidencePolicy, isPilotChecklistPhotoRequirement, pilotChecklistPhotoRequirementId, projectChecklistEvidenceGallery } from "./checklistEvidenceDefinition.js";
 import { assertMetadataSafeChecklistImage } from "./checklistImagePrivacy.js";
 import { getChecklistAttemptStorage } from "./checklistAttemptStorage.js";
+import { recordWorkActivity, workActivityReference, workActivitySources } from "./workActivity.js";
 
 export const checklistUploadLeaseMilliseconds = 2 * 60 * 1000;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -152,7 +153,11 @@ export async function uploadMultiPhotoEvidence(database, initial, options, image
     if (!metadata.generation) throw new Error("Storage generation unavailable.");
     const result = await database.runTransaction(async transaction => {
       const { state, run, capability } = await readContext(transaction, initial, options, clock);
-      const content = (await transaction.get(identityRef(initial, image.contentHash))).data();
+      const activityRef = workActivityReference(database, options.organizationId, initial.location.jobId, capability.cleanerId);
+      const [contentSnapshot, activitySnapshot] = await Promise.all([
+        transaction.get(identityRef(initial, image.contentHash)), activityRef ? transaction.get(activityRef) : null,
+      ]);
+      const content = contentSnapshot.data();
       if (content?.status === "SAVED" && content.attemptId === attemptId) return { duplicate: true, evidenceId: photo.evidenceId, evidenceRevision: state.revision || 0, evidence: projectChecklistEvidenceGallery(state.photos) };
       const pending = state.pending.find(p => p.attemptId === attemptId);
       if (!pending || pending.leaseExpiresAt <= clock().getTime() || content?.attemptId !== attemptId
@@ -164,6 +169,10 @@ export async function uploadMultiPhotoEvidence(database, initial, options, image
       transaction.set(identityRef(initial, image.contentHash), saved);
       transaction.set(stateRef(initial), next);
       synchronizeRequiredAlias(transaction, initial, next);
+      recordWorkActivity(transaction, activityRef, activitySnapshot, {
+        organizationId: options.organizationId, jobId: initial.location.jobId, cleanerId: capability.cleanerId,
+        now: clock(), source: workActivitySources.photo,
+      });
       return { duplicate: false, evidenceId: photo.evidenceId, evidenceRevision: next.revision, evidence: projectChecklistEvidenceGallery(next.photos) };
     });
     return result;

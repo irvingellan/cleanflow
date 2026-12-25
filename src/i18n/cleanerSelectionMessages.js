@@ -1,11 +1,11 @@
 const messages = {
   en: {
     "cleanerSelection.thisHouse": "This same house",
-    "cleanerSelection.sameHouseOne": "1 other open service at this house on {date}",
-    "cleanerSelection.sameHouseMany": "{count} other open services at this house on {date}",
+    "cleanerSelection.sameHouseOne": "1 other open job at this house on {date}",
+    "cleanerSelection.sameHouseMany": "{count} other open jobs at this house on {date}",
     "cleanerSelection.sameHouseHint": "Check that this is not a duplicate. You can continue if both are needed.",
-    "cleanerSelection.sameHouseUnavailable": "Other services at this house could not be fully checked.",
-    "cleanerSelection.viewService": "View service",
+    "cleanerSelection.sameHouseUnavailable": "Other jobs at this house could not be fully checked.",
+    "cleanerSelection.viewService": "View job",
     "cleanerSelection.showBlockedOne": "Show {count} unavailable cleaner",
     "cleanerSelection.showBlockedMany": "Show {count} unavailable cleaners",
     "cleanerSelection.hideBlockedOne": "Hide {count} unavailable cleaner",

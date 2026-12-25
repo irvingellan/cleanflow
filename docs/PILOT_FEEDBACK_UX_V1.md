@@ -55,14 +55,15 @@ direct assignment should stay primary there.
 `entriesInMonth`).
 
 - "Próximas" is renamed "Agendadas". The number is a labelled badge, with an
-  accessible name such as "Agendadas depois de hoje: 8 serviço(s)".
-- The summary says how many confirmed services come after today and that all of
-  them are listed. When the schedule is not confirmed (cache/offline/error), it
-  adds "pode faltar algum", so a loaded count is never presented as complete.
-- "Todas as futuras" groups every future Job by month. "Por mês" steps through
-  months that contain work. Each Job belongs to exactly one month, so none is
-  skipped or duplicated (unit and browser tests). No 7-day or 7-item limit was
-  added. The client query has no limit (`where cleanerId ==`).
+  accessible name such as "Agendadas depois de hoje: 8 serviços".
+- While the schedule is not confirmed (cache/offline/error), a summary says how
+  many services are loaded and that some may be missing, so a loaded count is
+  never presented as complete. Once confirmed, the badge says it alone.
+- "Todas as futuras" groups every future Job by month and day. "Por mês" steps
+  through months that contain work, and appears only when there is more than one.
+  Each Job belongs to exactly one month, so none is skipped or duplicated (unit
+  and browser tests). No 7-day or 7-item limit was added. The client query has no
+  limit (`where cleanerId ==`).
 - **Codex:** confirm with an emulator fixture of more than 7 Jobs across months
   that the projection `cleanerAgenda` contains every eligible Job (timezone,
   rebuild, archived/removed), as the issue text asks. The UI cannot prove it.
@@ -196,3 +197,11 @@ PILOT_SPECS=feedback.spec.js npx playwright test -c e2e/pilot-feedback/playwrigh
 ```
 
 The harness resolves every `firebase/*` import to a stub that throws if called.
+It also replaces, however they are imported, the modules that create a Firebase
+app (`services/firebase/app.js`, `client.js`, `functionsClient.js` and the Cleaner
+Hub's `cleanerHubFirebase.js`, which has no signed-in user here) and
+`services/firebase/serverReads.js` (reads reject, so screens show their
+"unavailable" state). Since 2026-12-05 the full harness (desktop and iPhone,
+light and dark) runs in CI in the "Image, Job Detail and PWA suites" job; before
+that it had stopped starting, because newer modules imported Firebase through
+paths the stub did not catch.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
+import { useCloseOnBack } from "../../components/shell/screenNavigation.js";
 import { appVersion } from "../../appVersion.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { submitFeedback } from "./feedbackService.js";
@@ -48,6 +49,8 @@ export function FeedbackPanel({ screen }) {
     window.requestAnimationFrame(() => triggerRef.current?.focus());
   }
 
+  useCloseOnBack(closePanel, isOpen);
+
   async function handleSubmit(event) {
     event.preventDefault();
     const normalizedMessage = message.trim();
@@ -89,12 +92,13 @@ export function FeedbackPanel({ screen }) {
     <>
       <button
         ref={triggerRef}
-        className="feedback-trigger"
+        className="cf-sheet__item"
         type="button"
         onClick={openPanel}
       >
-        <Icon name="message" />
-        <span>{translate("feedback.action")}</span>
+        <Icon name="message" size={20} />
+        <span>{translate("feedback.title")}</span>
+        <Icon name="chevronR" size={16} />
       </button>
 
       {isOpen && (

@@ -1,4 +1,5 @@
-import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useMemo, useState } from "react";
+import { savedCleanerLanguage, saveCleanerLanguage } from "./cleanerLanguage.js";
 import { messages } from "./messages/index.js";
 
 const languageStorageKey = "cleanflow-language";
@@ -18,26 +19,33 @@ export function normalizeTranslationLanguage(language) {
 
 export { messages };
 
+/** With `count: 1`, a key that has a sentence for one (`keyOne`) uses it. */
 export function translateInLanguage(language, key, replacements = {}) {
-  const safeLanguage = normalizeTranslationLanguage(language);
-  const message = messages[safeLanguage][key] || messages.en[key] || key;
+  const texts = messages[normalizeTranslationLanguage(language)];
+  const message = (replacements.count === 1 && texts[`${key}One`]) || texts[key] || messages.en[key] || key;
   return Object.entries(replacements).reduce(
     (result, [replacementKey, replacementValue]) => result.replaceAll(`{${replacementKey}}`, String(replacementValue)),
     message,
   );
 }
 
-/** Public cleaner pages keep their locale local to the page, not the manager's saved UI preference. */
+/** The language as screen readers, the browser's translator and Firebase's e-mails name it: they have no plain "pt". */
+export function languageTag(language) {
+  return language === "pt" ? "pt-BR" : language;
+}
+
+/**
+ * Public cleaner pages speak the cleaner's language: the one chosen on this
+ * phone, else the preferred one. The manager's saved language never counts.
+ */
 export function usePublicTranslation(preferredLanguage) {
-  const [selectedLanguage, setSelectedLanguage] = useState(null);
-  const userSelectedLanguageRef = useRef(false);
-  const language = userSelectedLanguageRef.current && selectedLanguage
-    ? selectedLanguage
-    : normalizeTranslationLanguage(preferredLanguage);
+  const [chosenLanguage, setChosenLanguage] = useState(savedCleanerLanguage);
+  const language = chosenLanguage ?? normalizeTranslationLanguage(preferredLanguage);
 
   const setLanguage = (nextLanguage) => {
-    userSelectedLanguageRef.current = true;
-    setSelectedLanguage(normalizeTranslationLanguage(nextLanguage));
+    const next = normalizeTranslationLanguage(nextLanguage);
+    saveCleanerLanguage(next);
+    setChosenLanguage(next);
   };
   const translate = useMemo(
     () => (key, replacements = {}) => translateInLanguage(language, key, replacements),
@@ -47,14 +55,20 @@ export function usePublicTranslation(preferredLanguage) {
   return { language, setLanguage, translate };
 }
 
+/** The first language of this phone or browser that the app speaks; English when it speaks none of them. */
+export function phoneLanguage() {
+  const preferred = (navigator.languages || []).map((tag) => String(tag).slice(0, 2).toLowerCase());
+  return normalizeTranslationLanguage(preferred.find((code) => supportedLanguages.has(code)));
+}
+
 function getInitialLanguage() {
   if (typeof window === "undefined") return "en";
 
   try {
     const savedLanguage = window.localStorage.getItem(languageStorageKey);
-    return Object.hasOwn(messages, savedLanguage) ? savedLanguage : "en";
+    return supportedLanguages.has(savedLanguage) ? savedLanguage : phoneLanguage();
   } catch {
-    return "en";
+    return phoneLanguage();
   }
 }
 
@@ -62,6 +76,7 @@ export function TranslationProvider({ children }) {
   const [language, setLanguage] = useState(getInitialLanguage);
 
   useEffect(() => {
+    document.documentElement.lang = languageTag(language);
     try {
       window.localStorage.setItem(languageStorageKey, language);
     } catch {

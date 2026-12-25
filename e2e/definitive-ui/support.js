@@ -54,7 +54,7 @@ export async function goSection(page, label) {
 }
 
 export async function openInbox(page) {
-  const button = page.getByRole("button", { name: /Caixa de entrada|Avisos/ }).first();
+  const button = page.getByRole("button", { name: /\bAvisos\b/ }).first();
   await button.scrollIntoViewIfNeeded().catch(() => {});
   await button.click({ force: true });
   await settle(page);
@@ -70,7 +70,11 @@ export async function signInCleaner(page, code) {
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Estas são as suas próximas limpezas" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Continuar" }).click();
-  await page.getByRole("button", { name: "Fazer depois (a agenda funciona no navegador)" }).click();
-  await page.getByRole("button", { name: "Ver minha agenda" }).click();
+  // Only an iPhone browser tab has the install step in this first run.
+  const later = page.getByRole("button", { name: "Fazer depois (a agenda funciona no navegador)" });
+  const agenda = page.getByRole("button", { name: "Ver minha agenda" });
+  await expect(later.or(agenda).first()).toBeVisible();
+  if (await later.isVisible()) await later.click();
+  await agenda.click();
   await settle(page);
 }

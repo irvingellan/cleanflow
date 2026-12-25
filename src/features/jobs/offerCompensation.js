@@ -1,6 +1,6 @@
 import { offerPayNote, pricingMessage } from "../pricing/pricingMessages.js";
 import { hourlyOfferSnapshot, newOfferPay } from "../../../functions/src/offerPay.js";
-import { formatDate, formatPrice, hasValue } from "../../lib/presentation.js";
+import { formatDate, formatPrice, formatServiceTime, hasValue } from "../../lib/presentation.js";
 import { optionalJobPrice } from "./jobCompatibility.js";
 
 /**
@@ -40,10 +40,10 @@ export function formatOfferCompensation(offer, translate, language) {
   const { offeredPay, offeredCompensation } = offer;
   const hourly = hourlyOfferSnapshot(offeredPay);
   if (hourly?.offeredPay) {
-    return pricingMessage(language, "perHour", { value: formatPrice(hourly.offeredPay.rateCents / 100, translate, language) });
+    return pricingMessage(language, "perHour", { value: formatPrice(hourly.offeredPay.rateCents / 100, translate) });
   }
   if (hourly || !hasValue(offeredCompensation)) return translate("publicOffer.amountNotSet");
-  const base = formatPrice(offeredCompensation, translate, language);
+  const base = formatPrice(offeredCompensation, translate);
   const extra = offerPayNote(offer, language);
   return extra ? `${base} · ${extra}` : base;
 }
@@ -71,7 +71,7 @@ export function buildCleanerOfferMessage({
   ];
 
   if (scheduledStart) {
-    lines.push(translate("offers.messageTime", { time: scheduledStart }));
+    lines.push(translate("offers.messageTime", { time: formatServiceTime(scheduledStart, language) ?? scheduledStart }));
   }
 
   lines.push(

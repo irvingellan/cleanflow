@@ -1,0 +1,46 @@
+/* Layout only: the manager and cleaner apps each keep their own colours and buttons. */
+.worked-time-form {
+  display: grid;
+  gap: 10px;
+}
+
+.worked-time-form p,
+.worked-time__note {
+  margin: 0;
+}
+
+.worked-time-form__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 160px));
+  gap: 10px;
+}
+
+.worked-time-form__fields label {
+  display: grid;
+  gap: 4px;
+  font-weight: 650;
+}
+
+/* Safari on iPhone zooms the page when a focused field is under 16 px. */
+.worked-time-form__fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.worked-time__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.worked-time__actions > button {
+  min-height: 44px;
+}
+
+@media (max-width: 719px) {
+  .worked-time-form__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

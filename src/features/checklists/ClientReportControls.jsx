@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { bringIntoView } from "../../components/bringIntoView.js";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate } from "../../lib/presentation.js";
+import { formatCreatedAt, formatDate } from "../../lib/presentation.js";
 import { getClientContact } from "../clients/clientService.js";
 import {
   createClientReport,
@@ -20,12 +21,6 @@ import {
 const noteMaximum = 1000;
 const emptyPresentation = { managerNote: "", includeCleanerNotes: true, showInPortal: true };
 
-function formatSentAt(value, language) {
-  const date = value ? new Date(value) : null;
-  if (!date || Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(date);
-}
-
 /**
  * The manager prepares the client report (optional note, cleaner notes on or
  * off), sends it from her own WhatsApp or email and records that she sent it.
@@ -39,6 +34,7 @@ export function ClientReportControls({
   revokeReport = revokeClientReport,
   updateReport = updateClientReport,
   getContact = getClientContact,
+  isMainAction = true,
 }) {
   const { language, translate } = useTranslation();
   const [capability, setCapability] = useState({ state: "LOADING" });
@@ -156,7 +152,7 @@ export function ClientReportControls({
   }) : "";
   const subject = buildClientReportSubject({ language: messageLanguage, propertyName: job.propertyName });
   const clientLabel = contact?.name || job.clientName || "";
-  const sentAt = capability.lastSent ? formatSentAt(capability.lastSent.at, language) : "";
+  const sentAt = formatCreatedAt(capability.lastSent?.at, language) ?? "";
 
   const presentationForm = (
     <div className="client-report-controls__form">
@@ -215,7 +211,7 @@ export function ClientReportControls({
         <>
           {presentationForm}
           <div className="button-row">
-            <button className="button button--primary" type="button" disabled={Boolean(action)} onClick={() => createOrReplace(false)}>
+            <button className={`button button--${isMainAction ? "primary" : "secondary"}`} type="button" disabled={Boolean(action)} onClick={() => createOrReplace(false)}>
               {action === "create" ? translate("clientReport.creating") : translate("clientReport.create")}
             </button>
           </div>
@@ -262,7 +258,7 @@ export function ClientReportControls({
           </div>
           {!contact?.phone && <p className="cf-block__subtitle">{translate("clientReport.noPhone")}</p>}
           {openedChannel && (
-            <div className="completion-confirmation">
+            <div className="completion-confirmation" ref={bringIntoView}>
               <p>{translate("clientReport.confirmSentQuestion")}</p>
               <div className="button-row">
                 <button className="button button--primary" type="button" disabled={Boolean(action)} onClick={() => markSent(openedChannel)}>
@@ -318,7 +314,7 @@ export function ClientReportControls({
       )}
 
       {isReplaceConfirmationVisible && active && (
-        <div className="completion-confirmation">
+        <div className="completion-confirmation" ref={bringIntoView}>
           <p role="alert">{translate("clientReport.replaceWarning")}</p>
           <div className="button-row">
             <button className="button" type="button" disabled={Boolean(action)} onClick={() => setIsReplaceConfirmationVisible(false)}>

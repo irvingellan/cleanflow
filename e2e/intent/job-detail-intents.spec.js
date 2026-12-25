@@ -67,10 +67,10 @@ for (const width of [1440, 390]) test(`real Job Detail intents at ${width}px`, a
   await deletion.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(deletion).toHaveCount(0);
   await scenario.selectOption("completed");
-  // A completed service is read-only: one saved-service step and no operational intents.
-  await expect(intentions.getByRole("button", { name: /^Escolher intenção:/ })).toHaveCount(0);
-  await intentions.getByRole("button", { name: "Próximo passo: Ver serviço salvo" }).click();
-  await expect(intentions.getByRole("status")).toContainText("histórico");
+  // Nothing is left to do on a completed service: no next step and no operational intents.
+  await expect(page.locator(".service-lifecycle")).toBeVisible();
+  await expect(intentions).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Próximo passo|Escolher intenção):/ })).toHaveCount(0);
   expect(externalRequests).toEqual([]);
   expect(errors).toEqual([]);
 });

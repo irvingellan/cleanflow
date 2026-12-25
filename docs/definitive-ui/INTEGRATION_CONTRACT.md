@@ -21,7 +21,7 @@ Branch `feature/definitive-ui-v1`, based on the published Production source
 | Home "Prontos para você revisar" | `useNotificationInbox` items already listed for the badge | Only unread, `openable`, `CHECKLIST_READY_FOR_REVIEW`. Opening calls the existing `inbox.open(id)` and then `openInboxTarget(destination)`; on any failure it falls back to the Inbox screen. |
 | Services pane beside the Job (≥1280) | `useJobsWorklist` state already in memory | Shown only when the Job was opened from Services and jobs are loaded; selecting calls `openJob`. No reload is triggered by the pane. |
 | Inbox actions | `type` from `listNotificationInbox` | Presentation label per type; the destination is still the server's `openNotificationInboxItem` result. |
-| Account panel | `NotificationControl`, `FeedbackPanel`, `WhatsNewPanel`, `DeveloperEnvironmentControls`, language, theme, sign out | Same components, moved from the header. The panel is always mounted (hidden) so push-health checks still run on load. |
+| Account panel | `NotificationControl`, `FeedbackPanel`, `DeveloperEnvironmentControls`, language, theme, sign out | Same components, moved from the header. The panel is always mounted (hidden) so push-health checks still run on load. |
 
 ## Behaviour that intentionally changed
 

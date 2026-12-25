@@ -11,6 +11,10 @@ describe("notification outcome log entry", () => {
       deliveryStatus: "PARTIAL", targetDeviceCount: 3, failedDevices: 1, type: "TODAY_07", targetDate: "2026-11-11", auditRecorded: true,
     });
   });
+  it("keeps the morning summary counters", () => {
+    expect(notificationOutcomeLog({ type: "TODAY_07", tomorrowJobCount: 3, toRemindCount: 2, cleanerName: "Private Name" }))
+      .toEqual({ type: "TODAY_07", tomorrowJobCount: 3, toRemindCount: 2 });
+  });
   it("is an empty entry for a missing outcome", () => {
     expect(notificationOutcomeLog(undefined)).toEqual({});
     expect(notificationOutcomeLog({ skipped: "already-claimed-or-invalid" })).toEqual({ skipped: "already-claimed-or-invalid" });

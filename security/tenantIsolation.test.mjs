@@ -56,6 +56,7 @@ function records(org) {
     { collection: "assignments", path: "jobs/job-1/assignments/assignment-1", data: { ...stamp, cleanerId: "cleaner-1", isActive: true } },
     { collection: "issues", path: "jobs/job-1/issues/issue-1", data: { ...stamp, status: "OPEN" } },
     { collection: "corrections", path: "jobs/job-1/corrections/correction-1", data: { ...stamp, kind: "PRICE" } },
+    { collection: "workActivity", path: "jobs/job-1/workActivity/cleaner-1", data: { firstActionAt: 1, submittedAt: 2 } },
     { collection: "cleanerUnavailability", path: "cleanerUnavailability/block-1",
       data: { ...stamp, cleanerId: "cleaner-1", startDate: "2026-12-10", endDate: "2026-12-11" } },
   ];
@@ -177,7 +178,7 @@ for (const [own, other] of [["org-a", "org-b"], ["org-b", "org-a"]]) {
     const db = manager(own).firestore();
     const managerReadable = new Set([
       "cleaners", "cleanerHubAccess", "managerPageLoadEvents", "managerOperationEvents",
-      "clients", "properties", "jobs", "payouts", "offers", "assignments", "issues",
+      "clients", "properties", "jobs", "payouts", "offers", "assignments", "issues", "corrections", "workActivity",
     ]);
     for (const record of records(own).filter(({ collection }) => managerReadable.has(collection))) {
       const snapshot = await assertSucceeds(db.doc(`${root(own)}/${record.path}`).get());

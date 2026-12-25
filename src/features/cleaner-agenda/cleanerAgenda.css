@@ -165,21 +165,89 @@
 
 .cleaner-agenda__payout { font-variant-numeric: tabular-nums; }
 
-@media (max-width: 719px) {
-  .cleaner-agenda__group { padding: 14px; }
+.cleaner-agenda__open .cf-icon { display: none; }
 
-  .cleaner-agenda__row {
-    grid-template-areas: "when open" "where where" "extra extra";
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
+@media (max-width: 719px) {
+  .cleaner-agenda__tabs {
+    flex-wrap: nowrap;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .cleaner-agenda__rows--cards > .cleaner-agenda__row { padding: 12px 14px; }
+  .cleaner-agenda .job-filter-chip { flex: none; }
 
-  .cleaner-agenda__when { grid-area: when; }
+  .cleaner-agenda__group { padding: 14px; overflow: clip; }
+  .cleaner-agenda__group-header { margin-bottom: 12px; }
+
+  /* The whole row opens the service, and its lines reach the edges of the card. */
+  .cleaner-agenda__row {
+    position: relative;
+    grid-template-areas: "when extra extra" "where where open";
+    grid-template-columns: minmax(0, 1fr) auto 16px;
+    gap: 3px 10px;
+    margin-inline: -14px;
+    padding: 12px 14px;
+  }
+
+  .cleaner-agenda__group .cleaner-agenda__row:last-child {
+    margin-bottom: -14px;
+    padding-bottom: 14px;
+  }
+
+  .cleaner-agenda__rows--cards > .cleaner-agenda__row {
+    margin-inline: 0;
+    padding: 12px 14px;
+  }
+
+  .cleaner-agenda__row:has(.cleaner-agenda__open:active) { background: var(--cf-surface-selected); }
+
+  .cleaner-agenda__row > .cleaner-agenda__when {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: when;
+    align-items: baseline;
+    gap: 0 6px;
+    font-size: var(--cf-text-sm);
+  }
+
+  .cleaner-agenda__when strong { font-weight: 650; }
+  .cleaner-agenda__when small { color: var(--cf-text); font-weight: 650; }
+  .cleaner-agenda__when small::before { content: "·"; padding-right: 6px; }
   .cleaner-agenda__where { grid-area: where; }
-  .cleaner-agenda__extra { grid-area: extra; }
-  .cleaner-agenda .cleaner-agenda__open { grid-area: open; min-height: 44px; }
+
+  .cleaner-agenda__extra {
+    grid-area: extra;
+    justify-items: end;
+    text-align: right;
+  }
+
+  .cleaner-agenda .cleaner-agenda__open {
+    grid-area: open;
+    align-self: center;
+    min-height: 0;
+    border: 0;
+    padding: 0;
+    color: var(--cf-text-muted);
+    background: none;
+    scale: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .cleaner-agenda .cleaner-agenda__open::after { content: ""; position: absolute; inset: 0; }
+  .cleaner-agenda .cleaner-agenda__open:focus-visible { outline: none; }
+  .cleaner-agenda .cleaner-agenda__open:focus-visible::after { outline: 2px solid var(--cf-focus); outline-offset: -3px; border-radius: var(--cf-radius-md); }
+  .cleaner-agenda__open .cf-icon { display: block; }
+
+  .cleaner-agenda__open-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 
   .cleaner-agenda__total {
     justify-items: start;

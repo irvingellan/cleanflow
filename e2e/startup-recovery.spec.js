@@ -40,6 +40,7 @@ test("recovers from an unanswered Firebase Auth observer without treating the br
     body: `
       export const signInWithEmail = () => { throw new Error("Unexpected interactive sign-in"); };
       export const signOutManager = () => { throw new Error("Unexpected sign-out"); };
+      export const requestPasswordReset = () => { throw new Error("Unexpected password reset"); };
       export const subscribeToAuthState = (callback) => {
         const ready = () => callback(null);
         window.addEventListener("synthetic-auth-ready", ready);
@@ -140,8 +141,10 @@ test("Dashboard retries automatically when an offline browser reconnects", async
       window.dispatchEvent(new Event("offline"));
     });
     await page.getByRole("button", { name: "Refresh dashboard" }).click();
-    await expect(page.getByText(/Unable to load (the )?dashboard/i)).toBeVisible();
-    await expect(dashboard).toHaveCount(0);
+    // What was already loaded stays on screen, with a notice that it is not fresh.
+    const notRefreshed = page.getByText("Unable to refresh. This is the last information loaded.");
+    await expect(notRefreshed).toBeVisible();
+    await expect(dashboard).toBeVisible();
 
     await context.setOffline(false);
     const recoveredProperties = page.waitForResponse((response) =>
@@ -151,6 +154,7 @@ test("Dashboard retries automatically when an offline browser reconnects", async
       window.dispatchEvent(new Event("online"));
     });
     await recoveredProperties;
+    await expect(notRefreshed).toHaveCount(0);
     await expect(dashboard).toBeVisible();
     expect(navigations).toBe(0);
   } finally {

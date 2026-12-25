@@ -21,12 +21,12 @@ test("Dashboard needs-assignment metric preserves its Jobs filter through detail
 }) => {
   await page
     .locator(".dashboard-summary")
-    .getByRole("button", { name: /Needs assignment/ })
+    .getByRole("button", { name: /Needs a cleaner/ })
     .click();
 
   await expect(page.getByRole("heading", { name: "Cleaning jobs" })).toBeVisible();
   const needsAssignment = page.getByRole("button", {
-    name: "Needs assignment", exact: true,
+    name: "Needs a cleaner", exact: true,
   });
   await expect(needsAssignment).toHaveAttribute("aria-pressed", "true");
 
@@ -231,7 +231,7 @@ test("Client property navigation returns to the originating Client", async ({ pa
   await page.getByRole("button", { name: "View E2E Linked Client" }).click();
   await expect(page.getByRole("heading", { name: "E2E Linked Client" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Open property" }).click();
+  await page.getByRole("button", { name: /^E2E Client Property/ }).click();
   await expect(page.getByRole("heading", { name: "E2E Client Property" })).toBeVisible();
 
   await page.getByRole("button", { name: /Back/ }).click();
@@ -246,17 +246,17 @@ test("a manager-created Job keeps optional guest context from a linked Property"
   await page.getByRole("button", { name: "View E2E Client Property" }).click();
   await expect(page.getByRole("heading", { name: "E2E Client Property" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Create cleaning" }).click();
+  await page.getByRole("main").getByRole("button", { name: "New job" }).click();
   await page.getByRole("textbox", { name: "Date" }).fill("2026-09-15");
   await page.getByRole("textbox", { name: "Scheduled time" }).fill("10:00");
   await page.getByLabel("Guest name (optional)").fill("E2E Guest");
-  await page.getByRole("button", { name: "Create cleaning" }).click();
+  await page.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { name: "E2E Client Property" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Service created" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Job created" })).toHaveCount(0);
   const history = page.locator(".job-detail-section", { has: page.locator("summary", { hasText: "History & administration" }) });
   await history.locator("summary").click();
   await expect(history.getByText("E2E Guest")).toBeVisible();
-  await expect(history.getByText("10:00", { exact: true })).toBeVisible();
+  await expect(history.getByText("10:00 AM", { exact: true })).toBeVisible();
 });
 
 test("manager fast path creates a Job from Jobs and surfaces its Offer action on mobile", async ({ page }) => {
@@ -267,8 +267,8 @@ test("manager fast path creates a Job from Jobs and surfaces its Offer action on
   await expect(page.getByRole("heading", { name: "Cleaning jobs" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  await page.locator(".cf-services").getByRole("button", { name: "New service", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Create cleaning" })).toBeVisible();
+  await page.locator(".cf-services").getByRole("button", { name: "New job", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "New job" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Property details" })).toHaveCount(0);
 
   const form = page.locator(".cleaning-form");
@@ -289,9 +289,9 @@ test("manager fast path creates a Job from Jobs and surfaces its Offer action on
   ].join("-");
   await form.getByRole("textbox", { name: "Date" }).fill(scheduledDate);
   await form.getByRole("textbox", { name: "Notes" }).fill("E2E manager fast path");
-  await form.getByRole("button", { name: "Create cleaning" }).click();
+  await form.getByRole("button", { name: "Create job" }).click();
 
-  await expect(page.getByText("Service details", { exact: true })).toBeVisible();
+  await expect(page.getByText("Job details", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "E2E Client Property" })).toBeVisible();
   const offerAction = page.locator(".job-intents__next");
   await expect(offerAction.getByRole("button", { name: "Next step: Offer cleaning to cleaners", exact: true })).toBeVisible();
@@ -335,7 +335,7 @@ test("a manager without developer access revisits deleted services and their rea
       await expect(page.getByRole("heading", { name: "Cleaning jobs" })).toBeVisible();
       // The open list never shows a deleted service, and this manager has no developer switch.
       await expect(page.getByRole("button", { name: "View E2E Deleted Property" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Show excluded" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Show deleted" })).toHaveCount(0);
 
       await page.getByRole("button", { name: /^Filters/ }).click();
       await page.getByLabel("Status").selectOption("deleted");

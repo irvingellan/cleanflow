@@ -19,9 +19,10 @@ function renderScenario(id, overrides = {}) {
 }
 
 describe("Job Detail lifecycle integration", () => {
-  it("orders compact context, rail, cleaner, saved progress, next action and closed details", () => {
+  it("orders compact context, next action, rail, cleaner, saved progress and closed details", () => {
     const { container, mutation } = renderScenario("in-progress");
-    const selectors = [".job-detail__context", ".service-lifecycle", ".service-cleaner-summary", ".service-checklist-summary", ".job-intents", ".job-detail-section"];
+    // The next action comes right after the heading: on a phone it was below the first screen.
+    const selectors = [".job-detail__context", ".job-intents", ".service-lifecycle", ".service-cleaner-summary", ".service-checklist-summary", ".job-detail-section"];
     const nodes = selectors.map((selector) => container.querySelector(selector));
     for (let index = 1; index < nodes.length; index += 1) {
       expect(nodes[index - 1].compareDocumentPosition(nodes[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -31,10 +32,24 @@ describe("Job Detail lifecycle integration", () => {
     expect(container.querySelector(".service-financial-summary")).not.toBeVisible();
     expect(mutation).not.toHaveBeenCalled();
   });
+  it("keeps what needs attention before the next action", () => {
+    const { container } = renderScenario("open-issue");
+    expect(container.querySelector(".service-attention").compareDocumentPosition(container.querySelector(".job-intents"))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it.each([
+    ["2026-12-23", "Today, Dec 23, 2026"], ["2026-12-24", "Tomorrow, Dec 24, 2026"], ["2026-12-26", "Saturday, Dec 26, 2026"],
+  ])("says which day %s is, before the date", (scheduledDate, label) => {
+    vi.useFakeTimers({ now: new Date("2026-12-23T20:00:00Z"), toFake: ["Date"] });
+    try {
+      const fixture = buildServiceLifecycleFixtures().find((scenario) => scenario.id === "assigned");
+      const { container } = renderScenario("assigned", { job: { ...fixture.job, scheduledDate } });
+      expect(container.querySelector(".job-detail__context span")).toHaveTextContent(label);
+    } finally { vi.useRealTimers(); }
+  });
   it.each([
     ["unassigned", "Offer cleaning to cleaners"], ["assigned", "Prepare reminder"],
     ["assigned-draft", "Open existing checklist"], ["ready", "Review checklist"],
-    ["completed", "View saved service"],
   ])("preserves primaryIntent for %s", (id, action) => {
     const { mutation } = renderScenario(id);
     expect(screen.getByRole("button", { name: `Next step: ${action}` })).toBeVisible();

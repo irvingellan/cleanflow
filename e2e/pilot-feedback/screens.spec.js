@@ -61,7 +61,7 @@ test("FB01/FB04 cleaner — service detail", async ({ page }, testInfo) => {
 
 test("Release A cleaner — Inbox", async ({ page }, testInfo) => {
   await page.goto("/?screen=hub&lang=pt&inbox=1");
-  await page.getByRole("heading", { name: "Caixa de entrada" }).waitFor();
+  await page.getByRole("heading", { name: "Avisos" }).waitFor();
   await shot(page, testInfo, "inbox-loaded-count");
 });
 
@@ -109,7 +109,7 @@ test("Photos — manager checklist grid and viewer", async ({ page }, testInfo) 
   await page.waitForTimeout(400);
   await shot(page, testInfo, "photos-grid");
   await page.getByRole("button", { name: /^Abrir foto 4:/ }).click();
-  await page.locator(".photo-lightbox__image.is-loaded").waitFor();
+  await page.locator(".photo-lightbox__slide:not([aria-hidden]) .photo-lightbox__image.is-loaded").waitFor();
   await page.waitForTimeout(400);
   await shot(page, testInfo, "photos-viewer");
   await page.keyboard.press("ArrowRight");

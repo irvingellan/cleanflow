@@ -1,3 +1,4 @@
+import { BrandMark } from "../../components/BrandMark.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -8,8 +9,8 @@ import {
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { withChecklistInventoryMessages } from "../../i18n/checklistInventoryMessages.js";
-import { usePublicTranslation } from "../../i18n/translations.js";
-import { formatDate } from "../../lib/presentation.js";
+import { languageTag, phoneLanguage, usePublicTranslation } from "../../i18n/translations.js";
+import { formatCreatedAt, formatDate, formatServiceTime } from "../../lib/presentation.js";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
 import { checklistDefinitionText, withServiceTypeChecklistMessages } from "./serviceTypeChecklistMessages.js";
 import { checklistSaveStates, usePublicChecklistDraft } from "./usePublicChecklistDraft.js";
@@ -67,6 +68,17 @@ function SectionCount({ done, total, translate }) {
 
 function itemLabel(item, translate) {
   return checklistDefinitionText(translate, item.labelKey || item.id, item.label);
+}
+
+const missingKinds = [["checklist", "checklists.missingChecklist"], ["inventory", "checklists.missingInventory"], ["photo", "checklists.missingPhoto"]];
+
+/** "28 answers, 15 inventory items, and 1 required photo.", without the kinds that are already complete. */
+function sumUpMissing(missingItems, translate, language) {
+  const parts = missingKinds
+    .map(([kind, key]) => [key, missingItems.filter((item) => item.kind === kind).length])
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => translate(key, { count }));
+  return `${new Intl.ListFormat(languageTag(language), { type: "conjunction" }).format(parts)}.`;
 }
 
 function ChecklistPhoto({ item, token, evidence, disabled, missing, onEvidenceSaved, targetRef, translate }) {
@@ -214,16 +226,6 @@ function ChecklistAnswer({
   );
 }
 
-function formatReadyForReviewAt(value, language) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(
-    { en: "en-US", pt: "pt-BR", es: "es-ES" }[language] || "en-US",
-    { dateStyle: "medium", timeStyle: "short" },
-  ).format(date);
-}
-
 function reviewErrorMessage(reviewError, translate) {
   if (reviewError === "checklist_conflict") return translate("checklists.readyForReviewConflict");
   return translate("checklists.readyForReviewError");
@@ -235,7 +237,7 @@ function ReviewHandoff({ checklist, saveState, isSubmittingReview, reviewError, 
   const isReady = saveState === checklistSaveStates.READY_FOR_REVIEW;
   const canSubmit = saveState === checklistSaveStates.SAVED && !isSubmittingReview && !refreshingPhotos;
   const showReviewError = Boolean(reviewError && reviewError !== "checklist_requirements_missing");
-  const readyAt = formatReadyForReviewAt(checklist.readyForReviewAt, language);
+  const readyAt = formatCreatedAt(checklist.readyForReviewAt, language);
 
   useEffect(() => {
     if (reviewError === "checklist_requirements_missing") setIsConfirming(false);
@@ -367,7 +369,8 @@ export function PublicChecklistPage({ token }) {
     retryLoad,
     updateEvidence,
   } = usePublicChecklistDraft(token);
-  const { language, setLanguage, translate: baseTranslate } = usePublicTranslation(checklist?.preferredLanguage);
+  // Who the link is for is known once it answers. Until then, and on a closed link, read like the phone.
+  const { language, setLanguage, translate: baseTranslate } = usePublicTranslation(checklist ? checklist.preferredLanguage : phoneLanguage());
   const translate = useMemo(() => withServiceTypeChecklistMessages(
     withChecklistInventoryMessages(baseTranslate, language), language,
   ), [baseTranslate, language]);
@@ -458,9 +461,7 @@ export function PublicChecklistPage({ token }) {
       missingItems.push({ key: `inventory:${item.id}`, label: itemLabel(item, translate), kind: "inventory" });
     }
   }
-  const missingChecklistCount = missingItems.filter((item) => item.kind === "checklist").length;
-  const missingInventoryCount = missingItems.filter((item) => item.kind === "inventory").length;
-  const missingPhotoCount = missingItems.filter((item) => item.kind === "photo").length;
+  const missingSummary = sumUpMissing(missingItems, translate, language);
   const definitionVersion = checklist.definitionVersion;
   const usesCurrentDefinition = definitionVersion === 2;
   const inventoryLevels = ["UNANSWERED", ...checklistInventoryLevels(definitionVersion)];
@@ -518,13 +519,13 @@ export function PublicChecklistPage({ token }) {
       <section className="panel public-checklist" aria-labelledby="public-checklist-title">
         <header className="public-checklist__header">
           <div className="public-checklist__topline">
-            <p className="public-checklist__brand"><span className="public-checklist__mark" aria-hidden="true"><Icon name="broom" size={16} /></span>CleanFlow</p>
+            <p className="public-checklist__brand"><BrandMark className="public-checklist__mark" />CleanFlow</p>
             <LanguagePicker language={language} setLanguage={setLanguage} translate={translate} />
           </div>
           <h1 id="public-checklist-title" className="panel__title">{translate("checklists.publicTitle")}</h1>
           {checklist.propertyName && <p className="public-checklist__context public-checklist__property">{checklist.propertyName}</p>}
           <ul className="public-checklist__facts">
-            {checklist.scheduledDate && <li className="public-checklist__context"><Icon name="calendar" size={16} /><span>{formatDate(checklist.scheduledDate, translate, language)}{checklist.scheduledStart ? ` · ${checklist.scheduledStart}` : ""}</span></li>}
+            {checklist.scheduledDate && <li className="public-checklist__context"><Icon name="calendar" size={16} /><span>{[formatDate(checklist.scheduledDate, translate, language), formatServiceTime(checklist.scheduledStart, language)].filter(Boolean).join(" · ")}</span></li>}
             <li className="public-checklist__context"><Icon name="spark" size={16} /><span>{serviceTypeLabel(language, checklist.serviceType)}</span></li>
             {checklist.assignedCleanerName && <li className="public-checklist__context"><Icon name="user" size={16} /><span>{translate("jobs.assignedCleaner")}: {checklist.assignedCleanerName}</span></li>}
           </ul>
@@ -561,7 +562,7 @@ export function PublicChecklistPage({ token }) {
             data-tone={isSubmittingReview ? "pending" : missingItems.length > 0 ? "todo" : failedPhotos > 0 ? "attention"
               : saveState === checklistSaveStates.SAVED && sendingPhotos === 0 && !(isV2 && (gallery.pendingCount > 0 || gallery.refreshing)) ? "ready" : "pending"}>
             <h2 id="checklist-completion-title">{translate(isSubmittingReview ? "checklists.sendForReviewSending" : missingItems.length > 0
-              ? "checklists.completionIncomplete"
+              ? hasAttemptedValidation ? "checklists.completionIncomplete" : "checklists.completionTodo"
               : failedPhotos > 0 ? "checklists.completionPhotosFailed"
               : sendingPhotos > 0 ? "checklists.completionPhotosSending"
               : isV2 && (gallery.pendingCount > 0 || gallery.refreshing) ? "checklists.completionSaving"
@@ -570,7 +571,7 @@ export function PublicChecklistPage({ token }) {
             <p className="public-checklist__steady" data-alternate={translate(saveState === checklistSaveStates.SAVED ? "checklists.draftPending" : "checklists.draftNotSubmitted")}><span>{translate(saveState === checklistSaveStates.SAVED ? "checklists.draftNotSubmitted" : "checklists.draftPending")}</span></p>
             {missingItems.length > 0 ? (
               <>
-                {!hasAttemptedValidation && <p>{translate("checklists.reviewValidationSummary", { checklist: missingChecklistCount, inventory: missingInventoryCount, photos: missingPhotoCount })}</p>}
+                {!hasAttemptedValidation && <p className="public-checklist__missing">{missingSummary}</p>}
                 {!hasAttemptedValidation && <button className="button button--secondary" type="button" onClick={moveToFirstMissing}>{translate("checklists.goToFirstMissingItem")}</button>}
               </>
             ) : failedPhotos > 0 ? <><p>{translate("checklists.completionPhotosFailedHelp")}</p><button className="button button--secondary" type="button" onClick={moveToPhotos}>{translate("checklists.goToPhotos")}</button></>
@@ -595,11 +596,7 @@ export function PublicChecklistPage({ token }) {
             <h2 id="public-checklist-validation-title"><Icon name="alert" size={18} />{translate("checklists.reviewValidationTitle")}</h2>
             {missingItems.length > 0 ? (
               <>
-                <p>{translate("checklists.reviewValidationSummary", {
-                  checklist: missingChecklistCount,
-                  inventory: missingInventoryCount,
-                  photos: missingPhotoCount,
-                })}</p>
+                <p>{translate("checklists.reviewValidationSummary", { items: missingSummary })}</p>
                 <ul>
                   {missingItems.map((item, index) => (
                     <li key={`${item.key}-${index}`}>

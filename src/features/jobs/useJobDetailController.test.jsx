@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   getJobIssues: vi.fn(),
   getJobOffers: vi.fn(),
   getJobAssignments: vi.fn(),
+  archiveJob: vi.fn(),
+  restoreJob: vi.fn(),
   createManagerPageVisitId: vi.fn(),
   createManagerOperationTracker: vi.fn(),
   trackers: [],
@@ -69,6 +71,8 @@ vi.mock("./jobService.js", async (importOriginal) => ({
   ...(await importOriginal()),
   getJobById: mocks.getJobById,
   subscribeToJob: mocks.subscribeToJob,
+  archiveJob: mocks.archiveJob,
+  restoreJob: mocks.restoreJob,
 }));
 
 import { jobScheduleAvailability } from "./jobScheduleAvailability.js";
@@ -141,6 +145,48 @@ describe("useJobDetailController reschedule readback", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
     await act(async () => observeOffer({ id: "replacement-example", status: "DECLINED" }));
     expect(result.current.detail.offers).toEqual([]);
+  });
+});
+
+describe("useJobDetailController live copy of the Job", () => {
+  const at = (seconds) => ({ seconds, nanoseconds: 0 });
+  const job = {
+    id: "job-a", schemaVersion: 2, operationalStatus: "ASSIGNED", assignedCleanerIds: ["ana"], createdAt: at(10),
+    scheduleConfirmation: { revision: 1, byCleaner: { ana: { state: "PENDING" } } },
+  };
+
+  async function openWithListener() {
+    const onJobUpdated = vi.fn();
+    const hook = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated }));
+    act(() => hook.result.current.openJob(job));
+    await waitFor(() => expect(hook.result.current.detail.isLoadingChecklistRun).toBe(false));
+    return { ...hook, onJobUpdated, receive: mocks.subscribeToJob.mock.lastCall[1] };
+  }
+
+  it("does not load the service again when the live copy says the same", async () => {
+    const { result, receive, onJobUpdated } = await openWithListener();
+    // The same content in another order, as the server may send it.
+    const copy = Object.fromEntries(Object.entries(structuredClone(job)).reverse());
+    act(() => receive(copy));
+
+    expect(result.current.detail).toMatchObject({ isLoadingChecklistRun: false, isLoadingOffers: false, isLoadingAssignments: false });
+    [mocks.getJobOffers, mocks.getJobIssues, mocks.getJobAssignments, mocks.getChecklistRun, mocks.getChecklistCapability]
+      .forEach((read) => expect(read).toHaveBeenCalledTimes(1));
+    expect(onJobUpdated).toHaveBeenLastCalledWith(copy); // the list may hold an older copy
+  });
+
+  it.each([
+    ["status", { operationalStatus: "IN_PROGRESS" }],
+    ["nested value", { scheduleConfirmation: { revision: 1, byCleaner: { ana: { state: "CONFIRMED" } } } }],
+    ["time", { createdAt: at(11) }],
+    ["removed field", { scheduleConfirmation: undefined }],
+  ])("loads it again when the live copy brings another %s", async (_what, change) => {
+    const { result, receive } = await openWithListener();
+    act(() => receive({ ...job, ...change }));
+
+    expect(result.current.job).toEqual({ ...job, ...change });
+    await waitFor(() => expect(mocks.getChecklistRun).toHaveBeenCalledTimes(2));
+    expect(mocks.getJobAssignments).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -576,6 +622,23 @@ describe("useJobDetailController manager fast path", () => {
     expect(result.current.detail.checklistRun).toEqual(draftRun);
   });
 
+  it("has nothing to open when the checklist or the offers arrive after the manager left the service", async () => {
+    const creation = deferred();
+    mocks.createChecklistRun.mockReturnValue(creation.promise);
+    const { result } = openController(vi.fn(), "job-detail");
+    await waitFor(() => expect(result.current.detail.isLoadingChecklistRun).toBe(false));
+    let created;
+    act(() => { created = result.current.actions.createChecklistRun(); });
+    act(() => result.current.closeJob());
+    await act(async () => creation.resolve(draftRun));
+
+    await expect(created).resolves.toBeNull();
+    let isShown;
+    act(() => { isShown = result.current.offerFlow.recordOffersCreated(2, { ...job, operationalStatus: "OFFERED" }); });
+    expect(isShown).toBe(false);
+    expect(result.current.job).toBeNull();
+  });
+
   it("reuses an existing Draft Run when preparing a reminder", async () => {
     mocks.getChecklistRun.mockResolvedValue(draftRun);
     mocks.issueChecklistCapability.mockResolvedValue(issued);
@@ -760,6 +823,22 @@ describe("useJobDetailController manager fast path", () => {
     expect(onJobUpdated).toHaveBeenCalledWith({ ...job, operationalStatus: "COMPLETED" });
   });
 
+  it.each([
+    ["deletion", "archive", mocks.archiveJob, { archivedAt: "now" }],
+    ["restoration", "restore", mocks.restoreJob, { archivedAt: null }],
+  ])("does not reselect an old Job when its %s finishes after a Job switch", async (_what, action, request, change) => {
+    const pending = deferred();
+    request.mockReturnValue(pending.promise);
+    const { result, onJobUpdated } = openController();
+    let ended;
+    act(() => { ended = result.current.actions[action]({ reason: "OTHER" }); });
+    const otherJob = { id: "job-2", operationalStatus: "ASSIGNED" };
+    act(() => result.current.openJob(otherJob));
+    await act(async () => { pending.resolve(change); await ended; });
+    expect(result.current.job).toEqual(otherJob);
+    expect(onJobUpdated).toHaveBeenCalledWith({ ...job, ...change });
+  });
+
   it("does not let an old capability response clear a new Job's pending issue", async () => {
     const first = deferred();
     const second = deferred();
@@ -806,5 +885,42 @@ describe("useJobDetailController manager fast path", () => {
       await first;
     });
     expect(result.current.detail.checklistCapability).toEqual({ state: "NONE" });
+  });
+});
+describe("useJobDetailController team that could not be read", () => {
+  it("reads only what failed again, and shows it", async () => {
+    const job = { id: "team-job", schemaVersion: 2, operationalStatus: "ASSIGNED" };
+    const assignments = [{ id: "a1", cleanerId: "sample-cleaner" }];
+    mocks.getJobAssignments.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useJobDetailController({ view: "job-detail" }));
+    act(() => result.current.openJob(job));
+    await waitFor(() => expect(result.current.detail.hasAssignmentsError).toBe(true));
+    const offerReads = mocks.getJobOffers.mock.calls.length;
+
+    mocks.getJobAssignments.mockResolvedValue(assignments);
+    act(() => result.current.detail.retryTeam());
+    expect(result.current.detail.isLoadingAssignments).toBe(true);
+    await waitFor(() => expect(result.current.detail.assignments).toEqual(assignments));
+    expect(result.current.detail.hasAssignmentsError).toBe(false);
+    expect(mocks.getJobOffers).toHaveBeenCalledTimes(offerReads);
+  });
+});
+describe("useJobDetailController worked time readback", () => {
+  it("refreshes the Job and assignments after a worked time change on a completed Job", async () => {
+    const job = { id: "worked-time-job", schemaVersion: 2, operationalStatus: "COMPLETED" };
+    const updated = { ...job, approvedAssignments: { current: "sample-cleaner" } };
+    const assignments = [{ id: "current", approvedWork: { minutes: 60 } }];
+    const onJobUpdated = vi.fn();
+    const { result } = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated }));
+    act(() => result.current.openJob(job));
+    await waitFor(() => expect(result.current.detail.isLoadingAssignments).toBe(false));
+    mocks.getJobById.mockResolvedValue(updated);
+    mocks.getJobAssignments.mockResolvedValue(assignments);
+    await act(async () => result.current.detail.refreshWorkedTime());
+    expect(mocks.getJobById).toHaveBeenCalledWith(job.id, { serverOnly: true });
+    expect(mocks.getJobAssignments).toHaveBeenCalledWith(job.id);
+    expect(onJobUpdated).toHaveBeenCalledWith(updated);
+    expect(result.current.job).toEqual(updated);
+    expect(result.current.detail.assignments).toEqual(assignments);
   });
 });

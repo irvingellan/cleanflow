@@ -364,7 +364,7 @@ describe("PublicChecklistPage", () => {
   it("shows the authoritative submitted receipt before read-only answers on reload", async () => {
     getPublicChecklist.mockResolvedValue({ checklist: { ...frozenChecklist, status: "READY_FOR_REVIEW" }, draft: createDraft() });
     renderPage();
-    const receipt = await screen.findByText("Checklist submitted. No further action is needed from you here; manager review is next, not service completion.");
+    const receipt = await screen.findByText("Checklist submitted. No further action is needed from you here; manager review is next, not job completion.");
     expect(receipt.compareDocumentPosition(itemFieldset("Make the bed")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send checklist for review" })).not.toBeInTheDocument();
   });
@@ -372,11 +372,26 @@ describe("PublicChecklistPage", () => {
   it("distinguishes saved draft from submission and guides incomplete work without initial error markers", async () => {
     renderPage();
     expect(await screen.findByText("Draft saved — not submitted yet.")).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Checklist incomplete" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Still to do" })).toBeVisible();
+    expect(screen.getByText("3 answers, 1 inventory item, and 1 required photo.")).toBeVisible();
     expect(screen.queryByText("Answer this item before sending for review.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Go to first missing item" }));
     expect(within(itemFieldset("Make the bed")).getByLabelText("Done")).toHaveFocus();
     expect(readyPublicChecklistForReview).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["en", "Still to do", "1 answer and 1 required photo."],
+    ["pt", "O que falta", "1 resposta e 1 foto obrigatória."],
+    ["es", "Lo que falta", "1 respuesta y 1 foto obligatoria."],
+  ])("names only what is still missing (%s)", async (preferredLanguage, title, summary) => {
+    getPublicChecklist.mockResolvedValue({
+      checklist: { ...frozenChecklist, preferredLanguage },
+      draft: createDraft({ checklistAnswers: { bed: "DONE", "living-belongings": "DONE" }, inventoryAnswers: { soap: "HIGH" } }),
+    });
+    renderPage();
+    const card = (await screen.findByRole("heading", { name: title })).closest("section");
+    expect(within(card).getByText(summary)).toBeVisible();
   });
 
   it("only presents ready guidance when answers and confirmed required evidence exist", async () => {
@@ -404,7 +419,7 @@ describe("PublicChecklistPage", () => {
   it("records a bounded error result when public loading fails", async () => {
     getPublicChecklist.mockRejectedValue({ code: "checklist_request_timeout" });
     renderPage();
-    expect(await screen.findByText("Could not load the checklist right now. The link has not been confirmed invalid. Check your connection and try again.")).toBeVisible();
+    expect(await screen.findByText("The checklist did not open. Check your connection and try again.")).toBeVisible();
     await waitFor(() => expect(mocks.recordPublicChecklistLoadDiagnostic).toHaveBeenCalledTimes(1));
     expect(mocks.recordPublicChecklistLoadDiagnostic.mock.calls[0][0]).toMatchObject({
       routeOpened: true, result: "error", errorStage: "request", errorCode: "checklist_request_timeout",
@@ -445,10 +460,23 @@ describe("PublicChecklistPage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Checklist de limpeza" })).toBeVisible();
+    expect(screen.getByText(/2026 · 10:00$/)).toBeVisible();
     expect(screen.getByLabelText("Idioma")).toHaveValue("pt");
     fireEvent.change(screen.getByLabelText("Idioma"), { target: { value: "es" } });
     expect(screen.getByRole("heading", { name: "Checklist de limpieza" })).toBeVisible();
+    expect(screen.getByText(/2026 · 10:00\sa\.m\.$/)).toBeVisible();
     expect(window.localStorage.getItem("cleanflow-language")).toBe("en");
+  });
+
+  it("reads like the phone while the link has not answered and when it is no longer open", async () => {
+    window.localStorage.setItem("cleanflow-language", "en");
+    const phone = vi.spyOn(navigator, "languages", "get").mockReturnValue(["es-US", "en-US"]);
+    getPublicChecklist.mockRejectedValue({ code: "checklist_unavailable", status: 410 });
+    renderPage();
+
+    expect(screen.getByText("Cargando checklist…")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Este enlace de checklist ya no está disponible.");
+    phone.mockRestore();
   });
 
   it("keeps Portuguese photo success server-confirmed while diagnostics stay language-neutral", async () => {
@@ -1026,7 +1054,7 @@ describe("PublicChecklistPage", () => {
 
     await clickSendForReview();
 
-    const missingText = "Still needed — checklist answers: 3; inventory items: 1; required photos: 1.";
+    const missingText = "Still needed: 3 answers, 1 inventory item, and 1 required photo.";
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByText(missingText)).toBeVisible();
     expect(screen.queryByText("This checklist link is no longer available.")).not.toBeInTheDocument();
@@ -1049,13 +1077,14 @@ describe("PublicChecklistPage", () => {
     renderPage();
     await screen.findByRole("heading", { name: "Cleaning checklist" });
     await clickSendForReview();
-    await screen.findByText("Still needed — checklist answers: 3; inventory items: 1; required photos: 1.");
+    await screen.findByText("Still needed: 3 answers, 1 inventory item, and 1 required photo.");
+    expect(screen.getByRole("heading", { name: "Checklist incomplete" })).toBeVisible();
 
     fireEvent.click(within(itemFieldset("Make the bed")).getByLabelText("Done"));
     await waitFor(() => expect(screen.getByText("Saved")).toBeVisible());
     expect(within(itemFieldset("Make the bed")).queryByText("Answer this item before sending for review.")).not.toBeInTheDocument();
     expect(within(itemFieldset("Check under beds and furniture")).getByText("Required photo is not saved yet.")).toBeVisible();
-    expect(screen.getByText("Still needed — checklist answers: 2; inventory items: 1; required photos: 1.")).toBeVisible();
+    expect(screen.getByText("Still needed: 2 answers, 1 inventory item, and 1 required photo.")).toBeVisible();
 
     fireEvent.click(within(itemFieldset("Check under beds and furniture")).getByLabelText("Done"));
     fireEvent.click(within(itemFieldset("Check the pool")).getByLabelText("Not applicable"));
@@ -1141,7 +1170,7 @@ describe("PublicChecklistPage", () => {
     getPublicChecklist.mockRejectedValueOnce({ code: "checklist_request_failed", status: 503 });
     renderPage();
 
-    expect(await screen.findByText("Could not load the checklist right now. The link has not been confirmed invalid. Check your connection and try again.")).toBeVisible();
+    expect(await screen.findByText("The checklist did not open. Check your connection and try again.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Retry checklist loading" })).toBeVisible();
     expect(screen.queryByText("This checklist link is no longer available.")).not.toBeInTheDocument();
 

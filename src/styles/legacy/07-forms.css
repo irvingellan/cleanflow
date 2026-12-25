@@ -20,8 +20,10 @@
   background: var(--color-alert-text);
 }
 
-.button:hover:not(:disabled) {
-  filter: brightness(0.96);
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
 }
 
 .button:disabled {
@@ -112,12 +114,6 @@
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.03em;
-}
-
-.offer-job-name {
-  margin: -12px 0 24px;
-  color: var(--color-text-secondary);
-  font-weight: 700;
 }
 
 .offer-form {

@@ -108,7 +108,8 @@ describe("manager reminders per organization", () => {
         { jobCount: 2, attentionCount: 1, deliveryStatus: "SENT" },
         { jobCount: 1, attentionCount: 0, deliveryStatus: "SENT" },
       ]);
-    expect(database.reads).toEqual(["organizations/org-a/jobs", "organizations/org-b/jobs"]);
+    // The 07:00 summary reads today and tomorrow, each time from that organization only.
+    expect(database.reads).toEqual(["org-a", "org-a", "org-b", "org-b"].map((id) => `organizations/${id}/jobs`));
     expect(devices.mock.calls.map(([organizationId]) => organizationId)).toEqual(["org-a", "org-b"]);
     expect(sendEach.mock.calls.map(([messages]) => messages.map(({ token }) => token)))
       .toEqual([[device("org-a").data().token], [device("org-b").data().token]]);
@@ -175,7 +176,7 @@ describe("manager reminders per organization", () => {
 
     await processManagerReminderWindow("TODAY_07", { now });
 
-    expect(database.reads).toEqual([`organizations/${defaultOrganizationId}/jobs`]);
+    expect(database.reads).toEqual([defaultOrganizationId, defaultOrganizationId].map((id) => `organizations/${id}/jobs`));
     expect(claims.mock.calls.map(([, data]) => data.organizationId)).toEqual([defaultOrganizationId]);
   });
 });
@@ -190,7 +191,7 @@ describe("previewManagerReminder", () => {
 
     expect((await previewManagerReminder(request())).reminder.jobCount).toBe(1);
     expect((await previewManagerReminder(request({ organizationId: "org-b" }))).reminder.jobCount).toBe(2);
-    expect(database.reads).toEqual([`organizations/${defaultOrganizationId}/jobs`, "organizations/org-b/jobs"]);
+    expect(database.reads).toEqual([defaultOrganizationId, defaultOrganizationId, "org-b", "org-b"].map((id) => `organizations/${id}/jobs`));
   });
 
   it("refuses a malformed organization claim and a caller who is not a developer", async () => {

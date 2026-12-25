@@ -1,6 +1,6 @@
 export default {
   en: {
-    "jobArchive.confirmTitle": "Delete this service?",
+    "jobArchive.confirmTitle": "Delete this job?",
     "jobArchive.back": "Back",
     "jobArchive.cleanerNotice": "The assigned cleaner will be notified of the cancellation.",
     "jobArchive.reasonTitle": "Why are you deleting it?",

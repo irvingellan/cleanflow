@@ -64,6 +64,10 @@ describe("V2 multi-photo evidence", () => {
     expect(retry.evidenceRevision).toBe(2);
     expect(Object.keys(second.evidence[0]).sort()).toEqual(["contentType", "createdAt", "evidenceId", "requirementId", "sizeBytes"]);
     expect(f.objects.size).toBe(2);
+    // A saved photo starts the cleaner's background work record.
+    expect(f.records.get("organizations/cleanflow-demo/jobs/job/workActivity/cleaner"))
+      .toMatchObject({ cleanerId: "cleaner", jobId: "job", firstActionSource: "CHECKLIST_PHOTO" });
+    expect(f.records.get("organizations/cleanflow-demo/jobs/job/workActivity/cleaner")).toHaveProperty("firstPhotoAt");
   });
   it("reserves concurrent count and bytes before Storage", async () => {
     const f = fixture({ version: 2, maxPhotos: 1, maxTotalBytes: 100 });

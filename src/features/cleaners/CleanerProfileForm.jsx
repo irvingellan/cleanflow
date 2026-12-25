@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBackHandler } from "../../components/shell/screenNavigation.js";
 import { BackButton, FormGroup } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import {
@@ -16,7 +17,6 @@ export function CleanerProfileForm({
   cleaner,
   onBack,
   onSave,
-  onSaved,
 }) {
   const { translate } = useTranslation();
   const isEditing = Boolean(cleaner);
@@ -97,7 +97,7 @@ export function CleanerProfileForm({
     setFormError("");
 
     try {
-      const savedProfile = await onSave(cleaner, {
+      await onSave(cleaner, {
         name,
         phone,
         preferredLanguage: formValues.preferredLanguage,
@@ -108,8 +108,6 @@ export function CleanerProfileForm({
         preferredPaymentMethod: formValues.preferredPaymentMethod,
         paymentContact,
       });
-
-      onSaved(savedProfile);
     } catch {
       setFormError(
         translate(isEditing ? "cleaners.updateError" : "cleaners.createError"),
@@ -253,13 +251,13 @@ export function CleanerProfileForm({
 
 export function CleanerProfileSuccess({ cleaner, onBack, backLabel }) {
   const { translate } = useTranslation();
+  useBackHandler(onBack);
 
   return (
     <section className="panel success-panel" aria-labelledby="cleaner-success-title">
       <span className="success-mark" aria-hidden="true">
         ✓
       </span>
-      <p className="eyebrow">{translate("navigation.cleaners")}</p>
       <h2 id="cleaner-success-title" className="panel__title">
         {translate(cleaner.wasCreated ? "cleaners.created" : "cleaners.updated")}
       </h2>

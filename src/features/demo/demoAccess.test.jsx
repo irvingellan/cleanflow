@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { ThemeProvider } from "../../theme/theme.js";
 import { defaultOrganizationId } from "../../services/organization/currentOrganization.js";
 import { DemoCompanyBanner } from "./DemoAccess.jsx";
 import { demoAccess, demoPhoneFrameName, demoPhoneMessages, isDemoEntryPath, isDemoOrganization, isDemoPhoneFrame } from "./demoAccess.js";
@@ -15,7 +16,7 @@ const { DemoPhoneDock } = await import("./DemoPhoneDock.jsx");
 
 const env = { VITE_DEMO_ORGANIZATION_ID: "sample-demo-org" };
 const access = demoAccess(env);
-const withText = (node) => render(<TranslationProvider>{node}</TranslationProvider>);
+const withText = (node) => render(<ThemeProvider><TranslationProvider>{node}</TranslationProvider></ThemeProvider>);
 
 describe("demo access", () => {
   it("exists only for a configured company that is not the default one", () => {
@@ -60,7 +61,7 @@ describe("demo access", () => {
   it("labels the demo company while it is open", () => {
     const { rerender } = withText(<DemoCompanyBanner visible />);
     expect(screen.getByRole("status")).toHaveTextContent("DEMO · SAMPLE DATA");
-    rerender(<TranslationProvider><DemoCompanyBanner visible={false} /></TranslationProvider>);
+    rerender(<ThemeProvider><TranslationProvider><DemoCompanyBanner visible={false} /></TranslationProvider></ThemeProvider>);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
@@ -123,7 +124,7 @@ describe("demo phone", () => {
         data: { type: demoPhoneMessages.notice, notice: { key: "OFFER:c", kind: "OFFER", propertyName: "Cedar" } },
       }));
     });
-    expect(screen.getByText("New service offered: Cedar")).toBeInTheDocument();
+    expect(screen.getByText("New job offered: Cedar")).toBeInTheDocument();
     expect(screen.getByText(/Simulated notification/)).toBeInTheDocument();
     unmount();
     expect(document.body).not.toHaveClass("has-demo-phone");

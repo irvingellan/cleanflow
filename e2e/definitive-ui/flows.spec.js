@@ -108,30 +108,13 @@ test("desktop Services pane keeps the Job open when its worklist query changes o
   }
 });
 
-test("3 · two cleaners are interested; the manager confirms one, interest never assigns by itself", async ({ browser }) => {
-  const { context, page } = await managerPage(browser);
-  const run = counter("confirm one interested cleaner");
-  const jobRef = db.doc(`organizations/${organizationId}/jobs/${fixture.jobId("juniperToday")}`);
-  expect((await jobRef.get()).data().assignedCleanerIds).toEqual([]);
-  await run.tap(page.getByRole("button", { name: /Juniper Loft.*Revisar interessadas/ }), { newScreen: true });
-  const decision = page.getByTestId("interest-decision");
-  await expect(decision.getByRole("heading", { name: "2 cleaner(s) com interesse" })).toBeVisible();
-  await expect(decision.getByRole("button", { name: "Confirmar Bia Lima" })).toBeVisible();
-  await run.tap(decision.getByRole("button", { name: "Confirmar Carla Mendes" }));
-  await expect.poll(async () => (await jobRef.get()).data().assignedCleanerIds, { timeout: 20_000 }).toEqual([fixture.jobId("carla")]);
-  // FB08/FB09: the only spot is filled, so the other interested cleaner leaves the
-  // open decisions (a team Job keeps them while spots remain).
-  await expect(page.getByRole("button", { name: "Confirmar Carla Mendes" })).toHaveCount(0);
-  run.save();
-  await context.close();
-});
-
+// Before flow 3, which fills the only spot and so closes this decision.
 test("4 · the same decision opens from the Inbox with its own action", async ({ browser }) => {
   const { context, page } = await managerPage(browser);
   const run = counter("inbox to decision");
-  const inboxButton = page.getByRole("button", { name: /Caixa de entrada|Avisos/ }).first();
+  const inboxButton = page.getByRole("button", { name: /\bAvisos\b/ }).first();
   await run.tap(inboxButton, { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Caixa de entrada", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Avisos", level: 2 })).toBeVisible();
   const card = page.locator(".cf-notice").filter({ hasText: "Cleaner demonstrou interesse" }).first();
   await expect(card.getByRole("button", { name: "Revisar interessadas" })).toBeVisible();
   await expect(page.locator(".cf-notice").filter({ hasText: "Checklist pronto para revisão" }).getByRole("button", { name: "Revisar checklist" })).toBeVisible();
@@ -142,12 +125,33 @@ test("4 · the same decision opens from the Inbox with its own action", async ({
   await context.close();
 });
 
+test("3 · two cleaners are interested; the manager confirms one, interest never assigns by itself", async ({ browser }) => {
+  const { context, page } = await managerPage(browser);
+  const run = counter("confirm one interested cleaner");
+  const jobRef = db.doc(`organizations/${organizationId}/jobs/${fixture.jobId("juniperToday")}`);
+  expect((await jobRef.get()).data().assignedCleanerIds).toEqual([]);
+  await run.tap(page.getByRole("button", { name: /Juniper Loft.*Revisar interessadas/ }), { newScreen: true });
+  const decision = page.getByTestId("interest-decision");
+  await expect(decision.getByRole("heading", { name: "2 cleaners com interesse" })).toBeVisible();
+  await expect(decision.getByRole("button", { name: "Confirmar Bia Lima" })).toBeVisible();
+  await run.tap(decision.getByRole("button", { name: "Confirmar Carla Mendes" }));
+  await expect.poll(async () => (await jobRef.get()).data().assignedCleanerIds, { timeout: 20_000 }).toEqual([fixture.jobId("carla")]);
+  // FB08/FB09: the only spot is filled, so the other interested cleaner leaves the
+  // open decisions (a team Job keeps them while spots remain).
+  await expect(page.getByRole("button", { name: "Confirmar Carla Mendes" })).toHaveCount(0);
+  run.save();
+  await context.close();
+});
+
 test("5 · checklist ready for review is reachable from Home in one action", async ({ browser }) => {
   const { context, page } = await managerPage(browser);
   const run = counter("review ready checklist");
   await run.tap(page.getByRole("region", { name: "Prontos para você revisar" }).getByRole("button", { name: /Cedar Cottage/ }), { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Execução do checklist", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Revisar checklist", level: 2 })).toBeVisible();
   await expect(page.getByText("Cedar Cottage", { exact: true })).toBeVisible();
+  // Opening a review is not approving it: it is still on Home on the way back.
+  await page.getByRole("button", { name: "Voltar" }).first().click();
+  await expect(page.getByRole("region", { name: "Prontos para você revisar" }).getByRole("button", { name: /Cedar Cottage/ })).toBeVisible();
   run.save();
   await context.close();
 });
@@ -190,9 +194,12 @@ test("8 · cleaner sees every future Job by month, opens one, and nothing privat
     await expect(page.locator("[data-job-id]").filter({ hasText: name }).first()).toBeVisible();
   }
   const text = await page.locator("body").innerText();
-  for (const secret of ["synthetic-private", "180", "110", "Bia Lima", "Carla Mendes"]) expect(text).not.toContain(secret);
-  await run.tap(page.locator("[data-job-id]").first(), { newScreen: true });
-  await expect(page.getByRole("button", { name: /checklist/i }).first()).toBeVisible();
+  // The amount agreed with her is hers to see; what the client pays is not.
+  expect(text).toMatch(/\$110/);
+  for (const secret of ["synthetic-private", "180", "Bia Lima", "Carla Mendes"]) expect(text).not.toContain(secret);
+  await run.tap(page.locator(`[data-job-id="${fixture.jobId("cedarTomorrow")}"]`), { newScreen: true });
+  // Its checklist was already sent, so there is nothing left to open.
+  await expect(page.locator('[data-checklist-state="submitted"]')).toContainText("Você já enviou este checklist.");
   run.save();
   await context.close();
 });
@@ -204,7 +211,7 @@ test("9 · offline manager never sees a false success", async ({ browser }) => {
     await expect(attention.getByRole("button", { name: /Maple Studio/ })).toBeVisible();
     await context.setOffline(true);
     await page.getByRole("button", { name: /Atualizar painel/ }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Não foi possível carregar o painel." })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("alert").filter({ hasText: "Não foi possível atualizar. Estas são as últimas informações carregadas." })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText("Nenhum item precisa de atenção agora.")).toHaveCount(0);
   } finally {
     await context.setOffline(false);

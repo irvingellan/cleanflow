@@ -82,6 +82,12 @@ describe("bounded server-backed service-period Job read", () => {
     },
   );
 
+  it("starts from the latest date when asked, so a cut read still has the most recent services", async () => {
+    firebase.getServerDocs.mockResolvedValueOnce({ docs: docs(0, 3) });
+    await getServicePeriodJobs(range, { latestFirst: true });
+    expect(firebase.orderBy).toHaveBeenCalledExactlyOnceWith("scheduledDate", "desc");
+  });
+
   it("stops further pages when the active selection is cancelled", async () => {
     const controller = new AbortController();
     firebase.getServerDocs.mockImplementationOnce(async () => {

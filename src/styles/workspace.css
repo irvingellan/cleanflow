@@ -70,6 +70,36 @@
   .cf-page-context__date + span {
     display: none;
   }
+
+  /* Home and Inbox: the title keeps the refresh button beside it, as an icon. */
+  :is(.cf-home, .cf-inbox) > .cf-page-header { flex-wrap: nowrap; }
+  :is(.cf-home, .cf-inbox) > .cf-page-header > .cf-page-header__text { flex: 1 1 auto; }
+
+  :is(.cf-home, .cf-inbox) > .cf-page-header > .button {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  :is(.cf-home, .cf-inbox) > .cf-page-header > .button > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Two actions share the row, or fill one row each when they do not fit. */
+  .cf-page-header__actions:has(> .button + .button) {
+    flex: 1 1 100%;
+  }
+
+  .cf-page-header__actions > .button + .button,
+  .cf-page-header__actions > .button:has(+ .button) {
+    flex: 1 1 auto;
+  }
 }
 
 /* ---------- Pulse: today's counts as filters, not hero metrics ---------- */
@@ -97,12 +127,14 @@
 
 button.summary-card {
   cursor: pointer;
-  transition: border-color 140ms var(--cf-ease), background-color 140ms var(--cf-ease);
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
 }
 
-button.summary-card:hover {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-selected);
+@media (hover: hover) {
+  button.summary-card:hover {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-selected);
+  }
 }
 
 .summary-card__label {
@@ -150,9 +182,16 @@ button.summary-card:hover {
   color: var(--cf-risk-text);
 }
 
-@media (max-width: 1099px) {
-  .cf-pulse {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+/* Upright tablet: the five counts stay on one row, with the number under its name. */
+@media (min-width: 720px) and (max-width: 939px) {
+  .summary-card {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    padding: 10px 12px;
+  }
+
+  .summary-card__label .operational-icon {
+    display: none;
   }
 }
 
@@ -163,6 +202,7 @@ button.summary-card:hover {
     margin: 0 -16px 18px;
     padding: 0 16px 2px;
     overflow-x: auto;
+    scroll-padding-inline: 16px;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
@@ -171,10 +211,12 @@ button.summary-card:hover {
     display: none;
   }
 
+  /* Narrow enough for the next one to show at the edge: that is what says there are more. */
   .summary-card {
     flex: 0 0 auto;
-    min-width: 136px;
+    gap: 4px 8px;
     min-height: 56px;
+    padding: 10px 12px;
     scroll-snap-align: start;
   }
 
@@ -338,6 +380,12 @@ button.summary-card:hover {
   font-size: var(--cf-text-sm);
 }
 
+/* The sentence that explains the block is for the first visits: a phone gives that room to the list. */
+@media (max-width: 719px) {
+  .cf-block__subtitle--help { display: none; }
+  .cf-home__grid .cf-block__header { align-items: center; }
+}
+
 .cf-empty {
   display: flex;
   align-items: center;
@@ -379,12 +427,14 @@ button.summary-card:hover {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease);
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
 }
 
-.cf-queue-row:hover {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-subtle);
+@media (hover: hover) {
+  .cf-queue-row:hover {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-subtle);
+  }
 }
 
 .cf-state {
@@ -450,8 +500,10 @@ button.summary-card:hover {
   transition: background-color 140ms var(--cf-ease);
 }
 
-.cf-queue-row:hover .cf-queue-row__action {
-  background: var(--cf-brand-hover);
+@media (hover: hover) {
+  .cf-queue-row:hover .cf-queue-row__action {
+    background: var(--cf-brand-hover);
+  }
 }
 
 .cf-tone--neutral .cf-queue-row__action,
@@ -461,9 +513,11 @@ button.summary-card:hover {
   box-shadow: inset 0 0 0 1px var(--cf-border-selected);
 }
 
-.cf-tone--neutral:hover .cf-queue-row__action,
-.cf-tone--info:hover .cf-queue-row__action {
-  background: var(--cf-brand-soft);
+@media (hover: hover) {
+  .cf-tone--neutral:hover .cf-queue-row__action,
+  .cf-tone--info:hover .cf-queue-row__action {
+    background: var(--cf-brand-soft);
+  }
 }
 
 @media (max-width: 719px) {
@@ -479,77 +533,133 @@ button.summary-card:hover {
   }
 }
 
+/* ---------- Day title ---------- */
+/* Written once above the services of a day; it stays at the top while they scroll under it. */
+.cf-day-heading {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0 -8px;
+  padding: 10px 10px 8px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.cf-day-heading[data-stuck] {
+  background: var(--cf-canvas);
+  box-shadow: 0 1px 0 var(--cf-border);
+}
+
+.cf-app--compact .cf-day-heading {
+  /* Below the top bar: its 44px button, the space under it and the phone's own status bar. */
+  top: calc(52px + max(8px, env(safe-area-inset-top, 0px)));
+  margin-inline: -16px;
+  padding-inline: 18px;
+}
+
+.cf-day-heading strong {
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 750;
+}
+
+.cf-day-heading__day > span {
+  margin-left: 2px;
+}
+
+.cf-day-heading__count {
+  margin-left: auto;
+}
+
+/* A plain title inside a short block. */
+.cf-app .cf-day-heading--still {
+  position: static;
+  margin: 0;
+  padding: 4px 2px 0;
+}
+
 /* ---------- Timeline: today / tomorrow ---------- */
-.cf-timeline,
+.cf-timeline {
+  display: grid;
+  gap: 8px;
+  container: timeline / inline-size;
+}
+
 .cf-timeline__day {
   display: grid;
   gap: 8px;
 }
 
-.cf-timeline__day h4 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 4px 2px 0;
-  color: var(--cf-text-secondary);
-  font-size: var(--cf-text-sm);
-  font-weight: 700;
-}
-
-.cf-timeline__day h4 span {
-  border: 1px solid var(--cf-border);
-  border-radius: 999px;
-  padding: 0 7px;
-  color: var(--cf-text-secondary);
-  background: var(--cf-surface);
-  font-size: var(--cf-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
+/* Same shape as a service in Services: time, house and chip first, the progress line last. */
 .cf-timeline__row {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 10px;
   width: 100%;
   border: 1px solid var(--cf-border);
   border-radius: var(--cf-radius-lg);
-  padding: 12px 16px;
+  padding: 13px 14px 14px;
   color: var(--cf-text);
   background: var(--cf-surface);
   box-shadow: var(--cf-shadow-raise);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
 }
 
-.cf-timeline__row:hover {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-subtle);
+@media (hover: hover) {
+  .cf-timeline__row:hover {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-subtle);
+  }
 }
 
 .cf-timeline__time {
-  padding-top: 1px;
   color: var(--cf-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1.375rem;
+}
+
+/* "9:00 AM": the numbers lead and the half of the day waits under them, so the column stays narrow. */
+.cf-time__period {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-xs);
+  font-weight: 600;
+}
+
+.cf-timeline__time .cf-time__period,
+.cf-job-row:not(.cf-job-row--dated) .cf-time__period {
+  display: block;
+  line-height: 1;
 }
 
 .cf-timeline__body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-content: start;
-  gap: 2px 12px;
+  align-items: start;
+  gap: 2px 10px;
   min-width: 0;
 }
 
-.cf-timeline__body > * {
-  grid-column: 1;
+.cf-timeline__body > :not(strong) {
+  grid-column: 1 / -1;
 }
 
 .cf-timeline__body strong {
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.375rem;
+  text-wrap: balance;
 }
 
 .cf-timeline__body .dashboard-next-item__cleaner {
@@ -558,15 +668,51 @@ button.summary-card:hover {
 }
 
 .cf-timeline__body > .compact-lifecycle {
-  grid-row: 1 / span 4;
-  grid-column: 2;
-  align-self: start;
-  justify-items: end;
-  width: 100%;
+  display: contents;
+}
+
+.cf-timeline__body .compact-lifecycle__status {
+  grid-area: 1 / 2;
 }
 
 .cf-timeline__body .compact-lifecycle__rail {
-  width: 100%;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+}
+
+@container timeline (min-width: 480px) {
+  .cf-timeline__row {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .cf-timeline__body {
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+    gap: 2px 12px;
+  }
+
+  .cf-timeline__body > :not(strong) {
+    grid-column: 1;
+  }
+
+  .cf-timeline__body > .compact-lifecycle {
+    display: grid;
+    grid-row: 1 / span 4;
+    grid-column: 2;
+    gap: 8px;
+    justify-items: end;
+    width: 100%;
+  }
+
+  .cf-timeline__body .compact-lifecycle__status {
+    grid-area: auto;
+  }
+
+  .cf-timeline__body .compact-lifecycle__rail {
+    width: 100%;
+    margin-top: 0;
+  }
 }
 
 /* ---------- Compact rows (recently completed) ---------- */
@@ -585,15 +731,18 @@ button.summary-card:hover {
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
 }
 
-.cf-compact-row:hover {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-subtle);
+@media (hover: hover) {
+  .cf-compact-row:hover {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-subtle);
+  }
 }
 
 .cf-compact-row__icon { grid-area: icon; margin-top: 3px; color: var(--cf-success-text); }
-.cf-compact-row strong { grid-area: title; font-weight: 700; }
+.cf-compact-row strong { grid-area: title; font-weight: 700; text-wrap: pretty; }
 .cf-compact-row > span:nth-of-type(1) { grid-area: date; color: var(--cf-text-muted); font-size: var(--cf-text-sm); }
 .cf-compact-row > span:nth-of-type(2) { grid-area: cleaner; color: var(--cf-text-secondary); font-size: var(--cf-text-sm); }
 .cf-compact-row small { grid-area: time; color: var(--cf-text-muted); font-size: var(--cf-text-xs); text-align: right; }
@@ -739,13 +888,13 @@ button.summary-card:hover {
 
 .dashboard-earnings__foot {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 10px;
 }
 
-.dashboard-earnings__foot small { color: var(--cf-text-muted); font-size: var(--cf-text-xs); }
+.dashboard-earnings__foot small { min-width: 0; color: var(--cf-text-muted); font-size: var(--cf-text-xs); }
+.dashboard-earnings__foot .button { flex: none; }
 
 .dashboard-earnings__state {
   display: flex;
@@ -848,16 +997,28 @@ button.summary-card:hover {
   max-width: 28px;
   height: 56px;
   border-radius: 8px;
-  background: var(--cf-surface-sunken);
+  background: var(--cf-track);
   overflow: hidden;
 }
 
 .dashboard-week__bar span {
   display: block;
   width: 100%;
-  min-height: 3px;
-  border-radius: 8px 8px 0 0;
+  min-height: 6px;
+  border-radius: 4px;
   background: var(--cf-brand);
+}
+
+/* The chip is a fixed size on every day, so today does not move the others. */
+.dashboard-week__day > span:last-child {
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.dashboard-week__day[aria-current="date"] > span:last-child {
+  color: var(--cf-on-brand);
+  background: var(--cf-brand);
+  font-weight: 700;
 }
 
 @media (max-width: 719px) {
@@ -904,7 +1065,7 @@ button.summary-card:hover {
 
 .cf-segmented button[aria-pressed="true"] {
   color: var(--cf-text);
-  background: var(--cf-surface);
+  background: var(--cf-surface-elevated);
   box-shadow: var(--cf-shadow-raise), inset 0 0 0 1px var(--cf-border);
 }
 
@@ -937,24 +1098,69 @@ button.summary-card:hover {
   margin: 0;
 }
 
+.cf-banner > .button {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.cf-load-error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.cf-load-error > .state-card {
+  justify-self: stretch;
+  margin: 0;
+  box-shadow: none;
+}
+
 .cf-banner--risk {
   border-color: var(--cf-risk-border);
   color: var(--cf-risk-text);
   background: var(--cf-risk-bg);
 }
 
-.cf-skeleton-row {
+/* Loading: the shape of the list to come. A quick answer never shows it. */
+.cf-loading {
   display: grid;
   gap: 8px;
-  border-top: 1px solid var(--cf-divider);
-  padding: 16px 4px;
+  animation: cf-loading-in 200ms 150ms var(--cf-ease) backwards;
+}
+
+.cf-loading__title {
+  display: block;
+  width: min(46%, 280px);
+  height: 28px;
+  border-radius: 8px;
+  background: var(--cf-border);
+}
+
+.cf-loading__bar {
+  display: block;
+  height: 56px;
+  margin-bottom: 12px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+}
+
+.cf-skeleton-row {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-height: 88px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 18px 16px;
+  background: var(--cf-surface);
 }
 
 .cf-skeleton-row span {
   display: block;
   height: 12px;
   border-radius: 6px;
-  background: linear-gradient(90deg, var(--cf-surface-sunken), var(--cf-surface-subtle), var(--cf-surface-sunken));
+  background: linear-gradient(90deg, var(--cf-track), var(--cf-track-light), var(--cf-track));
   background-size: 200% 100%;
   animation: cf-shimmer 1.4s linear infinite;
 }
@@ -962,25 +1168,20 @@ button.summary-card:hover {
 .cf-skeleton-row span:first-child { width: 42%; }
 .cf-skeleton-row span:last-child { width: 68%; }
 
-.cf-inbox__loading p {
-  margin: 8px 4px 0;
-  color: var(--cf-text-muted);
-  font-size: var(--cf-text-sm);
-}
-
 @keyframes cf-shimmer {
   to { background-position: -200% 0; }
 }
 
+@keyframes cf-loading-in {
+  from { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cf-loading,
   .cf-skeleton-row span { animation: none; }
 }
 
 /* ---------- Inbox ---------- */
-.cf-inbox.panel {
-  max-width: 880px;
-}
-
 .cf-inbox__header {
   margin-bottom: 14px;
 }
@@ -1067,30 +1268,42 @@ button.summary-card:hover {
   min-width: 0;
 }
 
+/* The dot between two facts sits in the gap, outside the line it would open: a second line starts clean. */
 .cf-notice__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 4px 18px;
+  overflow: hidden;
   color: var(--cf-text-muted);
   font-size: var(--cf-text-xs);
   font-weight: 600;
 }
 
-.cf-notice__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #c4553b;
-}
-
-.cf-notice.is-unread .cf-notice__state {
+.cf-notice__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--cf-text);
   font-weight: 750;
 }
 
+.cf-notice__state::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #c4553b;
+  content: "";
+}
+
+.cf-notice__meta time {
+  position: relative;
+  white-space: nowrap;
+}
+
 .cf-notice__meta time::before {
-  margin-right: 8px;
+  position: absolute;
+  left: -11px;
   color: var(--cf-border-strong);
   content: "·";
 }
@@ -1168,5 +1381,12 @@ button.summary-card:hover {
 
   .cf-notice__actions .button:not(.button--text) {
     flex: 1;
+  }
+}
+
+@media (max-width: 359px) {
+  .cf-inbox .cf-segmented button {
+    gap: 6px;
+    padding: 0 9px;
   }
 }

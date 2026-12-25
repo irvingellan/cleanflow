@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "./i18n/translations.js";
+import { returnToAppAfter } from "./test/returnToApp.js";
 
-const calls = vi.hoisted(() => ({ open: vi.fn(), getJob: vi.fn() }));
+const calls = vi.hoisted(() => ({ open: vi.fn(), getJob: vi.fn(), refresh: vi.fn(), readHome: vi.fn(), readEarnings: vi.fn(), reloadEarnings: vi.fn() }));
 vi.mock("./features/auth/authService.js", () => ({
   signInWithEmail: vi.fn(), signOutManager: vi.fn(),
   subscribeToAuthState: (callback) => { callback({ uid: "synthetic-manager" }); return () => {}; },
@@ -17,19 +18,25 @@ vi.mock("./components/shell/AppShell.jsx", () => ({
   </>,
 }));
 vi.mock("./features/notifications/NotificationInbox.jsx", () => ({
-  useNotificationInbox: () => ({ state: "ready", items: [], open: calls.open }),
+  useNotificationInbox: () => ({ state: "ready", items: [], open: calls.open, refresh: calls.refresh }),
   NotificationInboxBadge: () => null,
   NotificationInbox: () => <h2>Inbox screen</h2>,
 }));
 vi.mock("./features/dashboard/Dashboard.jsx", () => ({
-  Dashboard: ({ onOpenNotice }) => <><h2>Home screen</h2>
+  Dashboard: ({ onOpenNotice, onRefresh }) => <><h2>Home screen</h2><button onClick={onRefresh}>Refresh home</button>
     <button onClick={() => onOpenNotice({ id: "notice-one", type: "CHECKLIST_READY_FOR_REVIEW" })}>Review notice</button>
     <button onClick={() => onOpenNotice({ id: "notice-two", type: "CHECKLIST_READY_FOR_REVIEW" })}>Review second notice</button>
   </>,
 }));
-vi.mock("./features/dashboard/useDashboardController.js", () => ({ useDashboardController: () => ({}) }));
+vi.mock("./features/dashboard/useDashboardController.js", () => ({ useDashboardController: () => ({ refresh: calls.readHome }) }));
+vi.mock("./features/dashboard/useDashboardEarnings.js", () => ({
+  useDashboardEarnings: () => ({ status: "ready", refresh: calls.readEarnings, reload: calls.reloadEarnings }),
+}));
+vi.mock("./features/manager-app/PullToRefresh.jsx", () => ({
+  PullToRefresh: ({ onRefresh }) => <button onClick={onRefresh}>pull the page</button>,
+}));
 vi.mock("./features/jobs/JobsPage.jsx", () => ({ JobsPage: () => <h2>Services screen</h2> }));
-vi.mock("./features/jobs/JobForm.jsx", () => ({ CreateCleaningForm: () => <h2>New service form</h2> }));
+vi.mock("./features/jobs/JobForm.jsx", () => ({ CreateCleaningForm: () => <h2>New job form</h2> }));
 vi.mock("./features/jobs/JobDetail.jsx", () => ({ JobDetail: ({ job }) => <h2>{job.propertyName}</h2> }));
 vi.mock("./features/jobs/jobService.js", async (original) => ({ ...(await original()), getJobById: calls.getJob }));
 vi.mock("./features/jobs/useJobsWorklist.js", () => ({
@@ -63,6 +70,7 @@ beforeEach(() => {
   calls.open.mockResolvedValue(opened);
   calls.getJob.mockResolvedValue({ id: "authorized-job", propertyName: "Authorized job" });
 });
+afterEach(() => vi.useRealTimers());
 // The manager entry is a lazy chunk: wait for it before using the screen.
 async function openNotice() {
   render(<TranslationProvider><App /></TranslationProvider>);
@@ -98,8 +106,42 @@ describe("Dashboard notice navigation", () => {
     await act(async () => outcome === "success"
       ? read.resolve({ id: "authorized-job", propertyName: "Late job" })
       : read.reject(new Error("late failure")));
-    expect(screen.getByRole("heading", { name: "New service form" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "New job form" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Inbox screen" })).toBeNull();
+  });
+
+  it("reads the notices again on the way back to Home, and not twice on arrival", async () => {
+    render(<TranslationProvider><App /></TranslationProvider>);
+    await screen.findByRole("heading", { name: "Home screen" }, { timeout: 5000 });
+    expect(calls.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "jobs", exact: true }));
+    expect(calls.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "dashboard", exact: true }));
+    expect(calls.refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each(["Refresh home", "pull the page"])("reads all of Home again: %s", async (control) => {
+    render(<TranslationProvider><App /></TranslationProvider>);
+    await screen.findByRole("heading", { name: "Home screen" }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: control }));
+    expect(calls.readHome).toHaveBeenCalledOnce();
+    expect(calls.reloadEarnings).toHaveBeenCalledOnce();
+    expect(calls.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("shows Home as it is now when the manager comes back to the app", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    render(<TranslationProvider><App /></TranslationProvider>);
+    await screen.findByRole("heading", { name: "Home screen" }, { timeout: 5000 });
+    await returnToAppAfter(1000);
+    expect(calls.readHome).not.toHaveBeenCalled();
+    await returnToAppAfter(12 * 60 * 60_000);
+    expect(calls.readHome).toHaveBeenCalledOnce();
+    expect(calls.readEarnings).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "jobs", exact: true }));
+    await returnToAppAfter(12 * 60 * 60_000);
+    expect(calls.readHome).toHaveBeenCalledOnce();
   });
 
   it("does not revive an old request after leaving and reopening Home", async () => {

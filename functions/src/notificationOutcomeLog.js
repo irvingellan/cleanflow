@@ -7,11 +7,12 @@ import { managerFcmFailureCode } from "./managerFcmDelivery.js";
  */
 const fields = [
   "deliveryStatus", "skipped", "type", "targetDate", "jobCount", "attentionCount",
+  "tomorrowJobCount", "toRemindCount",
   "targetDeviceCount", "attempted", "delivered", "failed", "invalidated",
   "deliveredDevices", "failedDevices", "unknownDevices", "failureCode", "auditRecorded",
   "acceptedByFcmDevices", "rejectedDevices", "invalidDeviceCleanupFailed",
 ];
-const counters = new Set(["jobCount", "attentionCount", "targetDeviceCount", "attempted", "delivered", "failed",
+const counters = new Set(["jobCount", "attentionCount", "tomorrowJobCount", "toRemindCount", "targetDeviceCount", "attempted", "delivered", "failed",
   "invalidated", "deliveredDevices", "failedDevices", "unknownDevices", "acceptedByFcmDevices", "rejectedDevices"]);
 
 export function notificationOutcomeLog(outcome) {

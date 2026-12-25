@@ -28,6 +28,8 @@ describe("job price fields", () => {
       clientPrice: 125, cleanerPayout: 100 };
     expect(cleanerHistoryPay(job, "first")).toBe(33.34);
     expect(cleanerHistoryPay(job, "other")).toBe(33.33);
+    // The adjusted amount is stored with the assignment, so a history row shows none instead of the earlier one.
+    expect(cleanerHistoryPay({ ...job, hasPayAdjustments: true }, "first")).toBeNull();
     expect(cleanerHistoryPay(job, "absent")).toBeNull();
     expect(getJobGrossMargin({ ...job, pay: { mode: "FIXED", perCleanerCents: 1250 } })).toBe(87.5);
   });

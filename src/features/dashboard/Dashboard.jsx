@@ -1,22 +1,29 @@
 import { isJobFilled, manualOfferAvailability } from "../jobs/offerSlots.js";
 import { jobReminderState } from "../jobs/cleanerReminderLog.js";
 import { pendingScheduleConfirmationCount, scheduleConfirmationMessage } from "../jobs/scheduleConfirmation.js";
+import { DayHeading } from "../../components/DayHeading.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { OperationalIcon } from "../../components/OperationalIcon.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
+import { LoadError } from "../../components/LoadError.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { ServiceTime } from "../../components/ServiceTime.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { currentCleanerName } from "../cleaners/cleanerIdentity.js";
-import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
+import { assignedCleanerSummary, cleanerBesideStatus } from "../jobs/assignmentPresentation.js";
 import { CompactServiceLifecycle } from "../jobs/CompactServiceLifecycle.jsx";
 import {
   formatIssueCategory,
   issueIconName,
 } from "../issues/issuePresentation.js";
 import {
+  dayHeading,
   formatCreatedAt,
   formatDate,
   formatOperationalStatus,
+  formatServiceTime,
   formatShortWeekday,
+  formatTimeOfDay,
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
@@ -38,11 +45,17 @@ export function Dashboard({
 }) {
   const { language } = useTranslation();
 
-  if (isLoading) {
-    return <StateCard message={translate("dashboard.loading")} status="status" />;
+  // Loaded information stays on screen while it refreshes: going back to Home does not blank it.
+  if (isLoading && !dashboardData) {
+    return (
+      <LoadingList message={translate("dashboard.loading")} rows={5}>
+        <span className="cf-loading__title" aria-hidden="true" />
+        <span className="cf-loading__bar" aria-hidden="true" />
+      </LoadingList>
+    );
   }
 
-  if (hasError) {
+  if (hasError && !dashboardData) {
     return (
       <section className="dashboard-state" aria-live="polite">
         <StateCard message={translate("dashboard.error")} status="alert" isError />
@@ -169,14 +182,16 @@ export function Dashboard({
     attentionItems.length > visibleAttentionItems.length ||
     counts.needsAssignment > attentionJobs.length ||
     visibleAttentionItems.length === 5;
+  const today = localDateKeyForDashboard(new Date());
   const next48HourGroups = groupNext48HourJobs(next48HoursJobs, translate);
   const upcomingAwaitingConfirmation = next48HoursJobs.filter((job) => pendingScheduleConfirmationCount(job) > 0).length;
 
   const todayLabel = new Intl.DateTimeFormat(localeFor(language), {
     weekday: "long", day: "numeric", month: "long",
   }).format(new Date());
-  const reviewNotices = (notices || []).filter((notice) => !notice.read && notice.openable
-    && reviewNoticeTypes.includes(notice.type));
+  // Opening a review does not finish it: the service leaves the list once it is approved.
+  const reviewNotices = (notices || []).filter((notice) => notice.openable
+    && reviewNoticeTypes.includes(notice.type) && (notice.reviewPending ?? !notice.read));
   const toneFor = (item) => item.type === "issue" ? "risk"
     : item.type === "interested" ? "attention"
       : item.type === "awaiting" ? "info"
@@ -194,11 +209,13 @@ export function Dashboard({
             <span>{translate("dashboard.subtitle")}</span>
           </p>
         </div>
-        <button className="button button--small" type="button" onClick={onRefresh}>
+        <button className="button button--small" type="button" aria-busy={isLoading || undefined} onClick={onRefresh}>
           <Icon name="refresh" size={16} />
-          {translate("dashboard.refresh")}
+          <span>{translate("dashboard.refresh")}</span>
         </button>
       </header>
+
+      {hasError && <LoadError hasLoaded />}
 
       <div className="dashboard-summary cf-pulse" aria-label={translate("dashboard.operation")}>
         <SummaryCard
@@ -240,7 +257,7 @@ export function Dashboard({
             <div className="cf-block__header">
               <div>
                 <h3 id="attention-title">{translate("dashboard.needsAttention")}</h3>
-                <p className="cf-block__subtitle">{translate("dashboard.needsAttentionDescription")}</p>
+                <p className="cf-block__subtitle cf-block__subtitle--help">{translate("dashboard.needsAttentionDescription")}</p>
               </div>
               {hasMoreAttention && (
                 <button className="button button--small" type="button" onClick={onShowJobs}>
@@ -272,7 +289,7 @@ export function Dashboard({
                     <strong className="cf-queue-row__title">{item.job.propertyName || translate("properties.unnamed")}</strong>
                     <span className="cf-queue-row__detail">{item.detail}</span>
                     <small className="cf-queue-row__when">
-                      {[formatDate(item.job.scheduledDate, translate, language), item.job.scheduledStart, item.status]
+                      {[formatDate(item.job.scheduledDate, translate, language), formatServiceTime(item.job.scheduledStart, language), item.status]
                         .filter(Boolean).join(" · ")}
                     </small>
                     <span className="attention-item__action cf-queue-row__action">
@@ -317,16 +334,24 @@ export function Dashboard({
                 )}
               </div>
               <div className="cf-queue">
-                {reviewNotices.slice(0, 4).map((notice) => (
+                {reviewNotices.slice(0, shownReviews).map((notice) => (
                   <button key={notice.id} className="cf-queue-row cf-tone--attention" type="button"
                     onClick={() => onOpenNotice?.(notice)}>
                     <span className="cf-state"><Icon name="clipCheck" size={16} />{translate("home.notice.checklist")}</span>
                     <strong className="cf-queue-row__title">{notice.serviceLabel || translate("properties.unnamed")}</strong>
-                    <small className="cf-queue-row__when">{formatNoticeTime(notice.createdAtMs, language)}</small>
+                    <small className="cf-queue-row__when">{formatCreatedAt(notice.createdAtMs, language)}</small>
                     <span className="cf-queue-row__action">{translate("jobs.intentReview")} <Icon name="arrowR" size={16} /></span>
                   </button>
                 ))}
               </div>
+              {onShowInbox && reviewNotices.length > shownReviews && (
+                <button className="cf-queue-row dashboard-later cf-tone--neutral" type="button" onClick={onShowInbox}>
+                  <strong className="cf-queue-row__title">
+                    {translate("home.moreReviews", { count: reviewNotices.length - shownReviews })}
+                  </strong>
+                  <span className="cf-queue-row__action">{translate("dashboard.viewAll")} <Icon name="arrowR" size={16} /></span>
+                </button>
+              )}
             </section>
           )}
           {/* Earnings and the week summary sit where the columns balance best: here on
@@ -355,9 +380,10 @@ export function Dashboard({
               <p className="dashboard-empty cf-empty">{translate("dashboard.noNext48Hours")}</p>
             ) : (
               <div className="dashboard-next-list cf-timeline">
-                {next48HourGroups.map(({ day, jobs }) => (
+                {next48HourGroups.map(({ day, date, jobs }) => (
                   <section key={day} className="dashboard-next-group cf-timeline__day" aria-label={day}>
-                    <h4>{day} <span>{jobs.length}</span></h4>
+                    <DayHeading level="h4" isHeld={false} {...dayHeading(date, today, language)}
+                      count={translate(jobs.length === 1 ? "jobs.resultsOne" : "jobs.results", { count: jobs.length })} />
                     {jobs.map((job) => (
                       <DashboardNextJob
                         key={job.id}
@@ -404,8 +430,7 @@ export function Dashboard({
                       )}
                     </span>
                     <small>
-                      {formatCreatedAt(job.completedAt, language) ||
-                        translate("dashboard.completionUnavailable")}
+                      {finishedAt(job, language) || translate("dashboard.completionUnavailable")}
                     </small>
                   </button>
                 ))}
@@ -424,6 +449,7 @@ export function Dashboard({
 }
 
 const reviewNoticeTypes = ["CHECKLIST_READY_FOR_REVIEW"];
+const shownReviews = 4;
 
 function localeFor(language) {
   return { pt: "pt-BR", es: "es-US" }[language] || "en-US";
@@ -433,17 +459,21 @@ function capitalize(text) {
   return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
 }
 
-function formatNoticeTime(ms, language) {
-  if (!Number.isFinite(ms)) return null;
-  return new Intl.DateTimeFormat(localeFor(language), { dateStyle: "medium", timeStyle: "short" }).format(ms);
+/** The row already shows the day of the job: finished on that same day, only the time is news. */
+function finishedAt(job, language) {
+  const finished = job.completedAt?.toDate?.();
+  if (!finished || localDateKeyForDashboard(finished) !== job.scheduledDate) return formatCreatedAt(job.completedAt, language);
+  return formatTimeOfDay(finished, language);
 }
 
 function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   const { language, translate } = useTranslation();
   const pendingConfirmations = pendingScheduleConfirmationCount(job);
+  const reminder = jobReminderState(job);
+  const cleaner = cleanerBesideStatus(job, cleanerNamesById, translate);
   const schedule = [
     formatDate(job.scheduledDate, translate, language),
-    job.scheduledStart,
+    formatServiceTime(job.scheduledStart, language),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -451,24 +481,19 @@ function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   return (
     <button className="dashboard-next-item dashboard-next-item--lifecycle cf-timeline__row" type="button"
       aria-describedby={`dashboard-lifecycle-${job.id}`} onClick={() => onOpen(job)}>
-      <span className="cf-timeline__time" data-numeric>{job.scheduledStart || "—"}</span>
+      <span className="cf-timeline__time" data-numeric>
+        {job.scheduledStart ? <ServiceTime value={job.scheduledStart} language={language} /> : "—"}
+      </span>
       <span className="cf-timeline__body">
         <strong>{job.propertyName || translate("properties.unnamed")}</strong>
-        <span className="dashboard-next-item__cleaner">
-          {assignedCleanerSummary(
-            job,
-            cleanerNamesById,
-            translate,
-            translate("dashboard.needsAssignment"),
-          )}
-        </span>
+        {cleaner && <span className="dashboard-next-item__cleaner">{cleaner}</span>}
         <span className="visually-hidden">{schedule}</span>
         {pendingConfirmations > 0 && <span className="dashboard-next-item__reminder is-pending">
           {scheduleConfirmationMessage(language, "awaiting")} ·{" "}
           {scheduleConfirmationMessage(language, "pendingCount", { count: pendingConfirmations })}
         </span>}
-        {jobReminderState(job) && <span className={`dashboard-next-item__reminder is-${jobReminderState(job)}`}>
-          {translate(jobReminderState(job) === "sent" ? "dashboard.reminderSent" : "dashboard.reminderPending")}
+        {reminder && <span className={`dashboard-next-item__reminder is-${reminder}`}>
+          {translate(reminder === "sent" ? "dashboard.reminderSent" : "dashboard.reminderPending")}
         </span>}
         {/* Dashboard Offers are filtered: empty cannot prove no Offer history. */}
         <CompactServiceLifecycle job={job} offers={offers?.length ? offers : undefined} descriptionId={`dashboard-lifecycle-${job.id}`} />
@@ -495,6 +520,7 @@ function DashboardWeekSummary({ summary, placement }) {
     { key: "completed", icon: "check-circle", label: translate("dashboard.weeklyCompleted") },
   ];
   const maxDailyLoad = Math.max(1, ...summary.dailyLoad.map(({ count }) => count));
+  const today = localDateKeyForDashboard(new Date());
 
   return (
     <section className={`dashboard-week dashboard-week--${placement}`} aria-labelledby={`this-week-title-${placement}`}>
@@ -521,10 +547,10 @@ function DashboardWeekSummary({ summary, placement }) {
         <span className="dashboard-week__load-title">{translate("dashboard.dailyLoad")}</span>
         <div className="dashboard-week__days">
           {summary.dailyLoad.map(({ date, count }) => (
-            <div key={date} className="dashboard-week__day">
+            <div key={date} className="dashboard-week__day" aria-current={date === today ? "date" : undefined}>
               <strong>{count}</strong>
               <span className="dashboard-week__bar" aria-hidden="true">
-                <span style={{ height: `${(count / maxDailyLoad) * 100}%` }} />
+                {count > 0 && <span style={{ height: `${(count / maxDailyLoad) * 100}%` }} />}
               </span>
               <span>{formatShortWeekday(date, language)}</span>
             </div>
@@ -565,6 +591,7 @@ function groupNext48HourJobs(jobs, translate) {
     .filter((groupKey) => groups.has(groupKey))
     .map((groupKey) => ({
       day: translate(groupKey),
+      date: groups.get(groupKey)[0].scheduledDate,
       jobs: groups.get(groupKey),
     }));
 }

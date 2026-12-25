@@ -1,23 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appVersion } from "../../appVersion.js";
 import { content } from "../../app/content.js";
-import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { AppShell } from "../../components/shell/AppShell.jsx";
+import { useBackGesture } from "../../components/shell/screenNavigation.js";
 import { useMediaQuery } from "../../components/shell/useMediaQuery.js";
-import { Icon } from "../../components/Icon.jsx";
-import {
-  ThemeToggle,
-} from "../auth/ManagerSignIn.jsx";
-import { FeedbackPanel } from "../feedback/FeedbackPanel.jsx";
 import { NotificationInboxBadge, useNotificationInbox } from "../notifications/NotificationInbox.jsx";
 import { inboxMessage } from "../notifications/notificationInboxMessages.js";
 import { notificationInboxEnabled } from "../notifications/notificationInboxMode.js";
 import { getJobById } from "../jobs/jobService.js";
-import { NotificationControl } from "../notifications/NotificationControl.jsx";
 import { useOneSignalIdentity } from "../notifications/useOneSignalIdentity.js";
 import { PwaUpdatePrompt } from "../pwa/PwaUpdatePrompt.jsx";
 import { usePayoutsController } from "../payouts/usePayoutsController.js";
-import { WhatsNewPanel } from "../releases/WhatsNewPanel.jsx";
 import { startManagerFunctionWarmup } from "../../services/firebase/managerFunctionWarmup.js";
 import { useCleanersController } from "../cleaners/useCleanersController.js";
 import { useClientsController } from "../clients/useClientsController.js";
@@ -32,9 +24,10 @@ import { useJobDetailController } from "../jobs/useJobDetailController.js";
 import { useJobsWorklist } from "../jobs/useJobsWorklist.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { useManagerPageLoadTelemetry } from "../telemetry/useManagerPageLoadTelemetry.js";
-import { DeveloperEnvironmentControls } from "../../components/EnvironmentBanner.jsx";
 import { usePropertiesController } from "../properties/usePropertiesController.js";
-import { useManagerNavigation } from "./useManagerNavigation.js";
+import { useRecordServices } from "../jobs/useRecordServices.js";
+import { ManagerAccountPanel } from "./ManagerAccountPanel.jsx";
+import { screenLevel, useManagerNavigation } from "./useManagerNavigation.js";
 import { PropertyViews } from "./views/PropertyViews.jsx";
 import { CleanerViews } from "./views/CleanerViews.jsx";
 import { PayoutViews } from "./views/PayoutViews.jsx";
@@ -47,7 +40,7 @@ import { DeveloperViews } from "./views/DeveloperViews.jsx";
 import { JobViews } from "./views/JobViews.jsx";
 
 export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, onSignOut }) {
-  const { language, setLanguage, translate } = useTranslation();
+  const { language, translate } = useTranslation();
   const [installSheetOpen, setInstallSheetOpen] = useState(false);
   const closeInstallSheet = useCallback(() => setInstallSheetOpen(false), []);
   const isWideWorkspace = useMediaQuery("(min-width: 1280px)");
@@ -61,6 +54,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView,
     homeNoticeRequest,
     currentView,
+    isStillOpen,
     jobDetailOrigin,
     setJobDetailOrigin,
     jobDetailInitialFocus,
@@ -69,6 +63,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setJobsScrollRestore,
     propertyDetailOrigin,
     setPropertyDetailOrigin,
+    newJobOrigin,
+    setNewJobOrigin,
     showPropertyClientLink,
     showEditProperty,
     showEditClient,
@@ -102,6 +98,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const clientsController = useClientsController({ view, actorUid: authUser?.uid, includeArchived });
   const payoutsController = usePayoutsController({ view });
   const propertiesController = usePropertiesController({ actorUid: authUser?.uid, includeArchived });
+  const recordServices = useRecordServices(view === "property-list" || view === "client-list");
   const dashboardController = useDashboardController({ view });
   const {
     dashboardData,
@@ -112,7 +109,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const {
     jobs,
     isLoading: isLoadingJobs,
+    isRefreshing: isRefreshingJobs,
     hasError: hasJobError,
+    refresh: refreshJobs,
+    retry: retryJobs,
     filters: jobListFilters,
     cleaners: jobFilterCleaners,
     hasMore: hasMoreJobs,
@@ -143,6 +143,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       isCreatingChecklistRun,
       hasCreateChecklistRunError,
       refreshChecklistRun,
+      refreshWorkedTime,
+      retryTeam,
       checklistCapability,
       isLoadingChecklistCapability,
       hasChecklistCapabilityError,
@@ -198,7 +200,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     directory: {
       cleaners: directoryCleaners,
       isLoading: isLoadingDirectoryCleaners,
+      isRefreshing: isRefreshingDirectoryCleaners,
       hasError: hasDirectoryCleanersError,
+      retry: retryCleaners,
     },
     profile: {
       selectedCleaner,
@@ -216,7 +220,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     directory: {
       clients,
       isLoading: isLoadingClients,
+      isRefreshing: isRefreshingClients,
       hasError: hasClientsError,
+      retry: retryClients,
     },
     detail: {
       selectedClient,
@@ -240,6 +246,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       pendingHoursJobs, missingAgreementJobs,
       recentPayouts,
       isLoading: isLoadingPayouts,
+      isRefreshing: isRefreshingPayouts,
+      hasLoaded: hasLoadedPayouts,
       hasError: hasPayoutsError,
       refresh: refreshPayouts,
     },
@@ -260,7 +268,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     directory: {
       properties,
       isLoading: isLoadingProperties,
+      isRefreshing: isRefreshingProperties,
       hasError: hasPropertyError,
+      retry: retryProperties,
     },
     selection: {
       selectedProperty,
@@ -282,11 +292,11 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     view,
     pageStates: {
       dashboard: { isLoading: isLoadingDashboard, hasError: hasDashboardError },
-      jobs: { isLoading: isLoadingJobs, hasError: hasJobError },
-      properties: { isLoading: isLoadingProperties, hasError: hasPropertyError },
-      clients: { isLoading: isLoadingClients, hasError: hasClientsError },
-      cleaners: { isLoading: isLoadingDirectoryCleaners, hasError: hasDirectoryCleanersError },
-      payouts: { isLoading: isLoadingPayouts, hasError: hasPayoutsError },
+      jobs: { isLoading: isLoadingJobs || isRefreshingJobs, hasError: hasJobError },
+      properties: { isLoading: isLoadingProperties || isRefreshingProperties, hasError: hasPropertyError },
+      clients: { isLoading: isLoadingClients || isRefreshingClients, hasError: hasClientsError },
+      cleaners: { isLoading: isLoadingDirectoryCleaners || isRefreshingDirectoryCleaners, hasError: hasDirectoryCleanersError },
+      payouts: { isLoading: isLoadingPayouts || isRefreshingPayouts, hasError: hasPayoutsError },
     },
   });
 
@@ -302,6 +312,12 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       setView("job-detail");
     }
   }, [checklistReview, view, selectedJob?.id, checklistRun, isLoadingChecklistRun]);
+
+  // Names that Home and the services already brought: a service shows its cleaner before its own reads end.
+  const loadedCleanerNames = {
+    ...dashboardData?.cleanerNamesById,
+    ...Object.fromEntries(jobFilterCleaners.map(({ id, name }) => [id, name])),
+  };
 
   function showProperties() {
     setActiveSection("properties");
@@ -354,9 +370,43 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   }
 
   function showNewJob() {
+    // Pressed again on the form it opened, it keeps the place that form returns to.
+    if (view !== "create-cleaning" || selectedProperty) {
+      setNewJobOrigin(screenLevel(view) === 0 && view !== "job-list" ? { view, section: activeSection } : null);
+    }
     setActiveSection("jobs");
     clearProperty();
     setView("create-cleaning");
+  }
+
+  // The form, the schedule pasted from it and the service it creates all lead back to where it was opened.
+  function leaveNewJob() {
+    if (!newJobOrigin) {
+      returnToJobs();
+      return;
+    }
+    setActiveSection(newJobOrigin.section);
+    closeJobDetail();
+    setView(newJobOrigin.view);
+  }
+
+  function openCreatedJob(job) {
+    // Saving can end after the manager left the form.
+    if (currentView.current !== "create-cleaning") return;
+    if (selectedProperty) {
+      openPropertyJob(job);
+      return;
+    }
+    openJob(job);
+    if (newJobOrigin) setJobDetailOrigin("new-job");
+  }
+
+  function showPasteSchedule() {
+    if (view === "job-list") setNewJobOrigin(null);
+    setActiveSection("jobs");
+    clearProperty();
+    closeJobDetail();
+    setView("paste-schedule");
   }
 
   function showJobsWithFilter(filter) {
@@ -408,7 +458,6 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   function showWeeklyClose() {
     setWeeklyCloseSelection(null);
     showPayouts();
-    window.history.pushState(window.history.state, "", "/weekly-close-preview");
     setView("weekly-close-preview");
   }
 
@@ -427,15 +476,25 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function openPayoutJob(job) {
+    setJobDetailInitialFocus(null);
+    setActiveSection("payouts");
+    setJobDetailOrigin("payouts");
+    openJobDetail(job);
+    setView("job-detail");
+  }
+
   function returnToWeeklyClose() {
     closeJobDetail();
-    window.history.replaceState(window.history.state, "", "/weekly-close-preview");
     setView("weekly-close-preview");
   }
 
   function showRecordedPayout(payout) {
+    const isBackOnList = currentView.current === "payout-list";
+    if (!isStillOpen() && !isBackOnList) return;
     recordPayoutComplete(payout);
-    setView("payout-list");
+    if (isBackOnList) refreshPayouts(); // It was read before the payment was recorded.
+    else setView("payout-list");
   }
 
   function showClients() {
@@ -570,6 +629,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function openPastedJob(job) {
+    setJobDetailInitialFocus(null);
+    setJobDetailOrigin("paste-schedule");
+    openJobDetail(job);
+    setView("job-detail");
+  }
+
   // Another service of the same house: "Back" keeps leading to the original place.
   function openRelatedJob(job) {
     setJobDetailInitialFocus(null);
@@ -601,6 +667,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
 
   // A checklist opened straight from a notice goes back to where the manager was.
   function leaveChecklistReview(approved = false) {
+    if (approved && checklistReview?.noticeId) inbox.settleReview(checklistReview.noticeId);
     if (checklistReview?.origin === "inbox") returnToInbox(approved ? "inbox.checklistApproved" : null);
     else showDashboard();
   }
@@ -623,7 +690,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         }
         if (presentation?.initialFocus === "checklist") {
           // The review screen opens at once; it falls back to the service if there is no checklist.
-          setChecklistReview({ jobId: job.id, origin: fromInbox ? "inbox" : "dashboard" });
+          setChecklistReview({ jobId: job.id, origin: fromInbox ? "inbox" : "dashboard", noticeId: presentation.noticeId });
           setView("checklist-run");
         }
         return true;
@@ -641,9 +708,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       const result = await inbox.open(item.id);
       if (!canNavigate()) return;
       if (result?.state === "opened") {
-        const opened = await openInboxTarget(result.destination,
-          { CLEANER_INTERESTED: { initialFocus: "interest" }, CHECKLIST_READY_FOR_REVIEW: { initialFocus: "checklist" } }[item.type],
-          canNavigate);
+        const opened = await openInboxTarget(result.destination, {
+          CLEANER_INTERESTED: { initialFocus: "interest" },
+          CHECKLIST_READY_FOR_REVIEW: { initialFocus: "checklist", noticeId: item.id },
+        }[item.type], canNavigate);
         if (opened !== false) return;
       }
     } catch {
@@ -675,6 +743,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function showSentOffers(count, updatedJob) {
+    if (recordOffersCreated(count, updatedJob)) returnToJobDetail();
+  }
+
   async function createAndOpenChecklistRun() {
     const checklistRun = await createJobChecklistRun();
     if (checklistRun) {
@@ -693,8 +765,16 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       : ["job-list", "property-list", "cleaner-list", "client-list", "payout-list", "notification-inbox", "dev-center",
         "load-time-diagnostics", "weekly-close-preview", "cleaner-agenda", "payout-review", "job-detail", "checklist-run",
         "property-detail", "client-detail", "cleaner-detail",
-        "property-create", "property-edit", "create-cleaning"].includes(view) ? "wide"
+        "property-create", "property-edit", "create-cleaning", "paste-schedule"].includes(view) ? "wide"
         : "standard";
+  const level = screenLevel(view);
+  const openRecord = level === 0 ? null
+    : view.startsWith("property-") ? selectedProperty
+      : view.startsWith("client-") ? selectedClient
+        : view === "cleaner-detail" || view === "cleaner-edit" ? selectedCleaner
+          : level > 2 ? selectedJob : null;
+  // On a menu screen the phone's back gesture goes Home first, as phone apps do.
+  useBackGesture(view === "dashboard" ? null : showDashboard);
   const isInboxView = view === "notification-inbox";
   const installInvite = useInstallInvite("manager", { busy: view !== "dashboard" });
   const installPlatform = detectPlatform();
@@ -724,10 +804,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       moreLabel={translate("shell.more")}
       closeLabel={translate("shell.close")}
       width={shellWidth}
+      screen={view}
+      record={openRecord?.id}
+      level={level}
+      home="dashboard"
       primaryAction={{ label: translate("jobs.newService"), onSelect: showNewJob }}
       inbox={notificationInboxEnabled() ? {
         label: inboxMessage(language, "inbox.title"),
-        shortLabel: translate("shell.inboxShort"),
         active: isInboxView,
         // Opening the Inbox from the menu starts at the top; only "Back" restores the place.
         onSelect: () => { setInboxReturn(null); setView("notification-inbox"); },
@@ -740,50 +823,14 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
         initials: initialsFor(identityName),
       }}
       accountPanel={(
-        <>
-          <div className="cf-account-panel__group">
-            <label className="cf-field-row">
-              <span><Icon name="globe" /> {translate("common.language")}</span>
-              <LanguageSelector language={language} onChange={setLanguage} />
-            </label>
-            <div className="cf-field-row">
-              <span><Icon name="moon" /> {translate("shell.appearance")}</span>
-              <ThemeToggle />
-            </div>
-          </div>
-          <div className="cf-account-panel__group">
-            <p className="cf-account-panel__label">{translate("shell.notifications")}</p>
-            <NotificationControl userId={authUser.uid} />
-          </div>
-          {!installInvite.standalone && (
-            <div className="cf-account-panel__group">
-              <button className="button button--small" type="button" data-testid="install-menu" onClick={() => setInstallSheetOpen(true)}>
-                <Icon name="phone" /> {installText(language, "menu.manager")}
-              </button>
-            </div>
-          )}
-          <div className="cf-account-panel__group cf-account-panel__tools">
-            <FeedbackPanel screen={view} />
-            <WhatsNewPanel />
-            {canPreviewLifecycle && <button className="button button--small" type="button"
-              onClick={() => setView("sandbox-lifecycle-preview")}>
-              {translate("lifecycle.previewEntry")}
-            </button>}
-          </div>
-          <div className="cf-account-panel__group cf-account-panel__meta">
-            <DeveloperEnvironmentControls user={authUser} />
-            <span className="badge">{appVersion}</span>
-          </div>
-          <button
-            className="header-sign-out"
-            type="button"
-            disabled={isSigningOut}
-            onClick={onSignOut}
-          >
-            <Icon name="logout" />
-            {isSigningOut ? translate("auth.signingOut") : translate("auth.signOut")}
-          </button>
-        </>
+        <ManagerAccountPanel
+          user={authUser}
+          screen={view}
+          onInstall={installInvite.standalone ? undefined : () => setInstallSheetOpen(true)}
+          onPreviewLifecycle={canPreviewLifecycle ? () => setView("sandbox-lifecycle-preview") : undefined}
+          isSigningOut={isSigningOut}
+          onSignOut={onSignOut}
+        />
       )}
     >
         {hasSignOutError && (
@@ -817,12 +864,15 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           missingAgreementJobs={missingAgreementJobs}
           recentPayouts={recentPayouts}
           isLoadingPayouts={isLoadingPayouts}
+          isRefreshingPayouts={isRefreshingPayouts}
+          hasLoadedPayouts={hasLoadedPayouts}
           hasPayoutsError={hasPayoutsError}
           paidPayoutSummary={paidPayoutSummary}
           refreshPayouts={refreshPayouts}
           showWeeklyClose={showWeeklyClose}
           weeklyCloseSelection={weeklyCloseSelection}
           openWeeklyCloseJob={openWeeklyCloseJob}
+          openPayoutJob={openPayoutJob}
           openPayoutReview={openPayoutReview}
           attachProof={attachProof}
           getProofUrl={getProofUrl}
@@ -836,7 +886,6 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           view={view}
           inbox={inbox}
           language={language}
-          showDashboard={showDashboard}
           openInboxTarget={openInboxTarget}
           inboxReturn={inboxReturn}
           rememberInboxPosition={(position) => { inboxPosition.current = position; }}
@@ -858,7 +907,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           view={view}
           properties={properties}
           isLoadingProperties={isLoadingProperties}
+          isRefreshingProperties={isRefreshingProperties}
           hasPropertyError={hasPropertyError}
+          retryProperties={retryProperties}
+          recordServices={recordServices}
           openProperty={openProperty}
           showNewProperty={showNewProperty}
           canManageExcludedRecords={canManageExcludedRecords}
@@ -871,6 +923,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           saveProperty={saveProperty}
           clearProperty={clearProperty}
           setView={setView}
+          isStillOpen={isStillOpen}
           selectProperty={selectProperty}
           selectedProperty={selectedProperty}
           showEditProperty={showEditProperty}
@@ -891,21 +944,31 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           selectedProperty={selectedProperty}
           properties={properties}
           isLoadingProperties={isLoadingProperties}
-          hasPropertyError={hasPropertyError}
+          // A new service can still choose from a list that only failed to refresh.
+          hasPropertyError={hasPropertyError && properties.length === 0}
           setView={setView}
+          isStillOpen={isStillOpen}
           returnToJobs={returnToJobs}
+          leaveNewJob={leaveNewJob}
+          openCreatedJob={openCreatedJob}
           openJob={openJob}
           openRelatedJob={openRelatedJob}
           jobs={jobs}
           isLoadingJobs={isLoadingJobs}
           hasJobError={hasJobError}
+          refreshJobs={refreshJobs}
+          retryJobs={retryJobs}
           showNewJob={showNewJob}
+          showPasteSchedule={showPasteSchedule}
+          openPastedJob={openPastedJob}
           jobListFilters={jobListFilters}
           cleaners={cleaners}
           jobFilterCleaners={jobFilterCleaners}
+          loadedCleanerNames={loadedCleanerNames}
           setJobListFilters={setJobListFilters}
           hasMoreJobs={hasMoreJobs}
           isLoadingMoreJobs={isLoadingMoreJobs}
+          isRefreshingJobs={isRefreshingJobs}
           loadMoreJobs={loadMoreJobs}
           jobsScrollRestore={jobsScrollRestore}
           setJobsScrollRestore={setJobsScrollRestore}
@@ -948,10 +1011,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           returnToCleanerDetail={returnToCleanerDetail}
           returnToCleanerAgenda={returnToCleanerAgenda}
           returnToWeeklyClose={returnToWeeklyClose}
+          showPayouts={showPayouts}
           showOfferCleaners={showOfferCleaners}
           refreshJobOffers={refreshJobOffers}
           refreshJobIssues={refreshJobIssues}
           refreshChecklistRun={refreshChecklistRun}
+          refreshWorkedTime={refreshWorkedTime}
+          retryTeam={retryTeam}
           createAndOpenChecklistRun={createAndOpenChecklistRun}
           openChecklistRun={openChecklistRun}
           refreshChecklistCapability={refreshChecklistCapability}
@@ -989,7 +1055,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           returnToJobDetail={returnToJobDetail}
           returnToInbox={returnToInbox}
           leaveChecklistReview={checklistReview ? leaveChecklistReview : null}
-          recordOffersCreated={recordOffersCreated}
+          showSentOffers={showSentOffers}
         />
 
         <CleanerViews
@@ -997,6 +1063,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           directoryCleaners={directoryCleaners}
           isLoadingDirectoryCleaners={isLoadingDirectoryCleaners}
           hasDirectoryCleanersError={hasDirectoryCleanersError}
+          isRefreshingDirectoryCleaners={isRefreshingDirectoryCleaners}
+          retryCleaners={retryCleaners}
           openCleaner={openCleaner}
           showNewCleaner={showNewCleaner}
           canManageExcludedRecords={canManageExcludedRecords}
@@ -1014,6 +1082,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           restoreCleanerRecord={restoreCleanerRecord}
           saveCleaner={saveCleaner}
           setView={setView}
+          isStillOpen={isStillOpen}
           showCleanerDetail={showCleanerDetail}
           savedCleaner={savedCleaner}
         />
@@ -1023,6 +1092,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           clients={clients}
           isLoadingClients={isLoadingClients}
           hasClientsError={hasClientsError}
+          isRefreshingClients={isRefreshingClients}
+          retryClients={retryClients}
+          properties={isLoadingProperties || (hasPropertyError && properties.length === 0) ? null : properties}
+          recordServices={recordServices}
           showNewClient={showNewClient}
           openClient={openClient}
           canManageExcludedRecords={canManageExcludedRecords}
@@ -1044,6 +1117,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           restoreClientRecord={restoreClientRecord}
           showJobsForClient={showJobsForClient}
           setView={setView}
+          isStillOpen={isStillOpen}
           saveClientEdit={saveClientEdit}
           saveClient={saveClient}
         />

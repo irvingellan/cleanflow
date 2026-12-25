@@ -9,7 +9,7 @@ const range = { ...day, endDate: "2026-12-04" };
 describe("availability period display and overlap", () => {
   it("uses the user's date format for single days and inclusive ranges", () => {
     expect(availabilityDateLabel(day, "en")).toBe("Dec 1, 2026");
-    expect(availabilityDateLabel(range, "pt")).toMatch(/1 de dez.* – 4 de dez/);
+    expect(availabilityDateLabel(range, "pt").replace(/\s/g, " ")).toBe("1 – 4 de dez. de 2026");
   });
   it.each([
     [range, "2026-11-30", "10:00", "clear"], [range, "2026-12-01", null, "blocked"],

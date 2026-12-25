@@ -1,3 +1,6 @@
+import { adjustedGrossMargin, cleanerPayRows } from "../pricing/cleanerPayRows.js";
+import { JobCleanerPay } from "../pricing/JobCleanerPay.jsx";
+import { JobWorkedTime } from "../pricing/JobWorkedTime.jsx";
 import { offerPayForRecipient } from "../../../functions/src/offerPay.js";
 import { JobDetailSection, revealJobDetailSection } from "./JobDetailSection.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +21,7 @@ import { useJobScheduleEdit } from "./useJobScheduleEdit.js";
 import { useJobRosterEdit } from "./useJobRosterEdit.js";
 import { useJobExecution } from "./useJobExecution.js";
 import { JobDetailHead } from "./JobDetailHead.jsx";
+import { JobDetailOverview } from "./JobDetailOverview.jsx";
 import { InterestDecisionPanel, decidableInterestedOffers } from "./InterestDecisionPanel.jsx";
 import { isJobFilled, maxCleanersPerJob, offerManagerDecisions, requiredCleanerCount } from "./offerSlots.js";
 import { serviceLifecyclePresentation } from "./serviceLifecyclePresentation.js";
@@ -61,6 +65,7 @@ export function JobDetail({
   job,
   property,
   knownCleaners,
+  loadedCleanerNames,
   availableCleaners = [],
   isLoadingCleaners = false,
   hasCleanerError = false,
@@ -91,6 +96,8 @@ export function JobDetail({
   onRefreshOffers,
   onRefreshIssues,
   onRefreshChecklistRun,
+  onRefreshWorkedTime,
+  onRetryTeam,
   onCreateChecklistRun,
   onOpenChecklistRun,
   onRefreshChecklistCapability,
@@ -171,7 +178,6 @@ export function JobDetail({
   const checklistSectionRef = useRef(null);
   const completionSectionRef = useRef(null);
   const reminderSectionRef = useRef(null);
-  const historySectionRef = useRef(null);
   const issuesSectionRef = useRef(null);
   const [isPreparingReminderChecklist, setIsPreparingReminderChecklist] = useState(false);
   const [hasReminderChecklistError, setHasReminderChecklistError] = useState(false);
@@ -236,7 +242,6 @@ export function JobDetail({
   const isCompleted = job.operationalStatus === "COMPLETED";
   const canUseCompletionControls = !job.archivedAt
     && ["ASSIGNED", "IN_PROGRESS"].includes(job.operationalStatus);
-  const grossMargin = getJobGrossMargin(job);
   const canEditRoster =
     isAssignmentAware &&
     ["OFFERED", "ASSIGNED"].includes(job.operationalStatus);
@@ -261,7 +266,7 @@ export function JobDetail({
   const knownCleanerLanguages = Object.fromEntries(
     knownCleaners.map((cleaner) => [cleaner.id, cleaner.preferredLanguage]),
   );
-  const cleanerNamesById = { ...resolvedCleanerNames, ...knownCleanerNames };
+  const cleanerNamesById = { ...loadedCleanerNames, ...resolvedCleanerNames, ...knownCleanerNames };
   const cleanerPhonesById = { ...resolvedCleanerPhones, ...knownCleanerPhones };
   const cleanerLanguagesById = { ...resolvedCleanerLanguages, ...knownCleanerLanguages };
   const scheduleRevision = currentScheduleRevision(job);
@@ -334,10 +339,15 @@ export function JobDetail({
     issues, issuesLoading: isLoadingIssues, issuesError: hasIssuesError,
   });
   const summaryCleanerIds = isAssignmentAware ? assignedCleanerIds : [job.assignedCleanerId].filter(Boolean);
-  const summaryCleanerNames = summaryCleanerIds.map((id) => currentCleanerName(
-    id, activeAssignments.find((assignment) => assignment.cleanerId === id)?.cleanerName,
-    cleanerNamesById, translate("common.notProvided"),
+  const currentCleanerNames = summaryCleanerIds.map((id) => currentCleanerName(
+    id, activeAssignments.find((assignment) => assignment.cleanerId === id)?.cleanerNameSnapshot, cleanerNamesById,
   ));
+  const summaryCleanerNames = currentCleanerNames.map((name) => name || translate("common.notProvided"));
+  // On an adjusted Job, wait for verified amounts so the margin never disagrees with the weekly close.
+  const adjustedMargin = !job.hasPayAdjustments ? undefined
+    : isLoadingAssignments || isLoadingOffers || hasAssignmentsError || hasOffersError ? null
+      : adjustedGrossMargin(job, cleanerPayRows({ job, assignments: activeAssignments, roster: summaryCleanerIds, offers }), summaryCleanerIds);
+  const grossMargin = adjustedMargin === undefined ? getJobGrossMargin(job) : adjustedMargin;
   const eligibleReplacementOffers = sortedOffers.filter(
     (offer) =>
       offer.status === "INTERESTED" &&
@@ -432,8 +442,10 @@ export function JobDetail({
   });
 
   // Suggestions are presentation, not a second authorization/state machine.
-  const primaryIntent = job.archivedAt || isCompleted
-    ? { intent: "history", label: "jobs.intentHistory" }
+  // Nothing comes next for a completed or archived service: its saved checklist opens from the overview.
+  const isHistorical = Boolean(job.archivedAt) || isCompleted;
+  const primaryIntent = isHistorical
+    ? null
     : isLoadingChecklistRun || hasChecklistRunError
       ? { intent: "checklist", label: "jobs.intent.checklist" }
       : checklistRun
@@ -443,7 +455,7 @@ export function JobDetail({
         : (job.operationalStatus === "UNASSIGNED" || job.operationalStatus === "OFFERED") && pendingInterest.length
           ? { intent: "interest", label: pendingInterest.length === 1 ? "jobs.intentConfirmInterested" : "jobs.intentReviewInterested" }
           : job.operationalStatus === "OFFERED" && canManageOffers
-            ? { intent: "offers", label: isLoadingOffers || hasOffersError ? "jobs.intentSeeOffers" : "jobs.intentAwaitingResponses" }
+            ? { intent: "offers", label: hasOffersError ? "jobs.intentSeeOffers" : "jobs.intentAwaitingResponses" }
             : job.operationalStatus === "UNASSIGNED" && canOfferToCleaners
               ? { intent: "offers", label: "offers.offerCleaningToCleaners" }
               : job.operationalStatus === "UNASSIGNED" || job.operationalStatus === "OFFERED"
@@ -451,6 +463,9 @@ export function JobDetail({
           : job.operationalStatus === "ASSIGNED"
             ? { intent: "reminder", label: "jobs.intent.reminder" }
             : { intent: "completion", label: "jobs.intent.completion" };
+  // The step depends on these. Until they load, its button would change under the finger.
+  const isLoadingPrimaryIntent = isLoadingChecklistRun
+    || (isLoadingOffers && !checklistRun && ["UNASSIGNED", "OFFERED"].includes(job.operationalStatus));
 
   function focusIntentSection(ref) {
     // Wait for an existing form/preview to render; ignore a switched/unmounted Job.
@@ -465,15 +480,6 @@ export function JobDetail({
 
   function chooseJobIntent(intent) {
     setIntentNotice(null);
-    if (intent === "history") {
-      setIntentNotice({ key: "jobs.intentHistorical" });
-      if (!isLoadingChecklistRun && !hasChecklistRunError && checklistRun) {
-        revealJobDetailSection(historySectionRef.current);
-        onOpenChecklistRun?.();
-      }
-      else focusIntentSection(historySectionRef);
-      return;
-    }
     if (intent === "schedule") {
       if (!canReschedule) {
         setIntentNotice({ key: scheduleBlock, safe: Boolean(checklistRun) && !isLoadingChecklistRun && !hasChecklistRunError });
@@ -490,10 +496,6 @@ export function JobDetail({
         onOpenChecklistRun?.();
       }
       else focusIntentSection(checklistSectionRef);
-      return;
-    }
-    if (job.archivedAt || isCompleted) {
-      setIntentNotice({ key: "jobs.intentHistorical", safe: Boolean(checklistRun) });
       return;
     }
     if (intent === "interest") {
@@ -836,17 +838,14 @@ export function JobDetail({
         issuesSectionRef={issuesSectionRef}
         checklistSectionRef={checklistSectionRef}
         chooseJobIntent={chooseJobIntent}
-        isLoadingAssignments={isLoadingAssignments}
-        hasAssignmentsError={hasAssignmentsError}
-        summaryCleanerNames={summaryCleanerNames}
       />
       <div className="cf-job__layout">
-      <aside className="cf-job__rail" aria-label={translate("jobs.intentTitle")}>
-      <JobIntentLayer
+      {(primaryIntent || pendingInterest.length > 0) && <aside className="cf-job__rail" aria-label={translate("jobs.intentTitle")}>
+      {primaryIntent && <JobIntentLayer
         key={job.id}
         primary={primaryIntent}
+        isLoadingPrimary={isLoadingPrimaryIntent}
         scheduleLoading={scheduleBlock === "jobs.scheduleCheckingChecklist"}
-        showOperationalIntents={!job.archivedAt && !isCompleted}
         onIntent={chooseJobIntent}
         notice={intentNotice ? translate(intentNotice.key) : null}
         onSafePath={intentNotice?.safe ? () => intentNotice.safe === "roster"
@@ -855,7 +854,7 @@ export function JobDetail({
         safeLabel={translate(intentNotice?.safe === "roster" ? "jobs.assignedCleaners"
           : intentNotice?.safe === "assignment" ? "jobs.assignCleanerDirectly"
             : checklistRun?.status === "READY_FOR_REVIEW" ? "jobs.intentReview" : "jobs.intentExistingChecklist")}
-      />
+      />}
       {pendingInterest.length > 0 && <InterestDecisionPanel
         ref={interestSectionRef}
         offers={pendingInterest}
@@ -869,7 +868,16 @@ export function JobDetail({
         onSeeAllOffers={() => focusIntentSection(offersSectionRef)}
         onAssignManually={canDirectAssign ? () => chooseJobIntent("assignment") : null}
       />}
-      </aside>
+      </aside>}
+      <JobDetailOverview
+        job={job}
+        translate={translate}
+        lifecyclePresentation={lifecyclePresentation}
+        // A name the app already has does not wait for the assignment, nor goes away when that cannot load.
+        isLoadingCleanerNames={isLoadingAssignments && !currentCleanerNames.every(Boolean)}
+        summaryCleanerNames={summaryCleanerNames}
+        onOpenSavedChecklist={isHistorical && checklistRun ? onOpenChecklistRun : null}
+      />
       <div className="cf-job__sections">
       {scheduleResponses.length > 0 && (
         <JobScheduleConfirmation key={`${job.id}:${scheduleRevision}`}
@@ -987,6 +995,7 @@ export function JobDetail({
         availableCleaners={availableCleaners}
         isLoadingAssignments={isLoadingAssignments}
         hasAssignmentsError={hasAssignmentsError}
+        onRetryTeam={onRetryTeam}
         activeAssignments={activeAssignments}
         cleanerNamesById={cleanerNamesById}
         replacementTargetId={replacementTargetId}
@@ -1148,6 +1157,10 @@ export function JobDetail({
         closeResolutionForm={closeResolutionForm}
       />
 
+      <JobWorkedTime job={job} assignments={activeAssignments} roster={summaryCleanerIds} offers={offers}
+        names={summaryCleanerNames} language={language} checklistStatus={checklistRun?.status}
+        loading={isLoadingAssignments} failed={hasAssignmentsError} onRetry={onRetryTeam} onRefresh={onRefreshWorkedTime} />
+
       <JobFinancialSection
         job={job}
         translate={translate}
@@ -1164,15 +1177,21 @@ export function JobDetail({
         setIsEditingPrices={setIsEditingPrices}
         setPriceSaveError={setPriceSaveError}
         onCorrectPrice={onCorrectPrice}
+        cleanerPay={onRefreshWorkedTime && isAssignmentAware && (
+          <JobCleanerPay key={job.id} job={job} assignments={activeAssignments} roster={summaryCleanerIds} offers={offers}
+            names={summaryCleanerNames} language={language} translate={translate}
+            loading={isLoadingAssignments || isLoadingOffers} failed={hasAssignmentsError || hasOffersError}
+            onRetry={onRetryTeam} onRefresh={onRefreshWorkedTime} />
+        )}
       />
 
-      {onCorrectPrice && <JobPriceCorrections key={job.id} jobId={job.id} translate={translate} language={language} />}
+      {onCorrectPrice && <JobPriceCorrections key={job.id} jobId={job.id} translate={translate} language={language}
+        assignments={assignments || []} cleanerNamesById={cleanerNamesById} />}
 
       <JobHistorySection
         job={job}
         translate={translate}
         language={language}
-        historySectionRef={historySectionRef}
         isAssignmentAware={isAssignmentAware}
         isAssigned={isAssigned}
         assignedCleanerName={assignedCleanerName}

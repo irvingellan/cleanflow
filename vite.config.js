@@ -258,7 +258,13 @@ function cleanflowServiceWorkers(buildInfo) {
 }
 
 function startupShell(buildId) {
-  const source = readFileSync(new URL('./src/features/startup/startupShell.js', import.meta.url), 'utf8')
+  const startupFile = (name) => readFileSync(new URL(`./src/features/startup/${name}`, import.meta.url), 'utf8')
+  const source = startupFile('startupShell.js')
+  const style = startupFile('startupShell.css')
+  // Written in the page itself, so the first paint asks for nothing.
+  const picture = (name) => `data:image/svg+xml,${startupFile(name).trim()
+    .replaceAll('"', "'").replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('<', '%3C').replaceAll('>', '%3E')}`
+  const marks = { manager: picture('openingMark.svg'), agenda: picture('openingMarkAgenda.svg') }
   const entryStylesheet = /<link\b(?=[^>]*\brel="stylesheet")(?=[^>]*\bhref="\/assets\/(?:index|main)-[\w-]+\.css")[^>]*>/i
   return {
     name: 'cleanflow-startup-shell',
@@ -270,8 +276,9 @@ function startupShell(buildId) {
         if (context.bundle && !requiresStyles) throw new Error('CleanFlow entry stylesheet missing')
         return {
           // Download the stylesheet without blocking the HTML fallback's first paint.
-          html: html.replace(entryStylesheet, (tag) => tag.replace(/>$/, ' media="print" data-startup-stylesheet>')),
-          tags: [{
+          html: html.replace(entryStylesheet, (tag) => tag.replace(/>$/, ' media="print" data-startup-stylesheet>'))
+            .replace('<img data-startup-mark', () => `<img data-startup-mark src="${marks[agenda ? 'agenda' : 'manager']}"`),
+          tags: [{ tag: 'style', children: style, injectTo: 'head-prepend' }, {
             tag: 'script',
             attrs: {
               'data-entry': agenda ? 'agenda' : 'manager', 'data-build': buildId,

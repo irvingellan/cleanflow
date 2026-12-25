@@ -125,9 +125,11 @@ For Cleaner-facing pilot flows, the Cleaner record's allowlisted
 `preferredLanguage` (`en`, `pt`, or `es`) controls system-generated messages
 and the initial locale of public Offer/Checklist pages. Manager UI language is
 independent. Missing or unsupported legacy values fall back to English without
-a data migration; public-page language changes remain local and do not update
-the Cleaner record. Manager-entered Property text is included verbatim, never
-automatically translated.
+a data migration. A language the Cleaner picks in the Hub or on a public page
+stays on that phone, wins there on every later page, and never updates the
+Cleaner record. While a link has not answered yet, or is no longer open, the
+page cannot know the Cleaner and uses the phone's language. Manager-entered
+Property text is included verbatim, never automatically translated.
 
 ---
 
@@ -628,6 +630,14 @@ one transport; it never sends through both providers and never automatically
 falls back after an ambiguous provider result. OneSignal targets the existing
 active manager-device audience by Firebase Auth UID as its External ID; a
 future OneSignal-only manager registry remains deferred.
+
+Amendment 2026-12-05: the 07:00 push becomes a morning summary. It covers
+today's operational Jobs plus a preview of tomorrow's, and lists what needs
+doing: Jobs without a cleaner (today and tomorrow) and the cleaners on
+ASSIGNED Jobs who have no valid manual reminder for the current schedule
+revision (counted per cleaner). It is skipped only when both days have zero operational Jobs. The
+19:00 summary, the delivery key (organization, today's date, window) and the
+counts-only privacy rule are unchanged.
 
 ---
 

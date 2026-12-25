@@ -25,17 +25,17 @@ it("lists only other open services of the house and opens one", async () => {
   });
   const onOpenJob = vi.fn();
   render(element({ onOpenJob, cleanerNamesById: { "cleaner-a": "Example cleaner" } }));
-  expect(await screen.findByText(/^1 other open service at this house on/)).toBeVisible();
+  expect(await screen.findByText(/^1 other open job at this house on/)).toBeVisible();
   expect(screen.getByText("11:00 AM · Assigned · Example cleaner")).toBeVisible();
   expect(mocks.getJobs).toHaveBeenCalledExactlyOnceWith({ status: "open", date });
-  fireEvent.click(screen.getByRole("button", { name: /^View service/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^View job/ }));
   expect(onOpenJob).toHaveBeenCalledExactlyOnceWith(other);
 });
 
 it("has no links in a form and stays silent without another service", async () => {
   mocks.getJobs.mockResolvedValue({ jobs: [other], hasMore: false });
   const { rerender } = render(element({ jobId: null }));
-  expect(await screen.findByText(/^1 other open service/)).toBeVisible();
+  expect(await screen.findByText(/^1 other open job/)).toBeVisible();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
   rerender(element({ propertyId: "house-c" }));
@@ -59,5 +59,5 @@ it("ignores an answer for a day that is no longer selected", async () => {
   rerender(element({ scheduledDate: "2027-03-11" }));
   resolveFirst({ jobs: [other], hasMore: false });
   await waitFor(() => expect(mocks.getJobs).toHaveBeenCalledTimes(2));
-  expect(screen.queryByText(/other open service/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/other open job/)).not.toBeInTheDocument();
 });

@@ -11,6 +11,7 @@ import { notificationOutcomeLog } from "../notificationOutcomeLog.js";
 import {
   calculateManagerReminder,
   claimReminderDelivery,
+  isEmptyReminder,
   managerReminderPayload,
   managerReminderTypes,
   reminderDeliveryId,
@@ -113,7 +114,8 @@ export async function processManagerReminderWindow(
 ) {
   const reminder = await calculateCurrentManagerReminder(organizationId, type, now);
 
-  if (reminder.jobCount === 0) {
+  // The 07:00 morning summary is skipped only when today and tomorrow are both empty.
+  if (isEmptyReminder(reminder)) {
     logger.info("Manager reminder skipped because no operational Jobs are scheduled.", {
       organizationId,
       reminderType: type,

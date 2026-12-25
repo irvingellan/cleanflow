@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Minha agenda de serviços no CleanFlow" />
-    <meta name="theme-color" content="#315c49" />
+    <meta name="theme-color" content="#0b3f38" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Minha agenda" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -15,11 +15,14 @@
     <title>Minha agenda · CleanFlow</title>
   </head>
   <body>
-    <main id="cleanflow-startup">
-      <p data-startup-pending role="status">Abrindo o CleanFlow…</p>
-      <p data-startup-alert role="alert" hidden></p>
-      <button data-startup-retry type="button" hidden></button>
-      <noscript><style>[data-startup-pending] { display: none; }</style><p>Ative o JavaScript para abrir o CleanFlow.</p></noscript>
+    <main id="cleanflow-startup" class="cf-opening">
+      <img data-startup-mark class="cf-opening__mark" width="88" height="88" alt="" />
+      <div class="cf-opening__note">
+        <p data-startup-pending class="cf-opening__wait" role="status">Abrindo o CleanFlow…</p>
+        <p data-startup-alert role="alert" hidden></p>
+        <button data-startup-retry type="button" hidden></button>
+        <noscript><style>[data-startup-pending] { display: none; }</style><p>Ative o JavaScript para abrir o CleanFlow.</p></noscript>
+      </div>
     </main>
     <div id="root" hidden></div>
     <script type="module" src="/src/main.jsx"></script>

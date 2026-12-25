@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanerMessagingWorkerPath, cleanerPushReceiptEvent } from "./cleanerPushBinding.js";
 import { Icon } from "../../components/Icon.jsx";
-import { formatDate, removedServiceLabel, removedServiceParts } from "../../lib/presentation.js";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { formatCreatedAt, formatDate, formatServiceTime, removedServiceLabel, removedServiceParts } from "../../lib/presentation.js";
 import { RescheduleResponse } from "../cleaner-hub/RescheduleResponse.jsx";
 import { inboxMessage } from "./notificationInboxMessages.js";
 import { notificationInboxEnabled } from "./notificationInboxMode.js";
@@ -150,16 +151,24 @@ export function useNotificationInbox({ role, sessionKey, service = notificationI
     ...data, items, refresh,
     loadOlder: () => data.nextCursor && load(data.nextCursor),
     mark: (id) => action("mark", id), open: (id) => action("open", id),
+    // Approved on this device: the Home stops asking before the next list arrives.
+    settleReview: (id) => setSnapshot((previous) => ({
+      ...previous, items: previous.items.map((item) => item.id === id ? { ...item, reviewPending: false } : item),
+    })),
     respondToReschedule: role === "CLEANER" ? respondToReschedule : null,
   };
 }
 
+// Only the newest page is loaded. With older pages left, a count is "at least"
+// (N+). Zero unread in the loaded page shows no badge: an older unread notice
+// is not worth a permanent "0+".
 function unreadLabel(language, { loadedUnreadCount, hasOlder }) {
-  return inboxMessage(language, hasOlder ? "inbox.loadedUnreadCount" : "inbox.unreadCount", { count: loadedUnreadCount });
+  if (!loadedUnreadCount) return inboxMessage(language, "inbox.noneUnread");
+  return inboxMessage(language, hasOlder ? "inbox.unreadAtLeast" : "inbox.unreadCount", { count: loadedUnreadCount });
 }
 
 export function NotificationInboxBadge({ inbox, language, className }) {
-  if (inbox.state !== "ready" || (!inbox.loadedUnreadCount && !inbox.hasOlder)) return null;
+  if (inbox.state !== "ready" || !inbox.loadedUnreadCount) return null;
   return (
     <>
       <span className={className} aria-hidden="true">{inbox.loadedUnreadCount}{inbox.hasOlder && "+"}</span>
@@ -168,9 +177,8 @@ export function NotificationInboxBadge({ inbox, language, className }) {
   );
 }
 
-export function NotificationInbox({ inbox, language, onOpen, onBack, restore = null, onRestored, onPosition }) {
+export function NotificationInbox({ inbox, language, onOpen, restore = null, onRestored, onPosition }) {
   const t = (key, params) => inboxMessage(language, key, params);
-  const locale = { pt: "pt-BR", en: "en-US", es: "es-US" }[language];
   const [filter, setFilter] = useState(restore?.filter || "all");
   // Returning from a notice: the same filter, the same place in the list, and a one-time notice.
   const [notice] = useState(restore?.notice || null);
@@ -178,7 +186,6 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
   const mounted = useRef(false);
-  const time = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" });
   const items = inbox.items.filter(({ read }) => filter === "all" || (filter === "read") === read);
   useEffect(() => { void inbox.refresh(); }, [inbox.refresh]);
   useEffect(() => {
@@ -254,14 +261,13 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
 
   return (
     <section className="panel cf-inbox" aria-labelledby="notification-inbox-title">
-      {onBack && <button type="button" className="back-button" onClick={onBack}><Icon name="arrowL" size={16} />{t("inbox.back")}</button>}
       <header className="cf-page-header cf-inbox__header">
         <div className="cf-page-header__text">
           <h2 className="panel__title" id="notification-inbox-title">{t("inbox.title")}</h2>
           {inbox.state === "ready" && <p className="cf-page-context" role="status">{unreadLabel(language, inbox)}</p>}
         </div>
         <button type="button" className="button button--small" onClick={inbox.refresh}>
-          <Icon name="refresh" size={16} />{t("inbox.refresh")}
+          <Icon name="refresh" size={16} /><span>{t("inbox.refresh")}</span>
         </button>
       </header>
       <div className="cf-segmented" role="group" aria-label={t("inbox.filter")}>
@@ -271,12 +277,7 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
         </button>)}
       </div>
       {notice && <p className="cf-inbox__note" role="status"><Icon name="checkCircle" size={16} />{t(notice)}</p>}
-      {inbox.hasOlder && <p className="cf-inbox__note"><Icon name="info" size={16} />{t("inbox.window")}</p>}
-      {inbox.state === "loading" && <div className="cf-inbox__loading" role="status">
-        <span className="visually-hidden">{t("inbox.loading")}</span>
-        {[0, 1, 2].map((key) => <span key={key} className="cf-skeleton-row" aria-hidden="true"><span /><span /></span>)}
-        <p aria-hidden="true">{t("inbox.loading")}</p>
-      </div>}
+      {inbox.state === "loading" && <LoadingList message={t("inbox.loading")} rows={3} />}
       {inbox.state === "error" && <div className="cf-banner cf-banner--risk" role="alert">
         <Icon name="alert" size={18} /><p>{t("inbox.loadError")}</p>
       </div>}
@@ -291,17 +292,17 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
             const linkConfirmation = item.openable && item.linkConfirmation?.confirmationChannel === "WHATSAPP_LINK"
               ? item.linkConfirmation : null;
             const schedule = automatic?.scheduledDate
-              ? [formatDate(automatic.scheduledDate, null, language), automatic.scheduledStart].filter(Boolean).join(" · ")
+              ? [formatDate(automatic.scheduledDate, null, language), formatServiceTime(automatic.scheduledStart, language)].filter(Boolean).join(" · ")
               : null;
             const decision = item.reschedule?.state;
+            const isReviewed = item.reviewPending === false;
             return (
               <li key={item.id} className={`cf-notice cf-tone--${look.tone}${item.read ? "" : " is-unread"}`}>
                 <span className="cf-notice__icon" aria-hidden="true"><Icon name={look.icon} size={20} /></span>
                 <div className="cf-notice__body">
                   <div className="cf-notice__meta">
-                    {!item.read && <span className="cf-notice__dot" aria-hidden="true" />}
-                    <span className="cf-notice__state">{t(item.read ? "inbox.read" : "inbox.unread")}</span>
-                    {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{time.format(item.createdAtMs)}</time>}
+                    {!item.read && <span className="cf-notice__state">{t("inbox.unread")}</span>}
+                    {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{formatCreatedAt(item.createdAtMs, language, { timeZone: "America/Los_Angeles" })}</time>}
                   </div>
                   <h3>{t(`inbox.event.${item.type}`)}</h3>
                   {removedLabel && <RemovedServiceLines t={t} service={item.removedService} language={language} />}
@@ -317,8 +318,8 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
                   {!item.openable && !removedLabel && decision !== "DECLINED" && <p className="cf-notice__unavailable">{t(item.type === "PUSH_TEST" ? "inbox.testNotice" : "inbox.targetUnavailable")}</p>}
                 </div>
                 <div className="cf-notice__actions">
-                  {item.openable && <button type="button" className={`button${item.read ? "" : " button--primary"}`} disabled={busyId !== null} onClick={() => act("open", item.id)}>
-                    {t(look.action)}
+                  {item.openable && <button type="button" className={`button${item.read || isReviewed ? "" : " button--primary"}`} disabled={busyId !== null} onClick={() => act("open", item.id)}>
+                    {t(isReviewed ? "inbox.action.viewChecklist" : look.action)}
                   </button>}
                   {!item.read && <button type="button" className="button button--text" disabled={busyId !== null} onClick={() => act("mark", item.id)}>{t("inbox.markRead")}</button>}
                 </div>

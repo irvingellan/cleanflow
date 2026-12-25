@@ -16,7 +16,7 @@ describe("PublicOfferAssignmentAcknowledgment", () => {
       </TranslationProvider>,
     );
 
-    expect(screen.getByText("The manager assigned you to this service. Please confirm you'll be there.")).toBeVisible();
+    expect(screen.getByText("The manager assigned you to this job. Please confirm you'll be there.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Confirm I'll be there" }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });

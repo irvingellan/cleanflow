@@ -3,22 +3,10 @@
 .direct-cleaner-picker .direct-cleaner-picker__option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px; cursor: pointer; overflow-wrap: anywhere; }
 .direct-cleaner-picker .direct-cleaner-picker__option input { width: auto; flex: 0 0 auto; }
 .direct-cleaner-picker__option--selected { background: var(--color-surface); outline: 2px solid var(--color-brand-text); border-radius: 6px; }
-.job-intents { margin: 16px 0 24px; padding: 18px; border: 1px solid var(--color-border); border-radius: 12px; }
-.job-intents__next { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-.job-intents__next .eyebrow { margin: 0 0 4px; }
-.job-intents h3 { margin: 0 0 10px; font-size: 1rem; }
-.job-intents__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.job-intents__actions .button { min-height: 44px; }
-.job-intents__notice { margin-top: 12px; padding: 12px; border: 1px solid var(--color-border); background: var(--color-surface); }
-.job-intents__notice p { margin: 0 0 10px; }
-.job-intents__secondary > summary { min-height: 44px; padding: 12px 0; cursor: pointer; color: var(--color-text-secondary); }
-.job-intents__secondary[open] > summary { margin-bottom: 8px; }
 .job-detail .panel__title { margin-bottom: 6px; overflow-wrap: anywhere; }
 .job-detail__context { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 12px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .job-detail__context > span + span::before { content: "·"; margin-right: 10px; }
 .job-detail__completion { margin: 0 0 12px; font-size: .875rem; }
-.job-detail .job-intents { margin-bottom: 16px; }
-.job-detail .job-intents__next { margin-bottom: 0; }
 .job-detail-section { min-width: 0; border-top: 1px solid var(--color-border); }
 .job-detail-section > summary { min-height: 48px; padding: 14px 0; cursor: pointer; font-weight: 600; color: var(--color-heading); overflow-wrap: anywhere; }
 .job-detail-section > summary:focus-visible,
@@ -30,13 +18,6 @@
 .job-detail__secondary-actions { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--color-border); }
 .job-detail__secondary-actions > summary { color: var(--color-text-secondary); cursor: pointer; padding: 10px 0; min-height: 44px; }
 .job-detail__secondary-actions[open] > summary { margin-bottom: 12px; }
-@media (max-width: 600px) {
-  .job-intents { padding: 12px; }
-  .job-intents__next { align-items: stretch; }
-  .job-intents__next > .button { width: 100%; min-height: 44px; }
-  .job-intents__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .job-intents__actions .button { min-width: 0; white-space: normal; padding: 10px; font-size: .8125rem; }
-}
 
 .offers-section__success {
   margin: 0 0 14px;
@@ -262,19 +243,6 @@
       max(16px, env(safe-area-inset-left));
   }
 
-  .whats-new-backdrop {
-    padding: 14px;
-  }
-
-  .whats-new-dialog {
-    max-height: calc(100vh - 28px);
-    padding: 18px;
-  }
-
-  .whats-new-dialog__header {
-    gap: 12px;
-  }
-
   .pwa-update-prompt {
     right: 16px;
     bottom: 16px;
@@ -368,10 +336,6 @@
     font-size: 16px;
   }
 
-  .foundation__header .notification-control__label {
-    display: none;
-  }
-
   .foundation__header .badge {
     padding: 5px 8px;
     font-size: 0.625rem;
@@ -420,10 +384,6 @@
     flex: 1 1 120px;
   }
 
-  .job-card {
-    grid-template-columns: 1fr auto;
-  }
-
   .directory-heading {
     align-items: stretch;
     flex-direction: column;
@@ -467,56 +427,9 @@
     font-size: 0.875rem;
   }
 
-  .job-card__summary {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .job-card__schedule {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
   .status-badge {
     grid-column: 2;
     grid-row: 2;
-  }
-
-  .job-card__prices {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    justify-items: start;
-  }
-
-  .job-card__provenance {
-    grid-column: 1;
-    grid-row: 4;
-  }
-
-  .client-property-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .client-property-card__summary {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
-  .client-property-card .status-badge {
-    grid-column: 1;
-    grid-row: 2;
-    justify-self: start;
-  }
-
-  .client-property-card__prices {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .client-property-card .button {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    justify-self: start;
   }
 
   .payout-directory-card {

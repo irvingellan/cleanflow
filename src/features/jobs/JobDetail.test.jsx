@@ -50,8 +50,9 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         hasOffersError={hasOffersError}
         offersCreatedCount={offersCreatedCount}
         assignments={checklist.assignments || []}
-        isLoadingAssignments={false}
-        hasAssignmentsError={false}
+        isLoadingAssignments={checklist.isLoadingAssignments || false}
+        hasAssignmentsError={checklist.hasAssignmentsError || false}
+        loadedCleanerNames={checklist.loadedCleanerNames}
         issues={[]}
         isLoadingIssues={false}
         hasIssuesError={false}
@@ -72,6 +73,8 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         onRefreshOffers={callbacks.onRefreshOffers || noOp}
         onRefreshIssues={noOp}
         onRefreshChecklistRun={callbacks.onRefreshChecklistRun || noOp}
+        onRefreshWorkedTime={callbacks.onRefreshWorkedTime}
+        onRetryTeam={callbacks.onRetryTeam}
         onCreateChecklistRun={callbacks.onCreateChecklistRun || noOp}
         onOpenChecklistRun={callbacks.onOpenChecklistRun || noOp}
         onRefreshChecklistCapability={callbacks.onRefreshChecklistCapability || noOp}
@@ -169,7 +172,7 @@ describe("JobDetail lifecycle actions", () => {
           assignments: [{ id: "roster", cleanerId: "assigned", isActive: true, executionStatus: "ASSIGNED", cleanerNameSnapshot: "Example Team" }] });
       fireEvent.click(screen.getByRole("button", { name: "Replace", exact: true }));
       const select = screen.getByRole("combobox", { name: "Replacement cleaner" });
-      const option = await within(select).findByRole("option", { name: /Ingrid Demo · Possible time conflict · 2:00 PM–4:00 PM/ });
+      const option = await within(select).findByRole("option", { name: /Ingrid Demo · Possible time conflict · 2:00\u00a0PM–4:00\u00a0PM/ });
       expect(option).toBe(select.lastElementChild);
       fireEvent.change(select, { target: { value: option.value } });
       expect(screen.getByText("Check the time with Ingrid Demo before confirming.")).toBeVisible();
@@ -217,7 +220,7 @@ describe("JobDetail lifecycle actions", () => {
     fireEvent.click(summary);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(archive).not.toHaveBeenCalled();
-    expect(screen.getByRole("group", { name: "Delete this service?" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Delete this job?" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "The client cancelled" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -245,7 +248,7 @@ describe("JobDetail lifecycle actions", () => {
     renderJobDetail("ASSIGNED", { schemaVersion: 2 }, { onOpenChecklistRun: open }, { run: { id: "initial", status: "DRAFT", draft: { revision: 1 } } });
     expect(screen.getByRole("button", { name: "Next step: Open existing checklist" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
-    expect(within(screen.getByRole("region", { name: "What do you want to do?" })).getByRole("status")).toHaveTextContent(/Do not delete and recreate the service/);
+    expect(within(screen.getByRole("region", { name: "What do you want to do?" })).getByRole("status")).toHaveTextContent(/Do not delete and recreate the job/);
     fireEvent.click(screen.getByRole("button", { name: "Open existing checklist" }));
     expect(open).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Save schedule" })).not.toBeInTheDocument();
@@ -259,11 +262,75 @@ describe("JobDetail lifecycle actions", () => {
     expect(within(screen.getByRole("region", { name: "What do you want to do?" }))
       .getByRole("button", { name: "Review checklist" })).toBeVisible();
   });
+  it.each([
+    ["the checklist", "ASSIGNED", {}, { isLoading: true }],
+    ["the offers", "OFFERED", { schemaVersion: 2, isLoadingOffers: true }, {}],
+  ])("the next step waits for %s instead of naming a step that will change", (_what, status, job, checklist) => {
+    const { container } = renderJobDetail(status, job, {}, checklist);
+    const nextStep = screen.getByRole("button", { name: /^Next step:/ });
+    expect(nextStep).toHaveAccessibleName("Next step: Loading…");
+    expect(nextStep).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(nextStep);
+    expect(container.querySelector(".job-intents__notice")).not.toBeInTheDocument();
+  });
+  it.each([
+    ["ASSIGNED", {}, { hasLoadError: true }, "Checklist"],
+    ["ASSIGNED", { isLoadingOffers: true }, {}, "Prepare reminder"],
+  ])("%s names the next step when nothing it depends on is loading: %j %j", (status, job, checklist, label) => {
+    renderJobDetail(status, job, {}, checklist);
+    expect(screen.getByRole("button", { name: `Next step: ${label}` })).not.toHaveAttribute("aria-disabled");
+  });
+  it("a completed service never shows a next step, not even while its checklist loads", () => {
+    renderJobDetail("COMPLETED", {}, {}, { isLoading: true });
+    expect(screen.queryByRole("button", { name: /^Next step:/ })).not.toBeInTheDocument();
+  });
+  it("names the assigned cleaner from the assignment while the current contacts load", () => {
+    cleanerService.getCleanerContactsById.mockReturnValueOnce(new Promise(() => {}));
+    const { container } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"] }, {}, {
+      assignments: [{ id: "a1", cleanerId: "c1", cleanerNameSnapshot: "Demo One", isActive: true }],
+    });
+    expect(container.querySelector(".service-cleaner-summary")).toHaveTextContent("CleanerDemo One");
+  });
+  it.each([
+    ["while the assignment loads", { isLoadingAssignments: true }],
+    ["when the assignment cannot load", { hasAssignmentsError: true }],
+  ])("names the assigned cleaner %s, if another screen already loaded the name", (_when, state) => {
+    cleanerService.getCleanerContactsById.mockReturnValueOnce(new Promise(() => {}));
+    const { container } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"] }, {}, {
+      ...state, loadedCleanerNames: { c1: "Demo One" },
+    });
+    expect(container.querySelector(".service-cleaner-summary")).toHaveTextContent("CleanerDemo One");
+  });
+  it("does not guess the cleaner of an assignment that cannot load", () => {
+    const { container } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"] }, {}, { hasAssignmentsError: true });
+    expect(container.querySelector(".service-cleaner-summary")).toHaveTextContent("CleanerNot provided");
+  });
+  it.each([
+    ["the team", "Assigned cleaners"],
+    ["the hours", "Cleaner hours"],
+    ["the pay", "Each cleaner's pay"],
+  ])("offers to read %s again where it could not be loaded", (_what, title) => {
+    const onRetryTeam = vi.fn();
+    renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"], cleanerPayout: 100, pay: { mode: "HOURLY", rateCents: 2500 } },
+      { onRefreshWorkedTime: vi.fn(), onRetryTeam }, { hasAssignmentsError: true });
+    const section = within(screen.getByRole("heading", { name: title }).closest("section"));
+    expect(section.getByRole("alert")).toBeVisible();
+    fireEvent.click(section.getByRole("button", { name: "Retry" }));
+    expect(onRetryTeam).toHaveBeenCalledOnce();
+  });
+  it("says that a cleaner has no name anymore wherever the service pays or counts hours", () => {
+    renderJobDetail("IN_PROGRESS", {
+      schemaVersion: 2, assignedCleanerIds: ["c1"], clientPrice: 200, cleanerPayout: 100, pay: { mode: "HOURLY", rateCents: 2500 },
+    }, { onRefreshWorkedTime: vi.fn() }, { assignments: [{ id: "a1", cleanerId: "c1", source: "MANAGER_DIRECT", isActive: true }] });
+    const unnamed = (title) => within(screen.getByRole("heading", { name: title }).closest("section")).getByText("Not provided");
+    expect(unnamed("Hours to approve")).toBeInTheDocument();
+    expect(unnamed("Each cleaner's pay")).toBeInTheDocument();
+  });
   it("unknown Run state directs to existing retry/loading controls without creating", () => {
     const create = vi.fn();
     const open = vi.fn();
     renderJobDetail("ASSIGNED", {}, { onCreateChecklistRun: create, onOpenChecklistRun: open }, { isLoading: true });
-    fireEvent.click(screen.getByRole("button", { name: "Next step: Checklist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose intention: Checklist" }));
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
     expect(within(screen.getByRole("region", { name: "What do you want to do?" })).getByRole("status")).toHaveTextContent("Checking whether a checklist has been created…");
     expect(create).not.toHaveBeenCalled();
@@ -281,7 +348,7 @@ describe("JobDetail lifecycle actions", () => {
   it.each([
     ["COMPLETED", {}],
     ["ASSIGNED", { archivedAt: { seconds: 1 } }],
-  ])("%s historical service hides the operational grid and retains read-only navigation: %j", (status, overrides) => {
+  ])("%s historical service offers no action, only its saved checklist: %j", (status, overrides) => {
     const complete = vi.fn();
     const open = vi.fn();
     const { container } = renderJobDetail(status, { schemaVersion: 2, ...overrides }, {
@@ -290,7 +357,7 @@ describe("JobDetail lifecycle actions", () => {
     expect(screen.queryByRole("heading", { name: "What do you want to do?" })).not.toBeInTheDocument();
     expect(container.querySelector(".job-intents__actions")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Choose intention:/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next step: View saved service" }));
+    fireEvent.click(screen.getByRole("button", { name: "See checklist and photos" }));
     expect(open).toHaveBeenCalledOnce();
     expect(complete).not.toHaveBeenCalled();
   });
@@ -304,9 +371,9 @@ describe("JobDetail lifecycle actions", () => {
   it("completion intention opens confirmation, not an immediate mutation", () => {
     const complete = vi.fn();
     renderJobDetail("ASSIGNED", {}, { onCompleteCleaning: complete });
-    fireEvent.click(screen.getByRole("button", { name: "Choose intention: Complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose intention: Complete job" }));
     expect(complete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete job" }));
     expect(complete).toHaveBeenCalledTimes(1);
   });
   it("schedule intention uses the original edit/save handler and warning", async () => {
@@ -334,7 +401,7 @@ describe("JobDetail lifecycle actions", () => {
     }, { onUpdateSchedule });
 
     const scheduleAction = screen.getByRole("button", { name: "Choose intention: Change date / time" });
-    const detailsAction = screen.getByRole("button", { name: "Edit service details" });
+    const detailsAction = screen.getByRole("button", { name: "Edit job details" });
     expect(scheduleAction.compareDocumentPosition(detailsAction) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(scheduleAction);
     expect(screen.getByLabelText("Scheduled date")).toHaveValue("2026-10-01");
@@ -396,14 +463,14 @@ describe("JobDetail lifecycle actions", () => {
     renderJobDetail("ASSIGNED", { scheduledDate: "2026-10-01" }, {}, { run: { id: "initial", status: "DRAFT" } });
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
     expect(screen.getByRole("button", { name: "Save schedule" })).toBeVisible();
-    expect(screen.queryByText(/Do not delete and recreate the service/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Do not delete and recreate the job/i)).not.toBeInTheDocument();
   });
 
   it("explains why a started checklist prevents schedule edits", () => {
     renderJobDetail("ASSIGNED", {}, {}, { run: { id: "initial", status: "DRAFT", draft: { revision: 1 } } });
     fireEvent.click(screen.getByRole("button", { name: "Choose intention: Change date / time" }));
     expect(screen.queryByRole("button", { name: "Save schedule" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Do not delete and recreate the service/i)).toBeVisible();
+    expect(screen.getByText(/Do not delete and recreate the job/i)).toBeVisible();
   });
 
   it("does not allow schedule edits for IN_PROGRESS Jobs", () => {
@@ -500,7 +567,7 @@ describe("JobDetail lifecycle actions", () => {
 
     expect(screen.getByText("Old note")).toBeVisible();
     expect(screen.getByText("Standard (guest turnover)")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Edit service details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit job details" }));
     expect(screen.getByLabelText("Service type")).toHaveValue("STANDARD");
     fireEvent.change(screen.getByLabelText("Guest name (optional)"), { target: { value: " Updated guest " } });
     fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: " Text the cleaner at arrival. " } });
@@ -511,7 +578,7 @@ describe("JobDetail lifecycle actions", () => {
         guestName: "Updated guest",
         notes: "Text the cleaner at arrival.",
       });
-      expect(screen.getByRole("status")).toHaveTextContent("Service details saved.");
+      expect(screen.getByRole("status")).toHaveTextContent("Job details saved.");
     });
   });
 
@@ -520,10 +587,10 @@ describe("JobDetail lifecycle actions", () => {
       client: { mode: "HOURLY", amountCents: 4321 }, cleaner: { mode: "FIXED", amountCents: 6500 },
     } } };
     renderJobDetail("UNASSIGNED", {}, {}, {}, property);
-    fireEvent.click(screen.getByRole("button", { name: "Edit service details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit job details" }));
     fireEvent.change(screen.getByLabelText("Service type"), { target: { value: "MOVE_IN_OUT" } });
     expect(screen.getByRole("status")).toHaveTextContent("Client price · $43.21 per hour");
-    expect(screen.getByRole("status")).toHaveTextContent("Cleaner payout · $65.00");
+    expect(screen.getByRole("status")).toHaveTextContent("Cleaner pay · $65.00");
     fireEvent.change(screen.getByLabelText("Service type"), { target: { value: "DEEP_CLEANING" } });
     expect(screen.getByRole("status")).toHaveTextContent("Client price · Not set");
   });
@@ -532,19 +599,19 @@ describe("JobDetail lifecycle actions", () => {
     const onUpdateDetails = vi.fn().mockRejectedValue(new Error("offline"));
     renderJobDetail("UNASSIGNED", {}, { onUpdateDetails });
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit service details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit job details" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "New note" } });
     fireEvent.click(screen.getByRole("button", { name: "Save details" }));
 
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Unable to update service details. Try again."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Unable to update job details. Try again."));
     expect(screen.getByRole("textbox", { name: "Notes" })).toHaveValue("New note");
   });
 
-  it("keeps completed or archived Job detail edits disabled to preserve history", () => {
+  it("says why a completed or archived service cannot be edited, instead of a button that does nothing", () => {
     const { rerender } = renderJobDetail("COMPLETED");
 
-    expect(screen.getByRole("button", { name: "Edit service details" })).toBeDisabled();
-    expect(screen.getByText("Completed or archived service details are read-only to preserve history.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Edit job details" })).not.toBeInTheDocument();
+    expect(screen.getByText("Completed or archived job details are read-only to preserve history.")).toBeVisible();
 
     rerender(
       <TranslationProvider>
@@ -568,7 +635,8 @@ describe("JobDetail lifecycle actions", () => {
       </TranslationProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Edit service details" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Edit job details" })).not.toBeInTheDocument();
+    expect(screen.getByText("Completed or archived job details are read-only to preserve history.")).toBeVisible();
   });
 
   it("shows derived gross margin only with both Job price snapshots and lets a manager edit only those prices", async () => {
@@ -584,7 +652,7 @@ describe("JobDetail lifecycle actions", () => {
     expect(screen.getByText("$150.00")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Edit prices" }));
     const clientPriceInputs = screen.getAllByLabelText("Client price");
-    const cleanerPayoutInputs = screen.getAllByLabelText("Cleaner payout");
+    const cleanerPayoutInputs = screen.getAllByLabelText("Cleaner pay");
     fireEvent.change(clientPriceInputs.at(-1), { target: { value: "375" } });
     fireEvent.change(cleanerPayoutInputs.at(-1), { target: { value: "210" } });
     fireEvent.click(screen.getByRole("button", { name: "Save prices" }));
@@ -667,7 +735,7 @@ describe("JobDetail lifecycle actions", () => {
 
     const message = within(preview).getByText(/Hi Ana! 😊/);
     expect(message).toHaveTextContent("Date: Sep 8, 2026");
-    expect(message).toHaveTextContent("Time: 10:30");
+    expect(message).toHaveTextContent(/Time: 10:30\sAM/);
     expect(message).toHaveTextContent("Please reset the thermostat.");
     expect(message).not.toHaveTextContent("Garage entrance");
     expect(message).not.toHaveTextContent("8877");
@@ -695,7 +763,7 @@ describe("JobDetail lifecycle actions", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
     expect(writeText.mock.calls[0][0]).toBe(confirmedMessage.textContent);
-    expect(writeText.mock.calls[0][0]).toContain("Time: 10:30");
+    expect(writeText.mock.calls[0][0]).toMatch(/Time: 10:30\sAM$/m);
     expect(writeText.mock.calls[0][0]).toContain("Use side door code 8877");
     expect(writeText.mock.calls[0][0]).not.toContain("Private street address");
     expect(writeText.mock.calls[0][0]).not.toContain("Internal property note");
@@ -963,7 +1031,7 @@ describe("JobDetail lifecycle actions", () => {
       /></TranslationProvider>,
     );
     expect(screen.getByText("Checklist ready for manager review.")).toBeVisible();
-    expect(screen.getByText("The checklist is ready for manager review. Open it to approve and complete this service.")).toBeVisible();
+    expect(screen.getByText("The checklist is ready for manager review. Open it to approve and complete this job.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Open checklist" })).toBeVisible();
 
     rerender(
@@ -974,7 +1042,7 @@ describe("JobDetail lifecycle actions", () => {
         onOpenChecklistRun={onOpenChecklistRun}
       /></TranslationProvider>,
     );
-    expect(screen.getByText("This checklist draft was abandoned when the service was completed.")).toBeVisible();
+    expect(screen.getByText("This checklist draft was abandoned when the job was completed.")).toBeVisible();
     expect(screen.getByRole("button", { name: "View abandoned checklist" })).toBeVisible();
 
     rerender(
@@ -1163,7 +1231,7 @@ describe("JobDetail lifecycle actions", () => {
     await user.click(screen.getByRole("button", { name: "Create public link" }));
     await user.click(await screen.findByRole("button", { name: "Copy offer message" }));
     const copied = await navigator.clipboard.readText();
-    expect(copied).toMatch(/31,67 por hora\nVocê informa suas horas/);
+    expect(copied).toMatch(/\$31\.67 por hora\nVocê informa suas horas/);
     expect(screen.getByRole("link", { name: "Open in WhatsApp" }).href).toBe("https://wa.me/12025550110");
   });
 
@@ -1178,17 +1246,17 @@ describe("JobDetail lifecycle actions", () => {
       { onCreatePublicOfferLink: vi.fn().mockResolvedValue({ url, ...terms }) },
       { knownCleaners: [{ id: "worker", name: "Example Cleaner", phone: "+12025550110", preferredLanguage: "pt" }] });
     await user.click(screen.getByRole("button", { name: "Create public link" }));
-    const snapshot = screen.getByLabelText("Offered compensation (USD)");
+    const snapshot = screen.getByLabelText("Offered compensation");
     expect(snapshot).toHaveValue(33.33);
     expect(snapshot).toHaveAttribute("readonly");
     expect(screen.getByText(/\+\$0.01 if you get the first spot/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Create public link" }));
     await user.click(await screen.findByRole("button", { name: "Copy offer message" }));
     const copied = await navigator.clipboard.readText();
-    expect(copied).toMatch(/33,33.*0,01 se a primeira vaga for sua/);
+    expect(copied).toMatch(/\$33\.33.*\$0\.01 se a primeira vaga for sua/);
     expect(copied).toContain("Estimativa com base no tamanho previsto da equipe");
     expect(copied).toContain(url);
-    expect(copied).not.toMatch(/100,00|295,00/);
+    expect(copied).not.toMatch(/100\.00|295\.00/);
     expect(screen.getByRole("link", { name: "Open in WhatsApp" }).href).toBe("https://wa.me/12025550110");
   });
 
@@ -1198,7 +1266,7 @@ describe("JobDetail lifecycle actions", () => {
     const offer = { id: "worker", cleanerId: "worker", cleanerName: "Demo", status: "PENDING", ...terms };
     renderJobDetail("OFFERED", { schemaVersion: 2, requiredCleanerCount: 2, assignedCleanerIds: [], offers: [offer] });
     await user.click(screen.getByRole("button", { name: "Create public link" }));
-    expect(screen.getByRole("spinbutton", { name: "Offered compensation (USD)" })).toHaveValue(50);
+    expect(screen.getByRole("spinbutton", { name: "Offered compensation" })).toHaveValue(50);
   });
 
   it("keeps real public-offer actions and response statuses without exposing simulation", async () => {
@@ -1242,8 +1310,8 @@ describe("JobDetail lifecycle actions", () => {
     expect(pendingOffer).not.toBeNull();
     expect(pendingOffer).toHaveTextContent("Pending");
     fireEvent.click(within(pendingOffer).getByRole("button", { name: "Create public link" }));
-    expect(screen.getByLabelText("Offered compensation (USD)")).toHaveValue(160);
-    fireEvent.change(screen.getByLabelText("Offered compensation (USD)"), {
+    expect(screen.getByLabelText("Offered compensation")).toHaveValue(160);
+    fireEvent.change(screen.getByLabelText("Offered compensation"), {
       target: { value: "125" },
     });
     fireEvent.click(within(pendingOffer).getByRole("button", { name: "Create public link" }));
@@ -1255,7 +1323,7 @@ describe("JobDetail lifecycle actions", () => {
       );
     });
     expect(pendingOffer.querySelector(".offer-compensation-summary"))
-      .toHaveTextContent("Offered compensation (USD): $125.00");
+      .toHaveTextContent("Offered compensation: $125.00");
     expect(screen.getByRole("link", { name: "Open public cleaner offer" })).toBeVisible();
     expect(within(screen.getByText("Beatriz", { selector: ".offer-status-item strong" }).closest("article")).getByText("Interested")).toBeVisible();
     expect(screen.getByText("Not available")).toBeVisible();
@@ -1282,7 +1350,7 @@ describe("JobDetail lifecycle actions", () => {
     expect(onCreatePublicOfferLink).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Create public link" }));
-    expect(screen.getByLabelText("Offered compensation (USD)")).toHaveValue(125);
+    expect(screen.getByLabelText("Offered compensation")).toHaveValue(125);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     Object.defineProperty(navigator, "clipboard", {
@@ -1355,9 +1423,9 @@ describe("JobDetail lifecycle actions", () => {
 
     const pendingOffer = screen.getByText("Ana").closest("article");
     fireEvent.click(within(pendingOffer).getByRole("button", { name: "Create public link" }));
-    expect(screen.getByLabelText("Offered compensation (USD)")).toHaveValue(600);
+    expect(screen.getByLabelText("Offered compensation")).toHaveValue(600);
     expect(onCreatePublicOfferLink).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Offered compensation (USD)"), {
+    fireEvent.change(screen.getByLabelText("Offered compensation"), {
       target: { value: "125" },
     });
     fireEvent.click(within(pendingOffer).getByRole("button", { name: "Create public link" }));
@@ -1400,8 +1468,8 @@ describe("JobDetail lifecycle actions", () => {
     const pendingOffer = screen.getByText("Ana").closest("article");
     fireEvent.click(within(pendingOffer).getByRole("button", { name: "Create public link" }));
 
-    expect(screen.getByLabelText("Offered compensation (USD)")).toHaveValue(null);
-    expect(screen.getByLabelText("Offered compensation (USD)")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Offered compensation")).toHaveValue(null);
+    expect(screen.getByLabelText("Offered compensation")).toHaveAttribute("readonly");
     expect(screen.getByRole("status")).toHaveTextContent("Amount not set");
     expect(onCreatePublicOfferLink).not.toHaveBeenCalled();
   });
@@ -1442,17 +1510,17 @@ describe("JobDetail lifecycle actions", () => {
     renderJobDetail("ASSIGNED");
 
     expect(screen.getByRole("button", { name: /start cleaning/i })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Complete service" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Complete job" })).toBeVisible();
   });
 
   it("confirms no-checklist completion for an in-progress Job", async () => {
     const onCompleteCleaning = vi.fn().mockResolvedValue({ operationalStatus: "COMPLETED" });
     renderJobDetail("IN_PROGRESS", {}, { onCompleteCleaning });
 
-    fireEvent.click(screen.getByRole("button", { name: "Complete service" }));
-    expect(screen.getByText("This service has no checklist. Mark it completed?")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Complete job" }));
+    expect(screen.getByText("This job has no checklist. Mark it completed?")).toBeVisible();
     expect(onCompleteCleaning).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete job" }));
     await waitFor(() => expect(onCompleteCleaning).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("button", { name: /start cleaning/i })).not.toBeInTheDocument();
   });
@@ -1461,13 +1529,13 @@ describe("JobDetail lifecycle actions", () => {
     const { unmount } = renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["cleaner-a"] }, {}, {
       run: { id: "initial", status: "DRAFT" },
     });
-    expect(screen.queryByRole("button", { name: "Complete service" })).not.toBeInTheDocument();
-    expect(screen.getByText(/this service has a checklist in progress/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Complete job" })).not.toBeInTheDocument();
+    expect(screen.getByText(/this job has a checklist in progress/i)).toBeVisible();
     unmount();
     renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["cleaner-a"] }, {}, {
       hasLoadError: true,
     });
-    expect(screen.queryByRole("button", { name: "Complete service" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete job" })).not.toBeInTheDocument();
   });
 
   it("assigns a searched active Cleaner directly without selecting an Offer", async () => {
@@ -1497,6 +1565,8 @@ describe("JobDetail lifecycle actions", () => {
     });
     expect(screen.getByTestId("assignment-acknowledgment-assignment-a"))
       .toHaveTextContent("Assigned directly");
+    // Everyone in this list is assigned: a second label saying so adds nothing.
+    expect(document.querySelectorAll(".assignment-roster__item .status-badge")).toHaveLength(1);
     expect(screen.queryByText(/link response does not verify/i)).not.toBeInTheDocument();
   });
 
@@ -1528,7 +1598,7 @@ describe("JobDetail lifecycle actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Prepare checklist link" }));
     await waitFor(() => expect(onPrepareChecklistReminder).toHaveBeenCalledWith("cleaner-a"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Copy reminder" })).toBeEnabled());
-    expect(screen.getByText(/The cleaner already started, so the checklist on this service was kept/)).toBeVisible();
+    expect(screen.getByText(/The cleaner already started, so the checklist on this job was kept/)).toBeVisible();
     const whatsappLink = screen.getByRole("link", { name: "Open in WhatsApp" });
     const message = screen.getByText(/Checklist da limpeza:/).textContent;
     expect(message).toContain(url);
@@ -1600,7 +1670,7 @@ describe("JobDetail lifecycle actions", () => {
     renderJobDetail("COMPLETED");
 
     expect(screen.queryByRole("button", { name: /start cleaning/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Complete service" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete job" })).not.toBeInTheDocument();
     expect(screen.getByText("No offers created yet.")).toBeVisible();
     expect(screen.getByText("No issues reported.")).toBeVisible();
     expect(screen.queryByText("common.notProvided")).not.toBeInTheDocument();
@@ -1615,7 +1685,7 @@ describe("JobDetail lifecycle actions", () => {
     expect(screen.getByText("Guest name (optional)")).toBeVisible();
     expect(screen.getByText("Taylor Morgan")).toBeVisible();
     expect(screen.getByText("Scheduled time")).toBeVisible();
-    expect(screen.getAllByText("10:00").some((node) => node.closest(".job-detail__context"))).toBe(true);
+    expect(screen.getAllByText(/^10:00\sAM$/).some((node) => node.closest(".job-detail__context"))).toBe(true);
 
     rerender(
       <TranslationProvider>

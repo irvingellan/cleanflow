@@ -28,6 +28,7 @@ export function useClientsController({ view, actorUid, includeArchived = false }
   const [clients, setClients] = useState([]);
   const [isLoadingDirectory, setIsLoadingDirectory] = useState(false);
   const [hasDirectoryError, setHasDirectoryError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [selectedClient, setSelectedClient] = useState(null);
   const [detail, setDetail] = useState(emptyClientDetail);
 
@@ -63,7 +64,7 @@ export function useClientsController({ view, actorUid, includeArchived = false }
     return () => {
       isCurrent = false;
     };
-  }, [view, includeArchived]);
+  }, [view, includeArchived, attempt]);
 
   useEffect(() => {
     if (view !== "client-detail" || !selectedClient) {
@@ -133,34 +134,21 @@ export function useClientsController({ view, actorUid, includeArchived = false }
     return client;
   }
 
-  async function saveClientEdit(client, values) {
-    const clientUpdate = await updateClient(client.id, values);
+  /** A save can answer after another client was opened: that one stays on screen. */
+  function replaceClient(client, clientUpdate) {
     const updatedClient = { ...client, ...clientUpdate };
-
-    setSelectedClient(updatedClient);
-    setClients((currentClients) => currentClients.map((currentClient) =>
-      currentClient.id === updatedClient.id ? updatedClient : currentClient,
-    ));
-
+    const replace = (current) => (current?.id === updatedClient.id ? updatedClient : current);
+    setSelectedClient(replace);
+    setClients((currentClients) => currentClients.map(replace));
     return updatedClient;
   }
 
+  async function saveClientEdit(client, values) {
+    return replaceClient(client, await updateClient(client.id, values));
+  }
+
   async function saveDataProvenance(client, dataProvenance) {
-    const clientUpdate = await updateClientDataProvenance(
-      client.id,
-      dataProvenance,
-      actorUid,
-    );
-    const updatedClient = { ...client, ...clientUpdate };
-
-    setSelectedClient(updatedClient);
-    setClients((currentClients) =>
-      currentClients.map((currentClient) =>
-        currentClient.id === updatedClient.id ? updatedClient : currentClient,
-      ),
-    );
-
-    return updatedClient;
+    return replaceClient(client, await updateClientDataProvenance(client.id, dataProvenance, actorUid));
   }
 
   async function archive(client) {
@@ -170,17 +158,17 @@ export function useClientsController({ view, actorUid, includeArchived = false }
 
   async function restore(client) {
     await restoreClient(client.id, actorUid);
-    const restored = { ...client, archivedAt: null };
-    setSelectedClient(restored);
-    setClients((current) => current.map((item) => item.id === client.id ? restored : item));
-    return restored;
+    return replaceClient(client, { archivedAt: null });
   }
 
   return {
     directory: {
       clients,
-      isLoading: isLoadingDirectory,
+      // A loaded list stays on screen while it refreshes, and when that fails.
+      isLoading: isLoadingDirectory && clients.length === 0,
+      isRefreshing: isLoadingDirectory && clients.length > 0,
       hasError: hasDirectoryError,
+      retry: () => setAttempt((current) => current + 1),
     },
     detail: {
       selectedClient,

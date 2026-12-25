@@ -224,6 +224,12 @@ describe("checklist review handoff notifications", () => {
     });
     expect(checklistReviewNotificationEventId(organizationId, jobId, runId)).toBe(eventId);
     expect(checklistReviewNotificationEventId(organizationId, "another-job", runId)).not.toBe(eventId);
+    // The send is also the end of the cleaner's background work record.
+    const activityPath = `organizations/${organizationId}/jobs/${jobId}/workActivity/synthetic-cleaner`;
+    expect(database.documents.get(activityPath)).toMatchObject({
+      organizationId, jobId, cleanerId: "synthetic-cleaner", firstActionSource: "CHECKLIST_SENT",
+    });
+    expect(database.documents.get(activityPath)).toHaveProperty("checklistSentAt");
 
     const retry = await handoff(database);
     expect(retry.duplicate).toBe(true);

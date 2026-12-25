@@ -39,14 +39,14 @@ test("a manager can offer a Job to a cleaner whose profile marks the time unavai
   expect(saved?.data()).toMatchObject({ cleanerId: blockedId, endDate: serviceDate, startTime: "09:00", endTime: "12:00", createdBy: "MANAGER" });
 
   await nav.getByRole("button", { name: "Jobs" }).click();
-  await page.locator(".cf-services").getByRole("button", { name: "New service", exact: true }).click();
+  await page.locator(".cf-services").getByRole("button", { name: "New job", exact: true }).click();
   const form = page.locator(".cleaning-form");
   await form.getByRole("searchbox").fill("E2E Client Property");
   await form.getByRole("combobox", { name: "Property" }).selectOption("e2e-client-property");
   await form.getByLabel("Date", { exact: true }).fill(serviceDate);
   await form.getByLabel("Scheduled time", { exact: true }).fill("10:30");
   await form.getByRole("textbox", { name: "Notes" }).fill(note);
-  await form.getByRole("button", { name: "Create cleaning" }).click();
+  await form.getByRole("button", { name: "Create job" }).click();
   await page.getByRole("button", { name: "Next step: Offer cleaning to cleaners", exact: true }).click();
   await page.locator(".offers-section").getByRole("button", { name: "Offer cleaning to cleaners", exact: true }).click();
 

@@ -20,7 +20,7 @@ async function openWeek(jobs, options = {}) {
   loadWeeklyClose.mockResolvedValue(buildWeeklyClose({ period, jobs, ...options }));
   render(<TranslationProvider><WeeklyClosePreview initialSelection={{ period }}
     onOpenJob={onOpenJob} onBack={vi.fn()} /></TranslationProvider>);
-  const count = await screen.findByText(/^Completed services( loaded)?$/, { selector: "dt" });
+  const count = await screen.findByText(/^Completed jobs( loaded)?$/, { selector: "dt" });
   const metrics = within(count.closest("dl"));
   return { onOpenJob, metric: (name) => metrics.getByText(name, { selector: "dt" }).parentElement };
 }
@@ -34,27 +34,27 @@ it("shows one team quote and, with no payment recorded, its shares as outstandin
   const { metric } = await openWeek([job("Example shared property", 110, 90, {
     schemaVersion: 2, assignedCleanerIds: ["one", "two"],
   })], { cleanerNamesById: { one: "Example one", two: "Example two" } });
-  expect(metric("Cleaner payout quotes").querySelector("dd")).toHaveTextContent("$90.00");
-  expect(metric("Gross operational margin").querySelector("dd")).toHaveTextContent("$20.00");
+  expect(metric("Cleaner pay").querySelector("dd")).toHaveTextContent("$90.00");
+  expect(metric("Gross margin").querySelector("dd")).toHaveTextContent("$20.00");
   expect(document.querySelector(".weekly-close-job")).toHaveTextContent("Example one · Example two");
-  expect(document.querySelector(".weekly-close-status")).toHaveTextContent("Outstanding");
-  expect(screen.queryByRole("button", { name: /Open service/ })).not.toBeInTheDocument();
+  expect(document.querySelector(".weekly-close-status")).toHaveTextContent("To pay");
+  expect(screen.queryByRole("button", { name: /Open job/ })).not.toBeInTheDocument();
 });
 
 it("keeps zero valid, distinguishes an invalid value and counts a job missing both fields once", async () => {
   await openWeek([
     job("Example zero", 0, 0), job("Example invalid", 0, -5), job("Example both", null, null),
   ]);
-  const issues = within(screen.getByRole("region", { name: "2 services with incomplete amounts" }));
+  const issues = within(screen.getByRole("region", { name: "2 jobs with incomplete amounts" }));
   expect(issues.getAllByRole("listitem")).toHaveLength(2);
   expect(issues.queryByText("Example zero")).not.toBeInTheDocument();
   const invalid = issues.getByText("Example invalid").closest("li");
-  expect(invalid).toHaveTextContent("Cleaner payout is invalid.");
+  expect(invalid).toHaveTextContent("Cleaner pay is invalid.");
   expect(invalid).toHaveTextContent("$0.00");
   expect(invalid).not.toHaveTextContent("Client price is not set.");
   const both = issues.getByText("Example both").closest("li");
   expect(both).toHaveTextContent("Client price is not set.");
-  expect(both).toHaveTextContent("Cleaner payout is not set.");
+  expect(both).toHaveTextContent("Cleaner pay is not set.");
   expect(within(both).getAllByRole("button")).toHaveLength(1);
 });
 
@@ -63,19 +63,19 @@ it("excludes cancelled and archived services from actionable financial issues", 
     job("Example cancelled", null, 90, { operationalStatus: "CANCELLED" }),
     job("Example archived", 110, null, { archivedAt: true }), job("Example included", 15, 10),
   ]);
-  expect(metric("Completed services").querySelector("dd")).toHaveTextContent(/^1$/);
-  expect(metric("Gross operational margin").querySelector("dd")).toHaveTextContent("$5.00");
+  expect(metric("Completed jobs").querySelector("dd")).toHaveTextContent(/^1$/);
+  expect(metric("Gross margin").querySelector("dd")).toHaveTextContent("$5.00");
   expect(screen.queryByText(/Example (cancelled|archived)/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Open service/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Open job/ })).not.toBeInTheDocument();
 });
 
 it("shows an empty week without declaring its reconciliation complete", async () => {
   const { metric } = await openWeek([]);
-  expect(screen.getByText(/No completed REAL services for this selection/)).toBeInTheDocument();
-  expect(metric("Completed services").querySelector("dd")).toHaveTextContent(/^0$/);
-  expect(metric("Gross operational margin").querySelector("dd")).toHaveTextContent("$0.00");
-  expect(screen.queryByRole("button", { name: /Open service/ })).not.toBeInTheDocument();
-  expect(screen.queryByText(/All included services have complete reconciliation data/)).not.toBeInTheDocument();
+  expect(screen.getByText(/No completed jobs in these dates/)).toBeInTheDocument();
+  expect(metric("Completed jobs").querySelector("dd")).toHaveTextContent(/^0$/);
+  expect(metric("Gross margin").querySelector("dd")).toHaveTextContent("$0.00");
+  expect(screen.queryByRole("button", { name: /Open job/ })).not.toBeInTheDocument();
+  expect(screen.queryByText("All amounts are filled in.")).not.toBeInTheDocument();
 });
 
 it("does not turn even paired margins into a complete total in a truncated period", async () => {
@@ -84,14 +84,14 @@ it("does not turn even paired margins into a complete total in a truncated perio
     job("Example pair", 70, 30, { clientId: "paired-client", clientName: "Paired client" }),
   ], { coverage: { truncated: true, scanned: 200, limit: 200 } });
   expect(screen.getByText(/Partial results/)).toBeVisible();
-  expect(metric("Gross operational margin")).toHaveTextContent("Incomplete");
-  expect(metric("Gross operational margin")).not.toHaveTextContent("$");
-  expect(screen.getByRole("region", { name: "2 services with incomplete amounts" })).toBeInTheDocument();
+  expect(metric("Gross margin")).toHaveTextContent("Incomplete");
+  expect(metric("Gross margin")).not.toHaveTextContent("$");
+  expect(screen.getByRole("region", { name: "2 jobs with incomplete amounts" })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Client"), { target: { value: "id:paired-client" } });
-  expect(metric("Gross operational margin").querySelector("dd")).toHaveTextContent("Incomplete");
-  expect(metric("Gross operational margin")).toHaveTextContent(/Known subtotal:.*40\.00/);
-  expect(screen.queryByRole("button", { name: /Open service/ })).not.toBeInTheDocument();
-  expect(screen.queryByText(/All included services have complete reconciliation data/)).not.toBeInTheDocument();
+  expect(metric("Gross margin").querySelector("dd")).toHaveTextContent("Incomplete");
+  expect(metric("Gross margin")).toHaveTextContent(/So far:.*40\.00/);
+  expect(screen.queryByRole("button", { name: /Open job/ })).not.toBeInTheDocument();
+  expect(screen.queryByText("All amounts are filled in.")).not.toBeInTheDocument();
 });
 
 it("opens distinct job IDs when different clients share the same property name and service date", async () => {
@@ -100,16 +100,16 @@ it("opens distinct job IDs when different clients share the same property name a
   const { onOpenJob } = await openWeek([first, second]);
   const selector = screen.getByLabelText("Client");
   for (const [source, missing, other] of [
-    [first, "Cleaner payout is not set.", "Client price is not set."],
-    [second, "Client price is not set.", "Cleaner payout is not set."],
+    [first, "Cleaner pay is not set.", "Client price is not set."],
+    [second, "Client price is not set.", "Cleaner pay is not set."],
   ]) {
     const selectedClient = `id:${source.clientId}`;
     fireEvent.change(selector, { target: { value: selectedClient } });
-    const issues = screen.getByRole("region", { name: "1 service with incomplete amounts" });
+    const issues = screen.getByRole("region", { name: "1 job with incomplete amounts" });
     expect(issues).toHaveTextContent(missing);
     expect(issues).not.toHaveTextContent(other);
     loadWeeklyCloseJob.mockResolvedValueOnce(source);
-    fireEvent.click(within(issues).getByRole("button", { name: /Open service/ }));
+    fireEvent.click(within(issues).getByRole("button", { name: /Open job/ }));
     await waitFor(() => expect(onOpenJob).toHaveBeenCalledWith(source, { period, selectedClient }));
     expect(loadWeeklyCloseJob).toHaveBeenLastCalledWith(source.id);
   }

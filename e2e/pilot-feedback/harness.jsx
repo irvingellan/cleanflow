@@ -1,5 +1,5 @@
 // Pilot feedback UX harness — synthetic, local only. See vite.config.js.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { JobDetail } from "../../src/features/jobs/JobDetail.jsx";
 import { CleanerHubApp } from "../../src/features/cleaner-hub/CleanerHubApp.jsx";
@@ -8,9 +8,12 @@ import { PublicClientReportPage } from "../../src/features/checklists/PublicClie
 import { ClientReportControls } from "../../src/features/checklists/ClientReportControls.jsx";
 import { ChecklistRunDetail } from "../../src/features/checklists/ChecklistRunDetail.jsx";
 import { JobsPage, createJobListFilters } from "../../src/features/jobs/JobsPage.jsx";
+import { PasteSchedulePage } from "../../src/features/schedule-paste/PasteSchedulePage.jsx";
+import { houses } from "../../src/features/schedule-paste/scheduleFixtures.js";
 import { TranslationProvider } from "../../src/i18n/translations.js";
 import { hubEntries, managerCleaners, managerScenarios, submittedEntry } from "./fixtures.js";
 import "../../src/index.css";
+import "../../src/styles/formPage.css";
 
 const params = new URLSearchParams(location.search);
 const screen = params.get("screen") || "manager";
@@ -133,7 +136,16 @@ function Services() {
     loadPhotoCounts={async () => { await wait(200); return listCounts; }} /></section></main>;
 }
 
+function PasteSchedule() {
+  const draft = useRef(null);
+  const [openJob, setOpenJob] = useState(null);
+  return <main className="app-shell"><section className="foundation">{openJob
+    ? <button type="button" onClick={() => setOpenJob(null)}>Voltar de {openJob.propertyName}</button>
+    : <PasteSchedulePage properties={houses} actorUid="synthetic-manager" draft={draft} onBack={noop} onOpenJob={setOpenJob} />}</section></main>;
+}
+
 function App() {
+  if (screen === "paste") return <><Strip /><PasteSchedule /></>;
   if (screen === "checklist-manager") return <><Strip /><ChecklistManager /></>;
   if (screen === "services") return <><Strip /><Services /></>;
   if (screen === "report") return <><Strip /><PublicClientReportPage token="synthetic-token" /></>;

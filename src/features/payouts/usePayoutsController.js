@@ -26,13 +26,17 @@ export function usePayoutsController({ view }) {
   const [pendingHoursJobs, setPendingHoursJobs] = useState([]);
   const [missingAgreementJobs, setMissingAgreementJobs] = useState([]);
   const [recentPayouts, setRecentPayouts] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isReading, setIsReading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false); // Since the screen was opened.
   const [hasError, setHasError] = useState(false);
+  const lastReading = useRef(0);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [paidSummary, setPaidSummary] = useState(null);
 
+  /** The list stays on screen while it is read again, and when that fails. */
   async function refresh() {
-    setIsLoading(true);
+    const reading = ++lastReading.current;
+    setIsReading(true);
     setHasError(false);
 
     try {
@@ -41,19 +45,22 @@ export function usePayoutsController({ view }) {
         getAllCleaners(),
         getRecentPayouts(),
       ]);
+      if (reading !== lastReading.current) return;
       setPayoutGroups(groupUnpaidJobsByCleaner(unpaidJobs, cleaners));
       setPendingHoursJobs(unpaidJobs.filter(payoutNeedsHoursReview));
       setMissingAgreementJobs(unpaidJobs.filter(job => !payoutNeedsHoursReview(job) && missingAgreementReview(job)));
       setRecentPayouts(payouts);
+      setHasLoaded(true);
     } catch {
-      setHasError(true);
+      if (reading === lastReading.current) setHasError(true);
     } finally {
-      setIsLoading(false);
+      if (reading === lastReading.current) setIsReading(false);
     }
   }
 
   useEffect(() => {
     if (view === "payout-list") {
+      setHasLoaded(false);
       refresh();
     }
   }, [view]);
@@ -69,6 +76,7 @@ export function usePayoutsController({ view }) {
   }
 
   function recordPayoutComplete(payout) {
+    setHasLoaded(false); // What was just paid must not be seen as due.
     setSelectedGroup(null);
     setPaidSummary({
       amount: payout.amount,
@@ -89,7 +97,9 @@ export function usePayoutsController({ view }) {
       payoutGroups,
       pendingHoursJobs, missingAgreementJobs,
       recentPayouts,
-      isLoading,
+      isLoading: isReading && !hasLoaded,
+      isRefreshing: isReading && hasLoaded,
+      hasLoaded,
       hasError,
       refresh,
     },

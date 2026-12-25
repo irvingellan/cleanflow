@@ -1,4 +1,4 @@
-/* Manager shell: forest sidebar (wide), icon rail (medium), top bar + tabs (compact). */
+/* Manager shell: sea-green sidebar (wide), icon rail (medium), top bar + tabs (compact). */
 
 body {
   background: var(--cf-canvas);
@@ -24,12 +24,21 @@ body {
   min-height: 100dvh;
 }
 
+/* iPhones scroll a frame after a step in the history, and the jump would show.
+ * A page as short as the window cannot jump. See keepPlace in pageScroll.js. */
+@supports (-webkit-touch-callout: none) {
+  .is-held-at-top #root {
+    height: 100dvh;
+    overflow: hidden;
+  }
+}
+
 /* Manager ground (light): soft green, so white cards stand apart. Scoped to the
  * manager shell; the link pages repeat it in checklist.css, the cleaner Hub keeps its own. */
 :root:not([data-theme="dark"]) .cf-app {
-  --cf-canvas: #e4efe9;
-  --cf-border: #cfdfd6;
-  background: linear-gradient(180deg, #f3f8f5 0, var(--cf-canvas) 720px) var(--cf-canvas);
+  --cf-canvas: #e2f1ec;
+  --cf-border: #c8e0d8;
+  background: linear-gradient(180deg, #f2faf7 0, var(--cf-canvas) 720px) var(--cf-canvas);
 }
 
 .cf-app--wide {
@@ -46,13 +55,10 @@ body {
 }
 
 .cf-brand__mark {
-  display: inline-grid;
-  place-items: center;
+  flex: 0 0 auto;
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  color: var(--cf-shell);
-  background: linear-gradient(160deg, #c9e8d5, #8fc6a6);
 }
 
 .cf-brand__name {
@@ -62,11 +68,6 @@ body {
   font-weight: 750;
   letter-spacing: -0.025em;
   line-height: 1;
-}
-
-.cf-brand--on-surface .cf-brand__mark {
-  color: #fff;
-  background: var(--cf-shell);
 }
 
 .cf-brand--on-surface .cf-brand__name {
@@ -105,14 +106,16 @@ body {
   border-radius: 12px;
   padding: 0 14px;
   color: var(--cf-shell);
-  background: #d4ecdd;
+  background: #cbf0e6;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 160ms var(--cf-ease);
 }
 
-.cf-sidebar__primary:hover {
-  background: #e6f5eb;
+@media (hover: hover) {
+  .cf-sidebar__primary:hover {
+    background: #dff8f1;
+  }
 }
 
 :root[data-theme="dark"] .cf-sidebar__primary {
@@ -120,8 +123,10 @@ body {
   background: var(--cf-brand);
 }
 
-:root[data-theme="dark"] .cf-sidebar__primary:hover {
-  background: var(--cf-brand-hover);
+@media (hover: hover) {
+  :root[data-theme="dark"] .cf-sidebar__primary:hover {
+    background: var(--cf-brand-hover);
+  }
 }
 
 .cf-nav {
@@ -148,9 +153,11 @@ body {
   transition: background-color 140ms var(--cf-ease), color 140ms var(--cf-ease);
 }
 
-.cf-nav-item:hover {
-  color: #fff;
-  background: var(--cf-shell-raised);
+@media (hover: hover) {
+  .cf-nav-item:hover {
+    color: #fff;
+    background: var(--cf-shell-raised);
+  }
 }
 
 .cf-nav-item.is-active {
@@ -228,9 +235,14 @@ body {
   cursor: pointer;
 }
 
-.cf-account-button:hover,
 .cf-account-button[aria-expanded="true"] {
   background: var(--cf-shell-raised);
+}
+
+@media (hover: hover) {
+  .cf-account-button:hover {
+    background: var(--cf-shell-raised);
+  }
 }
 
 .cf-avatar {
@@ -341,34 +353,86 @@ body {
 
 .cf-account-panel__group {
   display: grid;
-  gap: 8px;
-  padding: 12px 2px;
+  gap: 4px;
+  padding: 8px 2px;
   border-bottom: 1px solid var(--cf-divider);
 }
 
-.cf-account-panel__label {
-  margin: 0;
-  color: var(--cf-text-secondary);
-  font-size: var(--cf-text-sm);
-  font-weight: 650;
+/* Settings and actions are one list: the same height, icon column and text edge. */
+.cf-account-panel .cf-field-row,
+.cf-account-panel .cf-sheet__item {
+  min-height: 48px;
 }
 
-.cf-account-panel__tools {
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+.cf-account-panel .cf-field-row > span,
+.cf-account-panel .cf-sheet__item {
+  gap: 12px;
 }
 
-.cf-account-panel__tools > * {
-  min-width: 0;
+/* The switch ends where the other controls end, and stays put when its word changes. */
+.cf-account-panel .theme-toggle {
+  flex-direction: row-reverse;
+  padding: 0;
 }
 
-.cf-account-panel__meta {
+.cf-account-panel .cf-sheet__item {
+  margin: 0 -10px;
+  padding: 0 10px;
+  font-size: inherit;
+  font-weight: 560;
+}
+
+@media (hover: hover) {
+  .cf-account-panel .cf-sheet__item:hover:not(:disabled) {
+    background: var(--cf-surface-sunken);
+  }
+}
+
+.cf-account-panel .cf-account-panel__sign-out {
+  margin: 8px -8px 0;
+  color: var(--cf-risk-text);
+}
+
+.cf-account-panel__sign-out .cf-icon {
+  color: inherit;
+}
+
+.cf-account-panel__sign-out:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.cf-account-panel .developer-environment {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--cf-divider);
   color: var(--cf-text-muted);
-  font-size: var(--cf-text-xs);
+}
+
+/* Notifications of this device: a row like the others, with its state under the name */
+.notification-control small {
+  display: block;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 400;
+}
+
+.notification-control .button {
+  flex: 0 1 auto;
+  min-height: 44px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.notification-control__note {
+  margin: 0 0 8px 32px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.45;
 }
 
 .cf-field-row {
@@ -403,28 +467,10 @@ body {
   cursor: pointer;
 }
 
-.cf-icon-button:hover {
-  background: var(--cf-surface-sunken);
-}
-
-.cf-account-panel .header-sign-out {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-top: 8px;
-  border: 1px solid var(--cf-border-strong);
-  border-radius: 12px;
-  color: var(--cf-risk-text);
-  background: var(--cf-surface);
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.cf-account-panel .header-sign-out:hover {
-  border-color: var(--cf-risk-border);
-  background: var(--cf-risk-bg);
+@media (hover: hover) {
+  .cf-icon-button:hover {
+    background: var(--cf-surface-sunken);
+  }
 }
 
 /* Theme switch */
@@ -488,6 +534,7 @@ body {
 /* ---------- Main ---------- */
 .cf-main {
   min-width: 0;
+  overflow-x: clip; /* A screen that slides in must not widen the page. */
 }
 
 /* Centered in the space beside the navigation. Wide and ultrawide screens
@@ -607,19 +654,38 @@ body {
 }
 
 /* ---------- Compact: top bar + bottom tabs ---------- */
+.cf-app--compact {
+  --cf-topbar: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  --cf-tabbar: calc(max(6px, env(safe-area-inset-bottom)) + 61px);
+  padding-top: var(--cf-topbar);
+}
+
+/* Fixed, not sticky: an iPhone drops a sticky bar for some frames when the page
+ * jumps to the top, and the bar would blink on every screen that opens. */
 .cf-topbar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  right: 0;
+  left: 0;
   z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
+  height: var(--cf-topbar);
   padding: 8px 8px 8px 16px;
   padding-top: max(8px, env(safe-area-inset-top));
   color: var(--cf-shell-text);
   background: var(--cf-shell);
+}
+
+/* The Sandbox banner has the top edge there, and the bar starts below it. */
+.environment-banner ~ .cf-app--compact {
+  padding-top: 0;
+}
+
+.environment-banner ~ .cf-app--compact .cf-topbar {
+  position: sticky;
 }
 
 .cf-topbar .cf-brand__mark {
@@ -650,8 +716,10 @@ body {
   cursor: pointer;
 }
 
-.cf-topbar__icon:hover {
-  background: var(--cf-shell-raised);
+@media (hover: hover) {
+  .cf-topbar__icon:hover {
+    background: var(--cf-shell-raised);
+  }
 }
 
 .cf-topbar .cf-account-button {
@@ -667,6 +735,68 @@ body {
 
 .cf-app--compact .cf-main__inner {
   padding: 18px 16px calc(96px + env(safe-area-inset-bottom));
+}
+
+/* Pull to refresh, in the installed iPhone app. iOS opens a space between the top
+   bar and the page: the mark comes out from behind the bar and stays in its middle.
+   `--pull` is the height of that space in pixels. */
+.cf-pull {
+  --pull: 0;
+  position: fixed;
+  z-index: 39;
+  top: var(--cf-topbar, env(safe-area-inset-top));
+  left: calc(50% - 18px);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--cf-border);
+  border-radius: 50%;
+  color: var(--cf-brand-text);
+  background: var(--cf-surface);
+  pointer-events: none;
+  transform: translateY(min(calc(var(--pull) * 1px - 44px), calc(var(--pull) * 0.5px - 18px)));
+  transition: scale 180ms var(--cf-ease), color 150ms, background-color 150ms, border-color 150ms;
+}
+
+.cf-pull .cf-icon {
+  transform: rotate(calc(var(--pull) * 3deg));
+}
+
+/* Far enough: letting go reads the screen again. */
+.cf-pull:is([data-phase="ready"], [data-phase="reading"]) {
+  border-color: var(--cf-brand);
+  color: var(--cf-on-brand);
+  background: var(--cf-brand);
+}
+
+.cf-pull[data-phase="ready"] {
+  scale: 1.12;
+}
+
+.cf-pull[data-phase="reading"] {
+  transform: translateY(13px);
+  transition: transform 260ms var(--cf-ease), scale 260ms var(--cf-ease);
+}
+
+/* While it reads, part of the space stays open: the mark never covers the title. */
+.cf-main__inner:has(> .cf-pull) {
+  transition: margin-top 260ms var(--cf-ease);
+}
+
+.cf-main__inner:has(> .cf-pull[data-phase="reading"]) {
+  margin-top: 44px;
+}
+
+.cf-pull[data-phase="reading"] .cf-icon {
+  animation: cf-turn 0.8s linear infinite;
+}
+
+/* Back behind the bar, together with the space that closes. */
+.cf-pull[data-phase="rest"] {
+  opacity: 0;
+  transform: translateY(-44px);
+  transition: transform 260ms var(--cf-ease), opacity 200ms;
 }
 
 .cf-tabbar {
@@ -710,6 +840,27 @@ body {
   display: inline-grid;
 }
 
+.cf-tab .cf-icon {
+  transition: var(--cf-press);
+}
+
+.cf-tab:active .cf-icon {
+  scale: var(--cf-press-icon);
+}
+
+/* The tab under the finger already looks chosen, in place of the browser's grey patch. */
+@media (hover: none) {
+  .cf-tab {
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0s 80ms; /* holds the colour from the finger to the click */
+  }
+
+  .cf-tab:active {
+    color: var(--cf-brand-text);
+    transition-delay: 0s;
+  }
+}
+
 .cf-scrim {
   position: fixed;
   z-index: 55;
@@ -735,12 +886,12 @@ body {
   color: var(--cf-text);
   background: var(--cf-surface-elevated);
   box-shadow: var(--cf-shadow-float);
+  animation: cf-rise 220ms var(--cf-ease);
 }
 
 .cf-sheet {
   display: grid;
   gap: 8px;
-  animation: cf-rise 220ms var(--cf-ease);
 }
 
 .cf-sheet__handle {
@@ -790,68 +941,40 @@ body {
   min-height: 48px;
 }
 
+@keyframes cf-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}
+
 @keyframes cf-fade {
   from { opacity: 0; }
 }
 
+/* Solid from the first frame: fading in would show the page's text through it. */
 @keyframes cf-rise {
-  from { opacity: 0; transform: translateY(24px); }
+  from { transform: translateY(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cf-scrim,
-  .cf-sheet {
+  .cf-sheet,
+  .cf-account-panel--sheet {
     animation: none;
   }
 
+  .cf-pull .cf-icon {
+    animation: none !important;
+  }
+
+  .cf-pull,
+  .cf-main__inner:has(> .cf-pull),
   .theme-toggle__thumb,
   .theme-toggle__track {
     transition: none;
   }
 }
 
-/* ---------- Sign-in ---------- */
-.cf-auth {
-  display: grid;
-  min-height: 100vh;
-  min-height: 100dvh;
-  place-items: center;
-  padding: 24px 16px;
-  background:
-    radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--cf-brand) 14%, transparent), transparent 70%),
-    var(--cf-canvas);
-}
-
-.cf-auth__card {
-  display: grid;
-  gap: 16px;
-  width: min(100%, 440px);
-  border: 1px solid var(--cf-border);
-  border-radius: 22px;
-  padding: 28px;
-  background: var(--cf-surface);
-  box-shadow: var(--cf-shadow-float);
-}
-
-.cf-auth__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.cf-auth__tagline {
-  margin: -4px 0 4px;
-  color: var(--cf-text-secondary);
-}
-
-.cf-auth .panel {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
+/* ---------- Demo entry on the sign-in ---------- */
 .cf-demo-login {
   display: grid;
   gap: 8px;
@@ -867,19 +990,6 @@ body {
 .cf-demo-login__intro { margin: 0; }
 .cf-demo-login .button { justify-self: start; }
 
-.cf-auth__version {
-  margin: 0;
-  color: var(--cf-text-muted);
-  font-size: var(--cf-text-xs);
-}
-
-.cf-label-short { display: none; }
-
-@media (min-width: 720px) and (max-width: 1099px) {
-  .cf-nav-item--inbox .cf-label-full { display: none; }
-  .cf-nav-item--inbox .cf-label-short { display: inline; }
-}
-
 .cf-nav-item--inbox .cf-nav-item__icon {
   margin-right: 6px;
 }
@@ -891,16 +1001,6 @@ body {
 }
 
 /* ---------- OLED dark: no gradients, blur or soft shadows (dark theme only) ---------- */
-:root[data-theme="dark"] .cf-brand__mark,
-.hb-root[data-theme="dark"] .hb-logo {
-  background: var(--cf-brand);
-}
-
-:root[data-theme="dark"] .cf-auth {
-  background: var(--cf-canvas);
-}
-
-:root[data-theme="dark"] .whats-new-dialog,
 :root[data-theme="dark"] .feedback-dialog {
   box-shadow: var(--cf-shadow-float);
 }

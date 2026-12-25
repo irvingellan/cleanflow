@@ -1,10 +1,7 @@
-import { serviceTypeLabel } from "./serviceTypeMessages.js";
-import { ServiceLifecycleRail } from "./ServiceLifecycleRail.jsx";
-import { ChecklistProgressSummary } from "./ChecklistProgressSummary.jsx";
 import { BackButton } from "../../components/UiPrimitives.jsx";
-import { formatDate } from "../../lib/presentation.js";
+import { ServiceWhen } from "./ServiceWhen.jsx";
 
-/** The head of Job Detail: back button, title, context, the attention list, the lifecycle rail, the cleaner summary and the checklist progress summary. */
+/** The head of Job Detail: back button, title, context and what needs attention. */
 export function JobDetailHead({
   job,
   translate,
@@ -18,9 +15,6 @@ export function JobDetailHead({
   issuesSectionRef,
   checklistSectionRef,
   chooseJobIntent,
-  isLoadingAssignments,
-  hasAssignmentsError,
-  summaryCleanerNames,
 }) {
   return (
     <div className="cf-job__head">
@@ -31,9 +25,7 @@ export function JobDetailHead({
     </h2>
 
     <p className="job-detail__context">
-      <span>{formatDate(job.scheduledDate, translate, language)}</span>
-      {job.scheduledStart && <span>{job.scheduledStart}</span>}
-      <span>{serviceTypeLabel(language, job.serviceType)}</span>
+      <ServiceWhen job={job} language={language} translate={translate} />
       <span>{job.clientName || translate("common.notProvided")}</span>
     </p>
     {isCompleted && <p className="job-detail__completion">
@@ -43,7 +35,7 @@ export function JobDetailHead({
       {lifecyclePresentation.attention.map((attention) => <div key={attention.kind}>
         <strong>{translate(attention.key, { count: attention.count })}</strong>
         {/* Review opens the same Run as the checklist primary; link controls and Issues are distinct targets. */}
-        {(attention.kind !== "review" || primaryIntent.intent !== "checklist") && <button className="button button--small" type="button" onClick={() => attention.kind === "issues"
+        {(attention.kind !== "review" || primaryIntent?.intent !== "checklist") && <button className="button button--small" type="button" onClick={() => attention.kind === "issues"
           ? focusIntentSection(issuesSectionRef) : attention.kind === "stale-link"
             ? focusIntentSection(checklistSectionRef) : chooseJobIntent("checklist")}>
           {translate(attention.kind === "issues" ? "dashboard.reviewIssue"
@@ -51,16 +43,6 @@ export function JobDetailHead({
         </button>}
       </div>)}
     </aside>}
-    <ServiceLifecycleRail lifecycle={lifecyclePresentation.lifecycle} />
-
-    <div className="service-cleaner-summary">
-      <span>{translate("common.cleaner")}</span>
-      <strong>{isLoadingAssignments ? translate("offers.loadingCleaners")
-        : hasAssignmentsError ? translate("common.notProvided")
-          : summaryCleanerNames.length ? summaryCleanerNames.join(", ")
-            : job.assignedCleanerName || translate("dashboard.notAssigned")}</strong>
-    </div>
-    <ChecklistProgressSummary checklist={lifecyclePresentation.checklist} />
     </div>
   );
 }

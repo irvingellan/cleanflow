@@ -179,6 +179,34 @@ describe("cleaner agenda projection", () => {
     expect(sameEntry(entries.get("direct"), { ...entries.get("direct"), offeredFirstSlotExtraCents: 1 })).toBe(false);
   });
 
+  it("shows the holder's adjusted amount without its reason, author, earlier amount or any teammate's change", () => {
+    const payAdjustment = { amountCents: 7250, byUid: "manager-private" };
+    const project = (jobFields, assignment) => {
+      const entries = computeAgendaEntries({
+        organizationId: "o", jobId: "j", now, job: job({ assignedCleanerIds: ["holder", "teammate"], ...jobFields }),
+        assignments: [{ cleanerId: "holder", isActive: true, source: "MANAGER_DIRECT", ...assignment },
+          { cleanerId: "teammate", isActive: true, source: "MANAGER_DIRECT", paySnapshot: { offeredCompensation: 40 } }],
+      });
+      expect(JSON.stringify([...entries.values()])).not.toMatch(/manager-private|payAdjustment|amountCents|7111/);
+      expect(entries.get("teammate").payAdjusted).toBeUndefined();
+      return entries.get("holder");
+    };
+    const fixed = { paySnapshot: { offeredCompensation: 71.11 } };
+    expect(project({}, fixed)).not.toHaveProperty("payAdjusted");
+    const adjusted = project({}, { ...fixed, payAdjustment });
+    expect(adjusted).toMatchObject({ offeredCompensation: 72.5, payAdjusted: true });
+    expect(sameEntry(adjusted, { ...adjusted, payAdjusted: undefined })).toBe(false);
+
+    const hourly = { paySnapshot: { offeredPay: { mode: "HOURLY", rateCents: 2500 } }, payAdjustment };
+    expect(project({}, hourly)).toMatchObject({ offeredPay: { rateCents: 2500 }, workedTime: { payoutCents: null } });
+    expect(project({}, { ...hourly, approvedWork: { minutes: 60 }, payoutCents: 2500 }).workedTime)
+      .toEqual({ reportedMinutes: null, approvedMinutes: 60, payoutCents: 7250 });
+    // The clock times she typed come back to her app; a total sent without them stays a total.
+    expect(project({}, { ...hourly, reportedWork: { minutes: 195, submittedMinutes: 195, start: "09:05", end: "12:20" } }).workedTime)
+      .toEqual({ reportedMinutes: 195, reportedStart: "09:05", reportedEnd: "12:20", approvedMinutes: null, payoutCents: null });
+    expect(project({}, { ...hourly, reportedWork: { minutes: 60 } }).workedTime).not.toHaveProperty("reportedStart");
+  });
+
   it("uses the legacy holder's interested offer before the single-cleaner payout", () => {
     const legacy = { operationalStatus: "ASSIGNED", assignedCleanerId: "holder", cleanerPayout: 90 };
     const own = { offerReferenceId: "holder", cleanerId: "holder", status: "INTERESTED", offeredCompensation: 45 };

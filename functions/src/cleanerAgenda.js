@@ -1,5 +1,6 @@
 import { canonicalManualRecipient, confirmsManualSpot } from "./manualOfferConfirmation.js";
 import { isDeepStrictEqual } from "node:util";
+import { adjustedPayCents } from "./cleanerPayAmount.js";
 import { offerPayForRecipient } from "./offerPay.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { publicOfferState } from "./publicOfferResponseService.js";
@@ -131,13 +132,29 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
     });
     const ownOffer = acceptedOfferFor(cleanerId, assignment, job, jobOffers);
     const agreement = ownOffer ?? (assignment?.source === "MANAGER_DIRECT" ? assignment.paySnapshot : null);
+    const agreedPay = offerPayForRecipient(agreement, job, cleanerId);
+    const hourly = agreedPay.offeredPay?.mode === "HOURLY" || (!agreement && job.pay?.mode === "HOURLY");
+    // The manager's adjustment is what this cleaner will receive. Hourly work keeps its rate and shows
+    // the adjusted total only after the hours are approved. The reason and earlier amount stay private.
+    const adjustedCents = adjustedPayCents(assignment);
+    const pay = hourly || adjustedCents === null ? agreedPay : { offeredCompensation: adjustedCents / 100, payAdjusted: true };
+    const canReportTime = assignment && hourly;
+    const workedTime = (canReportTime || assignment?.reportedWork || assignment?.approvedWork) && {
+      reportedMinutes: assignment.reportedWork?.minutes ?? null,
+      // The clock times she typed ("HH:MM"), when she reported start and end.
+      ...(typeof assignment.reportedWork?.start === "string" && typeof assignment.reportedWork?.end === "string"
+        && { reportedStart: assignment.reportedWork.start, reportedEnd: assignment.reportedWork.end }),
+      approvedMinutes: assignment.approvedWork?.minutes ?? null,
+      payoutCents: (hourly && assignment.approvedWork ? adjustedCents : null) ?? assignment.payoutCents ?? null,
+    };
     entries.set(cleanerId, {
       ...baseEntry(organizationId, jobId, cleanerId, job),
       kind: agendaKinds.assigned,
       ...holderDetails,
       acknowledged: Boolean(assignment?.cleanerAcknowledgedAt),
       offerStatus: null,
-      ...offerPayForRecipient(agreement, job, cleanerId),
+      ...pay,
+      ...(workedTime && { workedTime }),
       checklist: { ...checklistSummary },
       checklistStatus: checklistSummary.status,
       checklistStarted: checklistSummary.started,
@@ -197,13 +214,14 @@ export function agendaEntryId(cleanerId, jobId) {
 
 const comparedFields = [
   "organizationId", "cleanerId", "jobId", "kind", "jobStatus", "scheduledDate", "scheduledStart", "completedDate",
-  "propertyName", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "offerExpiresAtMs",
+  "propertyName", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "payAdjusted", "offerExpiresAtMs",
   "offerDistributionMode", "confirmationMode", "replacementOfferId", "checklistStatus", "checklistStarted", "serviceType", "address", "notes",
 ];
 
 export function sameEntry(previous, next) {
   return Boolean(previous) && isDeepStrictEqual(previous.reschedule, next.reschedule)
     && isDeepStrictEqual(previous.offeredPay, next.offeredPay)
+    && isDeepStrictEqual(previous.workedTime, next.workedTime)
     && comparedFields.every((field) => (previous[field] ?? null) === (next[field] ?? null));
 }
 

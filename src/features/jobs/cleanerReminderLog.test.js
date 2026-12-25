@@ -12,6 +12,7 @@ describe("section 12 reminder log", () => {
   });
   it("summarizes a Job only when every assigned cleaner was reminded", () => {
     expect(jobReminderState(job({ operationalStatus: "OFFERED", assignedCleanerIds: [] }))).toBeNull();
+    expect(jobReminderState(job({ operationalStatus: "IN_PROGRESS" }))).toBeNull();
     expect(jobReminderState(job({ cleanerReminders: { ana: { scheduleRevision: 2 } } }))).toBe("pending");
     expect(jobReminderState(job({ cleanerReminders: { ana: { scheduleRevision: 2 }, bia: { scheduleRevision: 2 } } }))).toBe("sent");
     expect(jobReminderState({ operationalStatus: "ASSIGNED", assignedCleanerId: "legacy", scheduleRevision: 0, cleanerReminders: { legacy: { scheduleRevision: 0 } } })).toBe("sent");

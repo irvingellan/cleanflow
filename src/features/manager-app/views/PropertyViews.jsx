@@ -1,13 +1,17 @@
 import { PropertyDetail } from "../../properties/PropertyDetail.jsx";
 import { PropertyDirectory } from "../../properties/PropertyDirectory.jsx";
 import { PropertyClientLinkForm, PropertyEditForm, PropertyForm } from "../../properties/PropertyForm.jsx";
+import { PullToRefresh } from "../PullToRefresh.jsx";
 
 /** The property screens of the manager application: list, create, detail, edit and client link. */
 export function PropertyViews({
   view,
   properties,
   isLoadingProperties,
+  isRefreshingProperties,
   hasPropertyError,
+  retryProperties,
+  recordServices,
   openProperty,
   showNewProperty,
   canManageExcludedRecords,
@@ -20,6 +24,7 @@ export function PropertyViews({
   saveProperty,
   clearProperty,
   setView,
+  isStillOpen,
   selectProperty,
   selectedProperty,
   showEditProperty,
@@ -36,12 +41,15 @@ export function PropertyViews({
 }) {
   return (
     <>
+      {view === "property-list" && <PullToRefresh onRefresh={() => { retryProperties(); recordServices.refresh(); }} isRefreshing={isRefreshingProperties} />}
       {view === "property-list" && (
         <PropertyDirectory
           properties={properties}
           isLoading={isLoadingProperties}
           hasError={hasPropertyError}
+          onRetry={retryProperties}
           onSelect={openProperty}
+          services={recordServices.services}
           onCreate={showNewProperty}
           canManageExcluded={canManageExcludedRecords}
           showExcluded={showExcludedRecords}
@@ -59,6 +67,7 @@ export function PropertyViews({
           }
           onSaved={async (values) => {
             const property = await saveProperty(values);
+            if (!isStillOpen()) return;
             if (propertyDetailOrigin === "client") {
               clearProperty();
               setView("client-detail");
@@ -84,7 +93,7 @@ export function PropertyViews({
             savePropertyDataProvenance(selectedProperty, dataProvenance)
           }
           canRestore={canManageExcludedRecords}
-          onArchive={async () => { await archivePropertyRecord(selectedProperty); showProperties(); }}
+          onArchive={async () => { await archivePropertyRecord(selectedProperty); if (isStillOpen()) showProperties(); }}
           onRestore={() => restorePropertyRecord(selectedProperty)}
           onViewAllUpcoming={() => showJobsForProperty(selectedProperty)}
           onSaveChecklistSettings={(settings) => savePropertyChecklistSettings(selectedProperty, settings)}
@@ -106,7 +115,7 @@ export function PropertyViews({
           onBack={() => setView("property-detail")}
           onLinked={async (client) => {
             await linkClient(selectedProperty, client);
-            setView("property-detail");
+            if (isStillOpen()) setView("property-detail");
           }}
         />
       )}

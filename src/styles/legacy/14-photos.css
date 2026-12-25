@@ -87,85 +87,135 @@
   line-height: 1.2;
 }
 
-/* Full-screen photo viewer (manager checklist and client report) */
+/* Full-screen photo viewer (manager checklist, client report and access photos). The fingers draw
+   on .photo-lightbox__photo and .photo-lightbox__track; see photoGestures.js. */
 .photo-lightbox {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template: "bar" auto "stage" minmax(0, 1fr) "actions" auto / minmax(0, 1fr);
   gap: 8px;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-  background: rgb(8 12 10 / 0.96);
+  overflow: hidden;
+  outline: 0;
   color: #fff;
-  animation: photo-fade-in 150ms ease-out;
+  touch-action: none;
+}
+
+.photo-lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  background: #000;
 }
 
 .photo-lightbox__bar,
 .photo-lightbox__actions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
 }
 
+.photo-lightbox__bar { grid-area: bar; }
+.photo-lightbox__actions { grid-area: actions; justify-content: space-between; }
+
+/* An enlarged photo passes under the bar. */
+.photo-lightbox__bar::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * max(12px, env(safe-area-inset-top))) -12px -20px;
+  background: linear-gradient(rgb(0 0 0 / 0.75) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--cf-ease);
+}
+
+.photo-lightbox.is-enlarged .photo-lightbox__bar::before { opacity: 1; }
+
+.photo-lightbox__bar > * { position: relative; }
+
 .photo-lightbox__counter {
+  margin-right: auto;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .photo-lightbox__close,
+.photo-lightbox__zoom,
 .photo-lightbox__action {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid rgb(255 255 255 / 0.35);
   border-radius: 999px;
   padding: 0 16px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(24 26 25 / 0.8);
   color: #fff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: var(--cf-press);
 }
 
+.photo-lightbox__zoom {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+
+.photo-lightbox__close:active,
+.photo-lightbox__zoom:active,
+.photo-lightbox__action:active { scale: var(--cf-press-control); }
+
 .photo-lightbox__close:focus-visible,
+.photo-lightbox__zoom:focus-visible,
 .photo-lightbox__action:focus-visible,
 .photo-lightbox__arrow:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
+/* From one side of the screen to the other, so that a photo is as large as it can be. */
 .photo-lightbox__stage {
   position: relative;
-  display: grid;
-  place-items: center;
+  grid-area: stage;
   min-height: 0;
-  touch-action: pan-y;
+  margin-inline: -12px;
   user-select: none;
 }
 
+.photo-lightbox__track,
+.photo-lightbox__slide { position: absolute; inset: 0; }
+
+.photo-lightbox__slide {
+  display: grid;
+  place-items: center;
+  translate: calc(var(--photo-offset) * (100% + 24px)) 0;
+}
+
+.photo-lightbox__photo { position: absolute; inset: 0; }
+
+.photo-lightbox__image,
 .photo-lightbox__placeholder {
   position: absolute;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 6px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  filter: blur(6px);
-  transform: scale(1.02);
 }
 
 .photo-lightbox__image {
-  position: relative;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 6px;
-  object-fit: contain;
+  z-index: 1;
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
 
-.photo-lightbox__image.is-loaded {
-  opacity: 1;
+.photo-lightbox__image.is-loaded { opacity: 1; }
+
+@media (hover: hover) {
+  .photo-lightbox__photo { cursor: zoom-in; }
+  .photo-lightbox.is-enlarged .photo-lightbox__photo { cursor: zoom-out; }
 }
 
 .photo-lightbox__spinner {
@@ -175,10 +225,12 @@
   border: 3px solid rgb(255 255 255 / 0.25);
   border-top-color: #fff;
   border-radius: 50%;
-  animation: photo-spin 0.8s linear infinite;
+  /* A photo that opens at once shows no spinner. */
+  animation: photo-spin 0.8s linear infinite, photo-fade-in 200ms ease-out 350ms backwards;
 }
 
 .photo-lightbox__error {
+  position: relative;
   margin: 0;
   color: rgb(255 255 255 / 0.8);
 }
@@ -186,32 +238,41 @@
 .photo-lightbox__arrow {
   position: absolute;
   top: 50%;
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
   margin-top: -22px;
   border: 0;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.45);
+  padding: 0;
+  background: rgb(0 0 0 / 0.5);
   color: #fff;
-  font-size: 1.8rem;
-  line-height: 1;
   cursor: pointer;
 }
 
-.photo-lightbox__arrow.is-previous { left: 4px; }
-.photo-lightbox__arrow.is-next { right: 4px; }
+.photo-lightbox__arrow.is-previous { left: 8px; }
+.photo-lightbox__arrow.is-next { right: 8px; }
 
 .photo-lightbox__caption {
   color: rgb(255 255 255 / 0.85);
   overflow-wrap: anywhere;
 }
 
-.photo-lightbox__hint {
-  margin: 0;
-  color: rgb(255 255 255 / 0.6);
-  font-size: 0.8rem;
-  text-align: center;
+/* While the photo is enlarged, or on its way back to the page, only it matters. */
+.photo-lightbox__arrow,
+.photo-lightbox__actions { transition: opacity 160ms var(--cf-ease); }
+
+.photo-lightbox.is-enlarged :is(.photo-lightbox__arrow, .photo-lightbox__actions),
+.photo-lightbox.is-leaving :is(.photo-lightbox__arrow, .photo-lightbox__actions, .photo-lightbox__bar, .photo-lightbox__spinner) {
+  opacity: 0;
+  pointer-events: none;
 }
+
+.photo-lightbox__backdrop,
+.photo-lightbox__bar,
+.photo-lightbox__actions,
+.photo-lightbox__arrow { animation: photo-fade-in 200ms ease-out; }
 
 @keyframes photo-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes photo-pulse { from { opacity: 0.25; } to { opacity: 0.6; } }
@@ -220,12 +281,9 @@
 @media (prefers-reduced-motion: reduce) {
   .photo-grid__tile img,
   .photo-grid__skeleton,
-  .photo-lightbox,
-  .photo-lightbox__spinner {
+  .photo-lightbox *,
+  .photo-lightbox *::before {
     animation: none;
-  }
-
-  .photo-lightbox__image {
     transition: none;
   }
 }

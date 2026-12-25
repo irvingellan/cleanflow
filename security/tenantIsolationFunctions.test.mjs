@@ -58,6 +58,7 @@ function ids(org) {
     org, letter, root: `organizations/${org}`, manager: `manager-${letter}`, cleaner: `cleaner-${letter}`,
     client: `client-${letter}`, property: `house-${letter}`, job: `job-${letter}`, openJob: `open-job-${letter}`,
     offerJob: `offer-job-${letter}`, planJob: `plan-job-${letter}`, spotsJob: `spots-job-${letter}`,
+    hoursJob: `hours-job-${letter}`, approvedJob: `approved-job-${letter}`,
     block: `unavailability-${letter}`, title: `House ${letter.toUpperCase()}`,
     owner: `Owner ${letter.toUpperCase()}`, cleanerName: `Cleaner ${letter.toUpperCase()}`,
     note: `Note from house ${letter.toUpperCase()}`,
@@ -128,7 +129,7 @@ function assertRevealsNothing(value, other, label) {
   const x = ids(other);
   const secrets = [other, x.manager, x.cleaner, x.client, x.property, x.job, x.openJob, x.offerJob, x.planJob, x.title, x.owner,
     x.cleanerName, x.note, x.managerDevice.deviceId, x.managerDevice.token, x.cleanerDevice.deviceId, x.cleanerDevice.token,
-    x.spotsJob, x.block, ...(state[other]?.inboxIds ?? []), state[other]?.session?.uid, state[other]?.photoBase64,
+    x.spotsJob, x.hoursJob, x.approvedJob, x.block, ...(state[other]?.inboxIds ?? []), state[other]?.session?.uid, state[other]?.photoBase64,
     state[other]?.accessPhotoId, state[other]?.accessPhotoBase64].filter(Boolean);
   for (const secret of secrets) assert.equal(text.includes(secret), false, `${label}: the response carries "${secret}" of ${other}`);
 }
@@ -193,6 +194,15 @@ async function buildOrganization(org) {
   // An automatic-offer Job with one open spot, so its spots can be resized.
   set(`jobs/${x.spotsJob}`, {
     ...job, operationalStatus: "UNASSIGNED", assignedCleanerIds: [], offerDistributionMode: "FIRST_ACCEPT_WINS", requiredCleanerCount: 1,
+  });
+  // Two hourly Jobs under way: one still waits for the cleaner's hours, one already has them approved.
+  const hourly = { ...job, operationalStatus: "IN_PROGRESS", assignedCleanerIds: [x.cleaner], pay: { mode: "HOURLY", rateCents: 2500 } };
+  delete hourly.cleanerPayout;
+  set(`jobs/${x.hoursJob}`, hourly);
+  set(`jobs/${x.hoursJob}/assignments/assignment-${x.letter}`, assignment(x.hoursJob));
+  set(`jobs/${x.approvedJob}`, { ...hourly, approvedAssignments: { [`assignment-${x.letter}`]: x.cleaner } });
+  set(`jobs/${x.approvedJob}/assignments/assignment-${x.letter}`, {
+    ...assignment(x.approvedJob), source: "MANAGER_DIRECT", payoutCents: 5000, approvedWork: { minutes: 120, approvedByUid: x.manager, approvedAt: Timestamp.now() },
   });
   // One availability block of the cleaner, on a day that is still ahead.
   set(`cleanerUnavailability/${x.block}`, {
@@ -336,7 +346,8 @@ beforeEach(async () => {
   }
   await environment.clearStorage();
   await fetch(`http://127.0.0.1:${ports.auth}/emulator/v1/projects/demo-cleanflow/accounts`, { method: "DELETE" });
-  await Promise.all([defaultOrganization, ...organizations].map(buildOrganization));
+  // One at a time: the Firestore emulator makes simultaneous transactions wait for each other until they time out.
+  for (const org of [defaultOrganization, ...organizations]) await buildOrganization(org);
   baseline = {
     documents: (await allDocuments()).filter((snapshot) => snapshot.exists).map((snapshot) => [snapshot.ref.path, snapshot.data()]),
     files: JSON.stringify(await storedFiles()),
@@ -374,6 +385,31 @@ const managerRows = [
   { name: "correctJobPrices",
     data: (x) => ({ jobId: x.job, clientPricing: { mode: "FIXED", amountCents: 95_000 }, reason: "Synthetic price correction" }),
     cross: "not-found", shows: (value) => assert.deepEqual(value, { unchanged: false }) },
+  { name: "updateJobPricing", label: "prices", data: (x) => ({ jobId: x.openJob, prices: { clientPrice: 800, cleanerPayout: 200 } }),
+    cross: "not-found",
+    shows: async (value, x) => {
+      assert.deepEqual(value, { updated: true });
+      assert.equal((await admin.doc(`${x.root}/jobs/${x.openJob}`).get()).data().clientPrice, 800);
+    } },
+  { name: "updateJobPricing", label: "service type",
+    data: (x) => ({ jobId: x.openJob, details: { serviceType: "DEEP_CLEANING", guestName: null, notes: null } }), cross: "not-found",
+    shows: async (value, x) => {
+      assert.deepEqual(value, { updated: true });
+      assert.equal((await admin.doc(`${x.root}/jobs/${x.openJob}`).get()).data().serviceType, "DEEP_CLEANING");
+    } },
+  { name: "adjustCleanerPay",
+    data: (x) => ({ jobId: x.approvedJob, assignmentId: `assignment-${x.letter}`, amountCents: 30_000, reason: "Synthetic pay adjustment" }),
+    cross: "not-found",
+    shows: async (value, x) => {
+      assert.deepEqual(value, { unchanged: false });
+      const stored = (await admin.doc(`${x.root}/jobs/${x.approvedJob}/assignments/assignment-${x.letter}`).get()).data();
+      assert.equal(stored.payAdjustment.amountCents, 30_000);
+    } },
+  // A Job of another organization reads as an unavailable assignment, exactly like one that never existed.
+  { name: "approveWorkedTime", data: (x) => ({ jobId: x.hoursJob, assignmentId: `assignment-${x.letter}`, minutes: 180 }),
+    cross: "permission-denied", shows: (value) => assert.deepEqual(value, { minutes: 180, payoutCents: 7500 }) },
+  { name: "removeWorkedTimeApproval", data: (x) => ({ jobId: x.approvedJob, assignmentId: `assignment-${x.letter}` }),
+    cross: "permission-denied", shows: (value) => assert.deepEqual(value, { removed: true }) },
   // The cleaner and the block exist only in the other organization, so the caller is refused before any block is read.
   { name: "setCleanerUnavailability", data: (x) => ({ cleanerId: x.cleaner, startDate: dateKey(6), endDate: dateKey(6) }),
     cross: "permission-denied",
@@ -490,6 +526,12 @@ const cleanerRows = [
     shows: async (value, x) => {
       assert.deepEqual(value, { removed: true });
       assert.equal((await admin.doc(`${x.root}/cleanerUnavailability/${x.block}`).get()).exists, false);
+    } },
+  { name: "reportMyWorkedTime", data: (x) => ({ jobId: x.hoursJob, minutes: 180 }), cross: "permission-denied",
+    shows: async (value, x) => {
+      assert.deepEqual(value, { minutes: 180 });
+      const stored = (await admin.doc(`${x.root}/jobs/${x.hoursJob}/assignments/assignment-${x.letter}`).get()).data();
+      assert.equal(stored.reportedWork.minutes, 180);
     } },
   { name: "getMyJobAccessPhoto", data: (x, s) => ({ jobId: x.job, photoId: s.accessPhotoId }),
     cross: (value) => assert.deepEqual(value, { state: "denied" }),

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate } from "../../lib/presentation.js";
+import { formatDate, formatServiceTime } from "../../lib/presentation.js";
 import { LanguagePicker } from "../checklists/LanguagePicker.jsx";
 import { ClientReportView } from "../checklists/PublicClientReportPage.jsx";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
@@ -14,28 +14,48 @@ import "./clientPortal.css";
 
 const dayLocales = { en: "en-US", pt: "pt-BR", es: "es-ES" };
 
-/** Day number and short month for the calendar tile; the full date stays in the text. */
-function DayTile({ date, language }) {
+const farAwayMs = 180 * 86_400_000;
+
+function localDay(date) {
   const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
-  if (!parsed) return null;
-  const value = new Date(Number(parsed[1]), Number(parsed[2]) - 1, Number(parsed[3]));
+  return parsed && new Date(Number(parsed[1]), Number(parsed[2]) - 1, Number(parsed[3]));
+}
+
+/** Day number and short month for the calendar tile; screen readers get the full date from the text. */
+function DayTile({ date, language }) {
+  const value = localDay(date);
+  if (!value) return null;
   const month = new Intl.DateTimeFormat(dayLocales[language] || "en-US", { month: "short" }).format(value).replace(".", "");
   return <span className="client-portal__day" aria-hidden="true"><b>{value.getDate()}</b><small>{month}</small></span>;
 }
 
-function Visit({ visit, language, translate, children }) {
+/** The tile already gives day and month: add the day of the week, or the whole date when the year matters. */
+function dayBesideTile(date, translate, language) {
+  const value = localDay(date);
+  if (!value || Math.abs(value - Date.now()) > farAwayMs) return formatDate(date, translate, language);
+  const locale = dayLocales[language] || "en-US";
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" }).format(value).replace(".", "");
+  return weekday.charAt(0).toLocaleUpperCase(locale) + weekday.slice(1);
+}
+
+function Visit({ visit, sameDay, language, translate, children }) {
+  const fullDate = formatDate(visit.date, translate, language);
+  const day = dayBesideTile(visit.date, translate, language);
   return (
-    <li className="client-portal__row">
-      <DayTile date={visit.date} language={language} />
+    <li className="client-portal__row" data-same-day={sameDay || undefined}>
+      {!sameDay && <DayTile date={visit.date} language={language} />}
       <div>
-        <strong>{formatDate(visit.date, translate, language)}{visit.start ? ` · ${visit.start}` : ""}</strong>
-        <span>{visit.propertyName}</span>
+        <strong>{visit.propertyName}</strong>
+        {day !== fullDate && <span className="visually-hidden">{fullDate}</span>}
+        <span>{[day, formatServiceTime(visit.start, language)].filter(Boolean).join(", ")}</span>
         <span>{serviceTypeLabel(language, visit.serviceType)}</span>
       </div>
       {children}
     </li>
   );
 }
+
+const sharesDay = (visits, index) => index > 0 && Boolean(visits[index].date) && visits[index - 1].date === visits[index].date;
 
 function PortalReport({ token, jobId, onBack }) {
   const read = useCallback((signal) => getPublicClientPortalReport(token, jobId, { signal }), [token, jobId]);
@@ -100,7 +120,7 @@ function PortalPage({ token }) {
           <h2 id="client-portal-coming"><Icon name="calendar" size={18} />{translate("clientPortal.comingTitle")}</h2>
           {portal.coming.length === 0 ? <p className="client-portal__empty">{translate("clientPortal.comingEmpty")}</p> : (
             <ul className="client-portal__list">
-              {portal.coming.map((visit, index) => <Visit key={`${visit.propertyId}-${visit.date}-${index}`} visit={visit} language={language} translate={translate} />)}
+              {portal.coming.map((visit, index) => <Visit key={`${visit.propertyId}-${visit.date}-${index}`} visit={visit} sameDay={sharesDay(portal.coming, index)} language={language} translate={translate} />)}
             </ul>
           )}
         </section>
@@ -109,8 +129,8 @@ function PortalPage({ token }) {
           <h2 id="client-portal-reports"><Icon name="clipCheck" size={18} />{translate("clientPortal.reportsTitle")}</h2>
           {portal.reports.length === 0 ? <p className="client-portal__empty">{translate("clientPortal.reportsEmpty")}</p> : (
             <ul className="client-portal__list">
-              {portal.reports.map((report) => (
-                <Visit key={report.jobId} visit={report} language={language} translate={translate}>
+              {portal.reports.map((report, index) => (
+                <Visit key={report.jobId} visit={report} sameDay={sharesDay(portal.reports, index)} language={language} translate={translate}>
                   <button className="button button--secondary" type="button" onClick={() => setOpenJobId(report.jobId)}
                     aria-label={translate("clientPortal.openReportFor", { property: report.propertyName, date: formatDate(report.date, translate, language) })}>
                     {translate("clientPortal.openReport")}<Icon name="chevronR" size={18} />

@@ -80,6 +80,9 @@ async function verifyFinancialRows(root, language) {
 }
 
 async function applyDates(root, start, end, language = "en") {
+  // On a phone the dates wait behind one button.
+  const choose = root.getByRole("button", { name: periodMessage(language, "chooseDates"), exact: true });
+  if (await choose.isVisible() && await choose.getAttribute("aria-expanded") === "false") await choose.click();
   await root.getByLabel(periodMessage(language, "start"), { exact: true }).fill(start);
   await root.getByLabel(periodMessage(language, "end"), { exact: true }).fill(end);
   await root.getByRole("button", { name: periodMessage(language, "apply"), exact: true }).click();
@@ -116,14 +119,14 @@ test("weekly-close", async ({ page, browser, browserName, baseURL }, testInfo) =
       await loginManager(page);
       await page.clock.setFixedTime(new Date("2026-10-01T12:00:00.000Z"));
       await page.getByRole("button", { name: "Payouts", exact: true }).click();
-      await page.getByRole("button", { name: "Weekly close · Preview", exact: true }).click();
+      await page.getByRole("button", { name: "Weekly close", exact: true }).click();
       await expect(page).toHaveURL(/\/weekly-close-preview$/);
       await expect(page.getByRole("button", { name: "Payouts", exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page.locator(".weekly-close-preview")).toBeVisible();
       await page.locator(".weekly-close-preview").getByRole("button", { name: /Back/ }).click();
       await expect(page).toHaveURL(baseURL + "/");
-      await expect(page.getByRole("heading", { name: "Cleaner payouts", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Weekly close · Preview", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Cleaner pays", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Weekly close", exact: true }).click();
       await verifyFinancialRows(page.locator(".weekly-close-preview"), "en");
       const firestorePort = process.env.VITE_CLEANFLOW_EMULATOR_FIRESTORE_PORT || process.env.FIRESTORE_EMULATOR_HOST?.split(":").at(-1);
       const lookup = (url) => url.origin === `http://127.0.0.1:${firestorePort}` && url.pathname.endsWith(":runQuery");
@@ -150,19 +153,19 @@ test("weekly-close", async ({ page, browser, browserName, baseURL }, testInfo) =
     await step(40, "Week selection and refresh are deterministic read-only actions", async () => {
       const root = page.locator(".weekly-close-preview");
       await root.getByRole("button", { name: "This week", exact: true }).click();
-      await expect(root.getByLabel("Service date from", { exact: true })).toHaveValue("2026-09-28");
+      await expect(root.getByLabel("Jobs from", { exact: true })).toHaveValue("2026-09-28");
       await expect(root.locator(".weekly-close-metrics > div").first().locator("dd")).toHaveText("1");
       await root.getByRole("button", { name: "Previous week", exact: true }).click();
-      await expect(root.getByLabel("Service date from", { exact: true })).toHaveValue("2026-09-21");
+      await expect(root.getByLabel("Jobs from", { exact: true })).toHaveValue("2026-09-21");
       await verifyFinancialRows(root, "en");
       await applyDates(root, "2026-09-24", "2026-09-25");
-      await expect(root.getByLabel("Service date from", { exact: true })).toHaveValue("2026-09-24");
+      await expect(root.getByLabel("Jobs from", { exact: true })).toHaveValue("2026-09-24");
       await expect(root.locator(".weekly-close-metrics > div").first().locator("dd")).toHaveText("2");
       await applyDates(root, "2026-09-21", "2026-09-27");
       await root.getByRole("button", { name: "Refresh", exact: true }).click();
       await verifyFinancialRows(root, "en");
       await root.getByRole("button", { name: "Previous week", exact: true }).click();
-      await expect(root.getByLabel("Service date from", { exact: true })).toHaveValue("2026-09-14");
+      await expect(root.getByLabel("Jobs from", { exact: true })).toHaveValue("2026-09-14");
       await expect(root.locator(".weekly-close-metrics > div").first().locator("dd")).toHaveText("1");
       await applyDates(root, "2026-09-07", "2026-09-13");
       await expect(root.locator(".weekly-close-metrics > div").first().locator("dd")).toHaveText("0");

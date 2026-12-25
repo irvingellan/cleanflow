@@ -19,6 +19,35 @@ evidence, and completion.
 A reservation date change or cancellation may require a manager to reconcile a
 related Job. It does not automatically impose an external status on the Job.
 
+## Pasting a schedule
+
+**CURRENT** — a manager can turn a message, a copied table or a list of notes into
+cleaning Jobs with "Paste schedule", from the Services list or the new-service form.
+
+1. The text is read on the device, line by line: house, day, start time, service type,
+   team size and guest name. It is never stored or sent. Access codes, phone numbers
+   and amounts are ignored, and the text never goes into the Job, because cleaners can
+   read a Job's notes. "Tomorrow" counts from the day the text was pasted, also when the
+   manager finishes it on another day; a text changed on two days asks which day it is.
+2. Every service found is compared with the schedule of those days. A house that already
+   has a live service on that day is shown as already scheduled and is not offered again.
+3. Only what is clear starts marked: a list or table line with a house and a day, or a
+   sentence that asks to clean that house. These wait for the manager: an unknown or
+   ambiguous house, a missing or ambiguous day, a request to cancel or move, a sentence
+   that may be about something else (a payment, another visit, a price question), a past
+   day, and a day whose service was deleted before.
+4. The manager corrects any field and creates the marked services. Each is an ordinary
+   unassigned Job with the house's own prices, exactly as the new-service form saves it.
+   The schedule is read again right before; if it cannot be read, nothing is created.
+   No cleaner is notified. Choosing the cleaners is the next step.
+5. Undo archives the services just created, while none of them has involved a cleaner.
+   The schedule is read again right before, because a cleaner may have been chosen on
+   another device; then nothing is undone and each service can be opened instead.
+
+The reading rules are code, not an AI model: the same text always gives the same result
+and nothing leaves the device. They can misread a message, so the review is the control.
+It does not assign cleaners, move or cancel existing Jobs, or create houses.
+
 ## Offer → interest → Assignment
 
 **CURRENT:** a manager creates a Job, selects multiple cleaners, and creates
@@ -107,7 +136,7 @@ sent; CleanFlow records no sent/delivered/read state.
 **CURRENT (DEPLOYED 2026-09-28):** system-generated Offer messages use the
 target Cleaner's `preferredLanguage`, independently of manager UI language.
 The public Offer initially uses that same allowlisted language; its language
-selector remains a local override. Missing or unsupported preferences fall
+selector is an override kept on that phone. Missing or unsupported preferences fall
 back to English. Cleaner contact projections include only name, phone, and
 preferred language for manager handoffs; the public projection exposes only
 the language code. Gabi/cleaner real-use validation is still pending.
@@ -418,9 +447,11 @@ other. Categories aid filtering but must not block descriptive reporting.
 
 **CURRENT DESIGN-PARTNER PILOT:** a manager may copy a cleaner-safe message and paste it
 manually into WhatsApp. Manager push summaries run at 19:00 America/Los_Angeles
-for tomorrow's Jobs and 07:00 America/Los_Angeles for today's Jobs. They contain
-counts only, use the current Job schedule, skip archived/non-operational Jobs,
-and send no push when the target date has no operational Jobs.
+for tomorrow's Jobs; 07:00 America/Los_Angeles is a morning summary of today's
+Jobs plus a preview of tomorrow's and what needs doing. They contain counts
+only, use the current Job schedule, and skip archived/non-operational Jobs. The
+19:00 push is not sent when tomorrow has no operational Jobs; the 07:00 push is
+not sent only when both today and tomorrow are empty.
 
 The assigned-cleaner reminder preview may also open its exact visible message in
 WhatsApp when the assigned Cleaner's number is safe to target. Sensitive
@@ -530,3 +561,31 @@ state and open currently authorized targets. An event remains in history when
 push fails. The manager can issue a one-time additional-device code to preserve
 a cleaner's existing sessions. Replacement and revocation retain their
 access-reset meaning. See the [notification runbook](NOTIFICATIONS_V1_85.md).
+
+### Reporting and approving hourly work
+
+In the Cleaner Hub, an assigned cleaner can submit her elapsed time while the
+Job is in progress, after its checklist is submitted, or after completion.
+She confirms before sending. The Hub then displays the submitted time and
+approval status. An identical retry returns the original result. Time rounds
+to the nearest five minutes, so two minutes round to zero and three to five.
+Touch-ups default to 120 minutes. A longer duration requires a deliberate
+manager entry.
+
+Managers review each person's minutes in Job Detail and can correct or remove
+an approval until that cleaner is paid. An hourly client pays for the sum of
+the roster's approved minutes. Each hourly cleaner's own approved minutes
+determine her pay. Weekly close lists Jobs that still need approval.
+A completed Job can record payment for an approved individual share while
+someone else's hours are pending.
+
+The manager can edit prices after approval. Updating Job-based cleaner rates
+recalculates approved, unpaid shares and records the changes together. Saved
+cleaner agreements keep their terms. After a payout is recorded, the manager
+uses **Correct client price** and provides a reason to update the client
+charge. Weekly close uses verified receipts for the amounts already paid.
+The app records payments made outside CleanFlow.
+
+**Remove approval** retains the cleaner's submitted time and clears the
+approval and derived client hours. It remains available for unpaid work and
+for the separate roster changes that require approval removal.

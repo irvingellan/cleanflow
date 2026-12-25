@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useReturnRefresh } from "../../lib/returnRefresh.js";
 import { getAllCleaners } from "../cleaners/cleanerService.js";
 import { getJobs } from "./jobService.js";
 import { createJobListFilters } from "./jobListFilters.js";
@@ -21,11 +22,17 @@ function mergeJobs(currentJobs, incomingJobs) {
 /**
  * Owns the bounded Jobs worklist. Navigation stays in the application shell so
  * Dashboard and detail-origin behavior remain explicit at the integration boundary.
+ *
+ * A list that was already loaded with the same filters stays on screen while it
+ * refreshes (`isRefreshing`), and also when that fails (`hasError` with `jobs`);
+ * `isLoading` is only for a list with nothing to show yet.
  */
 export function useJobsWorklist({ view, detailPaneActive = false, preserveLoadedJobs = false, includeArchived = false }) {
   const [jobs, setJobs] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [failure, setFailure] = useState(null);
+  const [attempt, setAttempt] = useState({ isReturn: false });
   const [filters, setFilters] = useState(createJobListFilters);
   const [cleaners, setCleaners] = useState([]);
   const [pageCursors, setPageCursors] = useState(initialPageCursors);
@@ -33,38 +40,48 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const requestGeneration = useRef(0);
   const loadedQuery = useRef(null);
+  const hasExtraPages = useRef(false);
   const loadingMoreRequest = useRef(null);
   const previousViewRef = useRef(view);
+  const previousAttemptRef = useRef(attempt);
+  const queryKey = JSON.stringify([filters.status, filters.datePreset, filters.date, includeArchived]);
+  const isPaneOpen = view === "job-detail" && detailPaneActive;
   const isEnteringJobList =
-    view === "job-list" && previousViewRef.current !== "job-list";
+    view === "job-list" && previousViewRef.current !== "job-list" && loadedQuery.current !== queryKey;
   const isWorklistLoading = isLoading || isEnteringJobList;
+
+  useReturnRefresh(() => setAttempt({ isReturn: true }), view === "job-list" || isPaneOpen);
 
   useEffect(() => {
     previousViewRef.current = view;
+    const isRetry = previousAttemptRef.current !== attempt;
+    previousAttemptRef.current = attempt;
     const generation = ++requestGeneration.current;
     const isCurrent = () => requestGeneration.current === generation;
     const cancel = () => { requestGeneration.current += 1; };
     loadingMoreRequest.current = null;
     setIsLoadingMore(false);
 
-    if (view !== "job-list" && !(view === "job-detail" && detailPaneActive)) {
+    const isLoaded = loadedQuery.current === queryKey;
+    // Opening a loaded list beside a Job reuses its page and cursors. Changing
+    // a server-side filter must instead start a fresh query, even in the pane.
+    if ((view !== "job-list" && !isPaneOpen) || (isPaneOpen && isLoaded && !isRetry)) {
       setIsLoading(false);
+      setIsRefreshing(false);
       return cancel;
     }
 
-    const queryKey = JSON.stringify([filters.status, filters.datePreset, filters.date, includeArchived]);
-    // Opening a loaded list beside a Job reuses its page and cursors. Changing
-    // a server-side filter must instead start a fresh query, even in the pane.
-    if (view === "job-detail" && loadedQuery.current === queryKey) {
-      setIsLoading(false);
-      return cancel;
+    // Coming back to the app does not undo "load more".
+    const isReturn = isRetry && attempt.isReturn;
+    const preservePage = isLoaded && (preserveLoadedJobs || (isReturn && hasExtraPages.current));
+    setIsLoading(!isLoaded);
+    setIsRefreshing(isLoaded);
+    setFailure(null);
+    if (!isLoaded) {
+      loadedQuery.current = null;
+      setPageCursors(initialPageCursors());
+      setHasMore(false);
     }
-    const preservePage = preserveLoadedJobs && loadedQuery.current === queryKey;
-    loadedQuery.current = null;
-    setIsLoading(true);
-    setHasError(false);
-    setPageCursors(initialPageCursors());
-    setHasMore(false);
 
     async function loadJobs() {
       try {
@@ -75,6 +92,7 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
 
         if (isCurrent()) {
           loadedQuery.current = queryKey;
+          if (!preservePage) hasExtraPages.current = false;
           setJobs((currentJobs) =>
             preservePage
               ? mergeJobs(currentJobs, loadedJobPage.jobs)
@@ -86,11 +104,14 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
         }
       } catch {
         if (isCurrent()) {
-          setHasError(true);
+          // Services of the filters before these would pass for the answer.
+          if (!isLoaded) setJobs([]);
+          setFailure("list");
         }
       } finally {
         if (isCurrent()) {
           setIsLoading(false);
+          setIsRefreshing(false);
         }
       }
     }
@@ -98,30 +119,42 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
     loadJobs();
 
     return cancel;
-  }, [view, detailPaneActive, filters.status, filters.datePreset, filters.date, includeArchived]);
+  }, [view, isPaneOpen, queryKey, attempt]);
 
   async function loadMore() {
-    if (isWorklistLoading || hasError || !hasMore || loadingMoreRequest.current) return;
+    if (isWorklistLoading || isRefreshing || !hasMore || loadingMoreRequest.current) return;
     const generation = requestGeneration.current;
     const request = {};
     loadingMoreRequest.current = request;
     const isCurrent = () => requestGeneration.current === generation && loadingMoreRequest.current === request;
+    setFailure(null);
     setIsLoadingMore(true);
 
     try {
       const loadedJobPage = await getJobs(filters, { ...pageCursors, includeArchived });
       if (!isCurrent()) return;
+      hasExtraPages.current = true;
       setJobs((currentJobs) => mergeJobs(currentJobs, loadedJobPage.jobs));
       setPageCursors(loadedJobPage.nextPageCursors);
       setHasMore(loadedJobPage.hasMore);
     } catch {
-      if (isCurrent()) setHasError(true);
+      if (isCurrent()) setFailure("more");
     } finally {
       if (isCurrent()) {
         loadingMoreRequest.current = null;
         setIsLoadingMore(false);
       }
     }
+  }
+
+  /** Starts the list over, from its first page. */
+  function refresh() {
+    setAttempt({ isReturn: false });
+  }
+
+  function retry() {
+    if (failure === "more") loadMore();
+    else refresh();
   }
 
   function resetPagination() {
@@ -142,7 +175,8 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
   return {
     jobs,
     isLoading: isWorklistLoading,
-    hasError,
+    isRefreshing,
+    hasError: failure !== null,
     filters,
     cleaners,
     hasMore,
@@ -150,6 +184,8 @@ export function useJobsWorklist({ view, detailPaneActive = false, preserveLoaded
     setFilters,
     resetPagination,
     loadMore,
+    refresh,
+    retry,
     replaceJob,
     removeJob,
   };

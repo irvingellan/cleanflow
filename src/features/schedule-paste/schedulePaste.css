@@ -1,0 +1,509 @@
+/* Pasted schedule: the text on one side, one card per service on the other.
+   On phones the text folds away once it was read, so the services come first. */
+
+.paste-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.paste-schedule > .back-button {
+  justify-self: start;
+}
+
+.paste-schedule__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.paste-card,
+.paste-row {
+  min-width: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+}
+
+.paste-card {
+  padding: 16px 18px;
+}
+
+.paste-schedule__columns :is(h3, h4, p),
+.paste-created :is(h3, p) {
+  margin: 0;
+}
+
+.paste-schedule :is(h3, h4) {
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+.paste-schedule h3 {
+  font-size: var(--cf-text-lg);
+  font-weight: 750;
+}
+
+.paste-schedule .button--small {
+  min-height: 40px;
+}
+
+/* ---------- The text ---------- */
+.paste-text {
+  display: grid;
+  gap: 10px;
+}
+
+.paste-text__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.paste-text__head label {
+  flex: 1 1 auto;
+  font-weight: 700;
+}
+
+.paste-text__summary {
+  display: none;
+}
+
+.paste-text__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.paste-text__open {
+  display: none;
+}
+
+.paste-text textarea {
+  width: 100%;
+  min-height: 220px;
+  max-height: 60dvh;
+  resize: vertical;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.paste-text__privacy {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.paste-text__problem {
+  color: var(--cf-attention-text);
+  font-weight: 600;
+}
+
+/* ---------- Before anything is pasted ---------- */
+.paste-examples ul,
+.paste-results__list,
+.paste-row__notes,
+.paste-created__list,
+.paste-ignored ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paste-examples li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 0;
+  color: var(--cf-text-secondary);
+}
+
+.paste-examples li + li {
+  border-top: 1px solid var(--cf-divider);
+}
+
+.paste-examples li:last-child {
+  padding-bottom: 0;
+}
+
+.paste-examples li > .cf-icon {
+  margin-top: 2px;
+  color: var(--cf-brand-text);
+}
+
+.paste-examples li strong {
+  display: block;
+  color: var(--cf-text);
+}
+
+/* ---------- What was understood ---------- */
+/* A column, not a grid: the create bar sticks along the whole list. */
+.paste-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  outline: none;
+}
+
+.paste-results > .cf-banner,
+.paste-created > .cf-banner {
+  margin: 0;
+}
+
+.paste-schedule .cf-banner .button {
+  margin-top: 10px;
+}
+
+.paste-results__head p {
+  margin-top: 2px;
+  color: var(--cf-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.paste-results__list {
+  display: grid;
+  gap: 8px;
+}
+
+.paste-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  padding: 12px 14px 12px 6px;
+}
+
+.paste-row--ready {
+  border-color: var(--cf-border-strong);
+}
+
+.paste-row--scheduled {
+  background: var(--cf-surface-subtle);
+  box-shadow: none;
+}
+
+.paste-row__select {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -9px 0 0;
+}
+
+.paste-row__select input {
+  width: 22px;
+  height: 22px;
+}
+
+.paste-row__select input:disabled {
+  opacity: 0.45;
+}
+
+.paste-row__main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.paste-row h4 {
+  color: var(--cf-text);
+  font-size: var(--cf-text-lg);
+  font-weight: 700;
+}
+
+.paste-row--scheduled h4 {
+  color: var(--cf-text-secondary);
+}
+
+.paste-row .cf-state {
+  margin-bottom: 4px;
+}
+
+.paste-row__when {
+  font-variant-numeric: tabular-nums;
+}
+
+.paste-row__when span {
+  color: var(--cf-text-secondary);
+}
+
+.paste-row__when strong::after {
+  margin: 0 2px 0 6px;
+  color: var(--cf-text-secondary);
+  font-weight: 400;
+  content: "·";
+}
+
+.paste-row__more {
+  grid-column: 2 / -1;
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+
+.paste-row__more .button {
+  margin-top: 8px;
+}
+
+/* Team and prices sit side by side, or one below the other when they do not fit. */
+.paste-row__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.paste-row__details,
+.paste-row__source,
+.paste-row__hint {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.paste-row__source {
+  color: var(--cf-text-muted);
+}
+
+.paste-row__notes {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.paste-row__notes li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.paste-row__notes .cf-icon {
+  margin-top: 1px;
+}
+
+.paste-row__notes .is-check {
+  color: var(--cf-attention-text);
+}
+
+.paste-row__actions {
+  margin-left: 10px;
+}
+
+/* ---------- Answering and correcting, inside the card ---------- */
+.paste-row__question,
+.paste-row__editor {
+  grid-column: 2 / -1;
+  margin-top: 12px;
+  border-top: 1px solid var(--cf-divider);
+  padding-top: 12px;
+}
+
+.paste-row__question > p:first-child {
+  font-weight: 650;
+}
+
+.paste-row__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.paste-row__question .paste-row__hint {
+  margin-top: 8px;
+}
+
+.paste-row__editor {
+  scroll-margin-block: 80px 100px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px 14px;
+}
+
+.paste-row__wide {
+  grid-column: 1 / -1;
+}
+
+.paste-row :is(.paste-row__question, .paste-row__editor) label {
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+  color: var(--cf-text);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.paste-row :is(.paste-row__question, .paste-row__editor) :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 46px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* Own arrow: Safari keeps its native select short, and a long house name then widens the page. */
+.paste-row select {
+  appearance: none;
+  overflow: hidden;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--cf-text-secondary) 50%),
+    linear-gradient(135deg, var(--cf-text-secondary) 50%, transparent 50%);
+  background-position: right 18px center, right 13px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paste-ignored {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.paste-ignored summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 12px 4px;
+  cursor: pointer;
+}
+
+.paste-ignored li {
+  border-top: 1px solid var(--cf-divider);
+  padding: 8px 4px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- After creating ---------- */
+.paste-created {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 720px;
+}
+
+.paste-created h3 {
+  scroll-margin-top: 300px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--cf-text-xl);
+  outline: none;
+}
+
+.paste-created h3 .cf-icon {
+  color: var(--cf-success-text);
+}
+
+.paste-created__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--cf-divider);
+  padding: 10px 0;
+}
+
+.paste-created__list li > div {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.paste-created__list .cf-state {
+  margin-top: 4px;
+}
+
+.paste-created__list li strong + span {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.paste-created .button-row {
+  margin: 2px 0 0;
+}
+
+@media (min-width: 1100px) {
+  .paste-schedule__columns {
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .paste-text {
+    position: sticky;
+    top: 20px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .is-read .paste-text {
+    padding: 8px 10px 8px 16px;
+  }
+
+  .is-read .paste-text :is(textarea, label, .paste-text__paste, .paste-text__privacy) {
+    display: none;
+  }
+
+  .is-read .paste-text .paste-text__summary {
+    display: block;
+    flex: 1 1 auto;
+    font-weight: 650;
+  }
+
+  .is-read .paste-text .paste-text__open {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 719px) {
+  .paste-card {
+    padding: 14px;
+  }
+
+  .paste-text textarea {
+    min-height: 168px;
+  }
+
+  .paste-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    padding: 12px 12px 12px 2px;
+  }
+
+  /* The whole card width: a house name or a date field needs it. */
+  .paste-row__question,
+  .paste-row__editor {
+    grid-column: 1 / -1;
+    margin-left: 10px;
+  }
+
+  .paste-row__choices .button {
+    flex: 1 1 40%;
+  }
+
+  .paste-row__editor {
+    scroll-margin-block: 76px 172px;
+  }
+
+  .is-read .cf-page-context {
+    display: none;
+  }
+
+  .paste-schedule .button--small {
+    min-height: 44px;
+  }
+
+  .paste-created .button-row .button {
+    flex: 1 1 40%;
+  }
+
+  .paste-created .button-row .button--primary {
+    flex-basis: 100%;
+  }
+}

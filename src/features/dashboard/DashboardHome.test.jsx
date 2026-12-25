@@ -48,6 +48,32 @@ describe("Operations home", () => {
     expect(onOpenNotice).toHaveBeenCalledWith(notices[0]);
   });
 
+  it("keeps a review on the Home until the service is approved, even after it was opened", () => {
+    const review = { type: "CHECKLIST_READY_FOR_REVIEW", openable: true, createdAtMs: Date.now() };
+    renderHome({ onOpenJob: vi.fn(), dashboardData: { counts: {}, attentionJobs: [] }, notices: [
+      { ...review, id: "n1", read: true, reviewPending: true, serviceLabel: "Opened Flat" },
+      { ...review, id: "n2", read: false, reviewPending: false, serviceLabel: "Approved Flat" },
+    ] });
+    expect(screen.getByRole("button", { name: /Opened Flat/ })).toBeVisible();
+    expect(screen.queryByText("Approved Flat")).toBeNull();
+  });
+
+  it("says how many reviews wait beyond the ones it shows, and leads to them", () => {
+    const onShowInbox = vi.fn();
+    const waiting = (count) => Array.from({ length: count }, (_item, index) => ({ id: `n${index}`, type: "CHECKLIST_READY_FOR_REVIEW",
+      read: true, reviewPending: true, openable: true, serviceLabel: `Flat ${index + 1}`, createdAtMs: Date.now() }));
+    const home = (count) => ({ onOpenJob: vi.fn(), onShowInbox, notices: waiting(count), dashboardData: { counts: {}, attentionJobs: [] } });
+
+    const { unmount } = renderHome(home(6));
+    expect(screen.getAllByRole("button", { name: /Flat \d/ })).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: /Mais 2 para revisar/ }));
+    expect(onShowInbox).toHaveBeenCalledOnce();
+    unmount();
+
+    renderHome(home(4));
+    expect(screen.queryByRole("button", { name: /para revisar/ })).toBeNull();
+  });
+
   it("does not invent a review section when no notice is loaded", () => {
     renderHome({ onOpenJob: vi.fn(), notices: [], dashboardData: { counts: {}, attentionJobs: [] } });
     expect(screen.queryByRole("heading", { name: "Prontos para você revisar" })).toBeNull();

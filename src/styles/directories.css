@@ -30,16 +30,18 @@
   background: var(--cf-surface);
   box-shadow: var(--cf-shadow-raise);
   text-align: left;
-  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease);
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
 }
 
-.property-card:hover,
-.cleaner-directory-card:hover,
-.client-card:hover {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-subtle);
-  transform: none;
-  box-shadow: var(--cf-shadow-raise);
+@media (hover: hover) {
+  .property-card:hover,
+  .cleaner-directory-card:hover,
+  .client-card:hover {
+    border-color: var(--cf-border-selected);
+    background: var(--cf-surface-subtle);
+    transform: none;
+    box-shadow: var(--cf-shadow-raise);
+  }
 }
 
 .property-card__title,
@@ -72,17 +74,109 @@
   font-weight: 700;
 }
 
-/* Row layout: content on the left, one meta cluster (state, provenance) on the right. */
+/* Row layout: who or where, then the services, then one meta cluster (state, provenance). */
 .client-card,
-.property-card {
+.property-card,
+.cleaner-directory-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) auto;
   align-items: center;
   gap: 16px;
 }
 
-.cleaner-directory-card {
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.35fr) auto;
+/* What the manager needs before opening a row: the next service; for a cleaner, also this week and time off. */
+.directory-activity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.directory-activity__next,
+.directory-activity__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.directory-activity__next {
+  color: var(--cf-text);
+  font-weight: 600;
+}
+
+.directory-activity__next > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.directory-activity__next svg {
+  flex: none;
+  color: var(--cf-text-muted);
+}
+
+.directory-activity__next--empty {
+  color: var(--cf-text-muted);
+  font-weight: 500;
+}
+
+.directory-activity__missing {
+  color: var(--cf-attention-text);
+}
+
+.directory-activity__line {
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.directory-activity__off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  color: var(--cf-text-secondary);
+  background: var(--cf-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--cf-border);
+  font-size: var(--cf-text-xs);
+  font-weight: 700;
+}
+
+.directory-activity__off--now {
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+  box-shadow: inset 0 0 0 1px var(--cf-attention-border);
+}
+
+/* A bar takes the height of the line it stands for: the list does not move when the text arrives. */
+.directory-activity__placeholder {
+  display: block;
+  width: 70%;
+  height: 10px;
+  margin-block: calc((1lh - 10px) / 2);
+  border-radius: 999px;
+  background: var(--cf-surface-sunken);
+}
+
+.directory-activity__placeholder--short {
+  width: 40%;
+}
+
+.cleaner-directory-card__language {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cf-text-muted);
+  font-size: var(--cf-text-xs);
+  font-weight: 700;
+}
+
+.cleaner-directory-card__language .information-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .directory-row__meta {
@@ -93,12 +187,18 @@
   gap: 8px;
 }
 
-.property-card__text {
+.property-card__text,
+.client-card__text {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
 
+.client-card__text strong {
+  overflow-wrap: anywhere;
+}
+
+.client-card__properties,
 .property-card__address {
   overflow: hidden;
   color: var(--cf-text-secondary);
@@ -117,16 +217,67 @@
 }
 
 @media (max-width: 719px) {
+  .client-card,
+  .property-card,
   .cleaner-directory-card {
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 10px;
   }
 
-  .cleaner-directory-card__details {
+  /* On a phone the activity becomes a full-width second line under the name. */
+  .directory-activity {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .directory-activity:empty {
     display: none;
+  }
+
+  /* The house name matters more than one line: wrap instead of cutting it. */
+  .directory-activity__next {
+    align-items: flex-start;
+  }
+
+  .directory-activity__next > span {
+    white-space: normal;
+  }
+
+  .directory-activity__next svg {
+    margin-top: 2px;
+  }
+
+  .client-card .directory-row__meta,
+  .property-card .directory-row__meta,
+  .cleaner-directory-card .directory-row__meta {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
   }
 }
 
-/* Payouts: pending and recent lists use the same bordered row list. */
+/* Payouts: what is due, what is in the way, then each cleaner. */
+.payout-due {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.payout-due strong {
+  font-size: var(--cf-text-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.payout-due span {
+  color: var(--cf-text-secondary);
+}
+
+.sort-out + .payout-directory {
+  margin-top: 16px;
+}
+
+/* Pending and recent lists use the same bordered row list. */
 .payout-directory,
 .payout-history__list {
   display: grid;
@@ -163,6 +314,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.payout-directory-card .button .cf-icon {
+  display: none;
+}
+
 .payout-history-item__proof {
   display: flex;
   flex-wrap: wrap;
@@ -181,16 +336,69 @@
 }
 
 @media (max-width: 719px) {
+  /* Name and amount, then the count and what to do next. The whole card opens the review. */
   .payout-directory-card {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 10px;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding: 13px 14px;
+    transition: var(--cf-press);
+  }
+
+  .payout-directory-card > div {
+    display: contents;
+  }
+
+  .payout-directory-card > div > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .payout-directory-card > div > span {
+    grid-area: 2 / 1;
+  }
+
+  .payout-directory-card__amount {
+    grid-area: 1 / 2;
+    text-align: right;
   }
 
   .payout-directory-card .button {
-    grid-column: auto;
+    grid-area: 2 / 2;
+    justify-self: end;
+    gap: 2px;
     width: auto;
-    min-height: 36px;
-    padding-inline: 12px;
+    min-height: 0;
+    border: 0;
+    padding: 0;
+    color: var(--cf-brand-text);
+    background: none;
+    font-size: var(--cf-text-sm);
+    scale: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .payout-directory-card .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .payout-directory-card .button:focus-visible {
+    outline: none;
+  }
+
+  .payout-directory-card .button:focus-visible::after {
+    outline: 2px solid var(--cf-focus);
+    outline-offset: -3px;
+    border-radius: var(--cf-radius-lg);
+  }
+
+  .payout-directory-card .button .cf-icon {
+    display: block;
+    margin-right: -4px;
   }
 
   .payout-history-item {
@@ -268,7 +476,7 @@
   min-width: 0;
   margin: 12px 0 0;
   border-top: 1px solid var(--cf-divider);
-  padding: 10px 0 0;
+  padding: 4px 0 0;
 }
 
 .property-checklist__section > summary {
@@ -281,6 +489,7 @@
   color: var(--cf-text-muted);
   font-size: var(--cf-text-sm);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .property-checklist__section ul,

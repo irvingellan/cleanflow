@@ -28,7 +28,7 @@ import {
 } from "./assignmentService.js";
 import { isAutomaticOfferJob } from "./automaticOffers.js";
 import { markCleanerReminderSent } from "./cleanerReminderLog.js";
-import { isAssignmentAwareJob } from "./jobCompatibility.js";
+import { isAssignmentAwareJob, isSameJobRecord } from "./jobCompatibility.js";
 import {
   assignCleanerToJob,
   getJobById,
@@ -118,7 +118,8 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     return subscribeToJob(watchedJobId, (updatedJob) => {
       if (selectedJobIdRef.current !== watchedJobId || selectedJobEpochRef.current !== epoch) return;
       latestServerJobRef.current = updatedJob;
-      setSelectedJob(updatedJob);
+      // The first copy is usually the Job already open: as a new object it would load every list again.
+      setSelectedJob((openJob) => (isSameJobRecord(openJob, updatedJob) ? openJob : updatedJob));
       onJobUpdatedRef.current(updatedJob);
     });
   }, [view, watchedJobId]);
@@ -229,6 +230,26 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     } finally {
       if (isCurrent()) setDetailData((currentData) => ({ ...currentData, isLoadingAssignments: false }));
     }
+  }
+
+  async function refreshWorkedTime() {
+    if (!selectedJob) return;
+    const jobId = selectedJob.id;
+    const epoch = selectedJobEpochRef.current;
+    const [latest, assignments] = await Promise.all([
+      getJobById(jobId, { serverOnly: true }),
+      loadDetailOperation("assignments", () => getJobAssignments(jobId)),
+    ]);
+    if (selectedJobIdRef.current !== jobId || selectedJobEpochRef.current !== epoch) return;
+    if (!latest) throw new Error("Job not found.");
+    updateSelectedJob(latest);
+    setDetailData(current => ({ ...current, assignments, isLoadingAssignments: false, hasAssignmentsError: false }));
+  }
+
+  /** The team is read in two parts, assignments and offers. Only the part that failed is read again. */
+  function retryTeam() {
+    if (detailData.hasAssignmentsError) refreshAssignments();
+    if (detailData.hasOffersError) refreshOffers();
   }
 
   async function refreshChecklistRun(job = selectedJob, { manual = false } = {}) {
@@ -509,7 +530,9 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
   }
 
   async function saveJobPrices(prices) {
-    return updateJob((job) => updateJobPrices(job.id, prices));
+    const updatedJob = await updateJob((job) => updateJobPrices(job.id, prices));
+    if (updatedJob) await refreshAssignments(updatedJob);
+    return updatedJob;
   }
 
   async function saveJobPriceCorrection(correction) {
@@ -522,7 +545,9 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
   }
 
   async function saveJobDetails(details) {
-    return updateJob((job) => updateJobDetails(job.id, details));
+    const updatedJob = await updateJob((job) => updateJobDetails(job.id, details));
+    if (updatedJob && details.serviceType !== undefined) await refreshAssignments(updatedJob);
+    return updatedJob;
   }
 
   async function saveJobSchedule(schedule) {
@@ -600,19 +625,16 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
   }
 
   async function archive(archiveReason) {
-    if (!selectedJob) return;
-    const archived = await archiveJob(selectedJob.id, actorUid, archiveReason);
-    const archivedJob = { ...selectedJob, ...archived };
-    updateSelectedJob(archivedJob);
-    await refreshChecklistCapability(archivedJob);
+    const archivedJob = await updateJob(async (job) => ({ ...job, ...await archiveJob(job.id, actorUid, archiveReason) }));
+    if (archivedJob) await refreshChecklistCapability(archivedJob);
   }
 
   async function restore() {
-    if (!selectedJob) return;
-    await restoreJob(selectedJob.id, actorUid);
-    const restored = { ...selectedJob, archivedAt: null };
-    updateSelectedJob(restored);
-    await refreshChecklistCapability(restored);
+    const restored = await updateJob(async (job) => {
+      await restoreJob(job.id, actorUid);
+      return { ...job, archivedAt: null };
+    });
+    if (restored) await refreshChecklistCapability(restored);
     return restored;
   }
 
@@ -708,9 +730,9 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
 
     try {
       const checklistRun = await createChecklistRunRequest(jobId);
-      if (selectedJobEpochRef.current === epoch && selectedJobIdRef.current === jobId) {
-        setDetailData((currentData) => ({ ...currentData, checklistRun }));
-      }
+      // The manager already left this service: there is nothing to open.
+      if (selectedJobEpochRef.current !== epoch || selectedJobIdRef.current !== jobId) return null;
+      setDetailData((currentData) => ({ ...currentData, checklistRun }));
       return checklistRun;
     } catch (error) {
       if (selectedJobEpochRef.current === epoch && selectedJobIdRef.current === jobId) {
@@ -812,9 +834,12 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     }
   }
 
+  /** False when the manager left the service while the offers were being sent. */
   function recordOffersCreated(count, updatedJob) {
+    if (selectedJobIdRef.current !== updatedJob.id) return false;
     updateSelectedJob(updatedJob);
     setOffersCreatedCount(count);
+    return true;
   }
 
   return {
@@ -841,6 +866,8 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
       isCreatingChecklistRun: detailData.isCreatingChecklistRun,
       hasCreateChecklistRunError: detailData.hasCreateChecklistRunError,
       refreshChecklistRun,
+      refreshWorkedTime,
+      retryTeam,
       checklistCapability: detailData.checklistCapability,
       isLoadingChecklistCapability: detailData.isLoadingChecklistCapability,
       hasChecklistCapabilityError: detailData.hasChecklistCapabilityError,

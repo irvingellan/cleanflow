@@ -153,10 +153,10 @@ test("manager service with checklist reaches saved review, report, and completio
     await step(88, "Review saved answers and evidence", async () => {
       await page.locator(".job-checklist").getByRole("button", { name: "View checklist progress" }).click();
       await page.getByRole("button", { name: "Refresh saved progress" }).click();
-      await expect(page.getByText("The cleaner sent this saved checklist for manager review."))
-        .toBeVisible();
-      await expect(page.locator(".checklist-run__answers").first()).toContainText("Done");
-      await expect(page.locator(".checklist-run__evidence-photo")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Review checklist" })).toBeVisible();
+      await page.getByRole("button", { name: "Open all" }).click();
+      await expect(page.locator("#checklist-run-answers")).toContainText("Done");
+      await expect(page.locator("#checklist-run-photos .photo-grid__tile").first()).toBeVisible();
     });
 
     let reportUrl;
@@ -181,11 +181,11 @@ test("manager service with checklist reaches saved review, report, and completio
         .toMatchObject({ status: "ACTIVE" });
     });
 
-    await step(100, "Approve and complete service", async () => {
-      await page.getByRole("button", { name: "Approve and complete service" }).click();
-      const confirmation = page.locator(".completion-confirmation");
+    await step(100, "Approve and complete job", async () => {
+      await page.getByRole("button", { name: "Approve and complete job" }).click();
+      const confirmation = page.locator(".checklist-run__approval.is-confirming");
       await expect(confirmation).toBeVisible();
-      await confirmation.getByRole("button", { name: "Approve and complete service" }).click();
+      await confirmation.getByRole("button", { name: "Approve and complete job" }).click();
       await expect.poll(async () => (await jobRef.get()).data()?.operationalStatus).toBe("COMPLETED");
       const completed = (await jobRef.get()).data();
       expect(completed.completedAt).toBeTruthy();

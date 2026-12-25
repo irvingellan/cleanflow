@@ -1,5 +1,14 @@
 # CleanFlow — Current State
 
+## 2026-12-23 — Paste schedule · review candidate
+
+A manager can paste a message, a copied table or notes and create the services found in it,
+after reviewing them. Behavior: [Pasting a schedule](WORKFLOWS.md#pasting-a-schedule). Code:
+`src/features/schedule-paste/`. Frontend only: no Function, Rule, index or stored field changed,
+and the services are saved by the existing `createJob`. Verified with unit tests, the synthetic
+harness (`e2e/pilot-feedback/paste-schedule.spec.js`) and the full application on local emulators,
+in Chromium and Playwright WebKit. Not verified on a physical device.
+
 ## 2026-11-22 — External performance audit follow-up · review candidates, not published
 
 An external audit listed five performance items. Each was checked against `main` at `1ca8dac`;

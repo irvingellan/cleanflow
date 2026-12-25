@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "./i18n/translations.js";
 
 // A checklist notice opens the checklist itself, and leaving it returns to the Inbox.
-const calls = vi.hoisted(() => ({ getJob: vi.fn(), run: { id: "run" } }));
+const calls = vi.hoisted(() => ({ getJob: vi.fn(), open: vi.fn(), settleReview: vi.fn(), run: { id: "run" } }));
 vi.mock("./features/auth/authService.js", () => ({
   signInWithEmail: vi.fn(), signOutManager: vi.fn(),
   subscribeToAuthState: (callback) => { callback({ uid: "synthetic-manager" }); return () => {}; },
@@ -16,7 +16,9 @@ vi.mock("./components/shell/AppShell.jsx", () => ({
 }));
 vi.mock("./features/notifications/notificationInboxMode.js", () => ({ notificationInboxEnabled: () => true }));
 vi.mock("./features/notifications/NotificationInbox.jsx", () => ({
-  useNotificationInbox: () => ({ state: "ready", items: [] }),
+  useNotificationInbox: () => ({
+    state: "ready", items: [], refresh: () => {}, open: calls.open, settleReview: calls.settleReview,
+  }),
   NotificationInboxBadge: () => null,
   NotificationInbox: ({ onOpen, onPosition, restore }) => <>
     <h2>Inbox screen</h2>
@@ -27,7 +29,10 @@ vi.mock("./features/notifications/NotificationInbox.jsx", () => ({
     }}>open {initialFocus}</button>)}
   </>,
 }));
-vi.mock("./features/dashboard/Dashboard.jsx", () => ({ Dashboard: () => <h2>Home screen</h2> }));
+vi.mock("./features/dashboard/Dashboard.jsx", () => ({
+  Dashboard: ({ onOpenNotice }) => <><h2>Home screen</h2>
+    <button onClick={() => onOpenNotice({ id: "home-notice", type: "CHECKLIST_READY_FOR_REVIEW" })}>review from home</button></>,
+}));
 vi.mock("./features/dashboard/useDashboardController.js", () => ({ useDashboardController: () => ({}) }));
 vi.mock("./features/jobs/JobsPage.jsx", () => ({ JobsPage: () => <h2>Services screen</h2> }));
 vi.mock("./features/jobs/JobDetail.jsx", () => ({
@@ -70,6 +75,18 @@ async function openInbox() {
   fireEvent.click(await screen.findByRole("button", { name: "inbox", exact: true }, { timeout: 5000 }));
   expect(await screen.findByText("fresh")).toBeVisible();
 }
+
+describe("Checklist review from Home", () => {
+  it.each([["approve", 1], ["checklist back", 0]])("takes the review off the list at once only when approved: %s", async (leave, settled) => {
+    calls.open.mockResolvedValue({ state: "opened", destination: { kind: "JOB", jobId: "authorized-job" } });
+    render(<TranslationProvider><App /></TranslationProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "review from home" }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("button", { name: leave }));
+    expect(await screen.findByRole("heading", { name: "Home screen" })).toBeVisible();
+    expect(calls.settleReview).toHaveBeenCalledTimes(settled);
+    if (settled) expect(calls.settleReview).toHaveBeenCalledWith("home-notice");
+  });
+});
 
 describe("Checklist review from the Inbox", () => {
   it("opens the checklist itself and goes back to the same place in the Inbox with one click", async () => {

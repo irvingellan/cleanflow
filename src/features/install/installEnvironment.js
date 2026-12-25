@@ -74,3 +74,21 @@ export function detachManagerManifest(entryName, doc = typeof document === "unde
   link?.remove();
   return Boolean(link);
 }
+
+/**
+ * The installed app keeps its scale, like any app on a phone. A browser tab and the link
+ * pages, which people may need to enlarge, are left alone.
+ *
+ * An iPhone needs both halves (measured on iOS 26.1). With the limit alone, a pinch that
+ * starts on a button ends as a tap on it. Cancelling the gesture alone misses a pinch
+ * right after a fast scroll, because the page is not told about it.
+ */
+export function holdAppScale(entryName, win = typeof window === "undefined" ? undefined : window) {
+  if (!isStandalone(win) || linkEntries.includes(entryName)) return false;
+  const { userAgent, maxTouchPoints } = win.navigator;
+  const viewport = win.document.querySelector('meta[name="viewport"]');
+  if (!viewport || !["ios", "android"].includes(detectPlatform(userAgent, maxTouchPoints || 0))) return false;
+  viewport.content += ", maximum-scale=1, user-scalable=no";
+  win.document.addEventListener("gesturestart", (event) => event.preventDefault(), { passive: false });
+  return true;
+}

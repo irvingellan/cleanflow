@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { rosterCleanerIds } from "./offerSlots.js";
 
 export const pilotReminderTimezone = "America/Los_Angeles";
 export const managerReminderTypes = {
@@ -13,22 +14,40 @@ const activeReminderStatuses = new Set([
   "IN_PROGRESS",
 ]);
 
+// Morning title parts: today carries the noun, tomorrow is a bare number, and
+// an empty day reads as a word ("none") instead of "0".
+const enToday = (count) => (count === 0 ? "none" : `${count} ${count === 1 ? "cleaning" : "cleanings"}`);
+const ptToday = (count) => (count === 0 ? "nenhuma limpeza" : `${count} ${count === 1 ? "limpeza" : "limpezas"}`);
+const esToday = (count) => (count === 0 ? "ninguna" : `${count} ${count === 1 ? "limpieza" : "limpiezas"}`);
+
 const reminderCopy = {
   en: {
     [managerReminderTypes.TOMORROW_19]: (count) => `🔔 Tomorrow: ${count} cleanings`,
-    [managerReminderTypes.TODAY_07]: (count) => `☀️ Today: ${count} cleanings`,
+    morningTitle: (today, tomorrow) => `☀️ Today: ${enToday(today)} · Tomorrow: ${tomorrow || "none"}`,
+    withoutCleaner: (count) => `${count} without a cleaner`,
+    toRemind: (count) => `${count} ${count === 1 ? "cleaner" : "cleaners"} to remind`,
+    review: "Tap to review.",
+    allOrganized: "Everything is organized. Tap to review.",
     attention: (count) => `${count} ${count === 1 ? "needs" : "need"} attention. Tap to review in CleanFlow.`,
     organized: "Everything is organized. Tap to review.",
   },
   pt: {
     [managerReminderTypes.TOMORROW_19]: (count) => `🔔 Amanhã: ${count} limpezas`,
-    [managerReminderTypes.TODAY_07]: (count) => `☀️ Hoje: ${count} limpezas`,
+    morningTitle: (today, tomorrow) => `☀️ Hoje: ${ptToday(today)} · Amanhã: ${tomorrow || "nenhuma"}`,
+    withoutCleaner: (count) => `${count} sem cleaner`,
+    toRemind: (count) => `${count} ${count === 1 ? "cleaner" : "cleaners"} para avisar`,
+    review: "Toque para revisar.",
+    allOrganized: "Tudo organizado. Toque para revisar.",
     attention: (count) => `${count} ${count === 1 ? "precisa" : "precisam"} de atenção. Toque para revisar no CleanFlow.`,
     organized: "Todas estão organizadas. Toque para revisar.",
   },
   es: {
     [managerReminderTypes.TOMORROW_19]: (count) => `🔔 Mañana: ${count} limpiezas`,
-    [managerReminderTypes.TODAY_07]: (count) => `☀️ Hoy: ${count} limpiezas`,
+    morningTitle: (today, tomorrow) => `☀️ Hoy: ${esToday(today)} · Mañana: ${tomorrow || "ninguna"}`,
+    withoutCleaner: (count) => `${count} sin cleaner`,
+    toRemind: (count) => `${count} ${count === 1 ? "cleaner" : "cleaners"} por avisar`,
+    review: "Toca para revisar.",
+    allOrganized: "Todo está organizado. Toca para revisar.",
     attention: (count) => `${count} ${count === 1 ? "requiere" : "requieren"} atención. Toca para revisar en CleanFlow.`,
     organized: "Todo está organizado. Toca para revisar.",
   },
@@ -78,12 +97,44 @@ export function hasAssignedCleaner(job) {
   return typeof job?.assignedCleanerId === "string" && Boolean(job.assignedCleanerId);
 }
 
-export function buildManagerReminder({ type, jobs, now = new Date(), timeZone = pilotReminderTimezone }) {
+/**
+ * Cleaners on a Job waiting to start (ASSIGNED) whose manual reminder is
+ * missing or belongs to an earlier schedule revision. Keep in sync with
+ * jobReminderState in src/features/jobs/cleanerReminderLog.js.
+ */
+export function cleanersToRemind(job) {
+  const cleanerIds = rosterCleanerIds(job);
+  if (!cleanerIds.length || job?.operationalStatus !== "ASSIGNED") return [];
+  const revision = Number.isInteger(job?.scheduleRevision) && job.scheduleRevision >= 0 ? job.scheduleRevision : 0;
+  return cleanerIds.filter((cleanerId) => {
+    const record = job?.cleanerReminders?.[cleanerId];
+    return !record || typeof record !== "object" || record.scheduleRevision !== revision;
+  });
+}
+
+/** True when nothing is worth a push: the 07:00 summary also counts tomorrow. */
+export function isEmptyReminder(reminder) {
+  const tomorrow = reminder?.type === managerReminderTypes.TODAY_07 ? reminder.tomorrowJobCount || 0 : 0;
+  return !reminder?.jobCount && !tomorrow;
+}
+
+export function buildManagerReminder({ type, jobs, tomorrowJobs = [], now = new Date(), timeZone = pilotReminderTimezone }) {
   const targetDate = targetDateForReminder(type, now, timeZone);
   const scheduledJobs = jobs.filter((job) => isReminderJob(job, targetDate));
   const attentionCount = scheduledJobs.filter((job) => !hasAssignedCleaner(job)).length;
+  const reminder = { type, targetDate, timezone: timeZone, jobCount: scheduledJobs.length, attentionCount };
+  if (type !== managerReminderTypes.TODAY_07) return reminder;
 
-  return { type, targetDate, timezone: timeZone, jobCount: scheduledJobs.length, attentionCount };
+  // The 07:00 morning summary also previews tomorrow and what still needs doing.
+  const tomorrowDate = addCalendarDays(targetDate, 1);
+  const upcomingJobs = tomorrowJobs.filter((job) => isReminderJob(job, tomorrowDate));
+  return {
+    ...reminder,
+    tomorrowDate,
+    tomorrowJobCount: upcomingJobs.length,
+    tomorrowAttentionCount: upcomingJobs.filter((job) => !hasAssignedCleaner(job)).length,
+    toRemindCount: [...scheduledJobs, ...upcomingJobs].reduce((total, job) => total + cleanersToRemind(job).length, 0),
+  };
 }
 
 /**
@@ -98,11 +149,27 @@ export async function calculateManagerReminder({
 }) {
   const targetDate = targetDateForReminder(type, now, timeZone);
   const jobs = await loadJobsForScheduledDate(targetDate);
-  return buildManagerReminder({ type, jobs, now, timeZone });
+  const tomorrowJobs = type === managerReminderTypes.TODAY_07
+    ? await loadJobsForScheduledDate(addCalendarDays(targetDate, 1))
+    : [];
+  return buildManagerReminder({ type, jobs, tomorrowJobs, now, timeZone });
 }
 
 export function managerReminderPayload(reminder, language = "pt") {
   const copy = reminderCopy[language] || reminderCopy.pt;
+  if (reminder.type === managerReminderTypes.TODAY_07) {
+    const withoutCleaner = (reminder.attentionCount || 0) + (reminder.tomorrowAttentionCount || 0);
+    const todos = [
+      withoutCleaner ? copy.withoutCleaner(withoutCleaner) : null,
+      reminder.toRemindCount ? copy.toRemind(reminder.toRemindCount) : null,
+    ].filter(Boolean);
+    return {
+      title: copy.morningTitle(reminder.jobCount, reminder.tomorrowJobCount || 0),
+      body: todos.length ? `${todos.join(" · ")}. ${copy.review}` : copy.allOrganized,
+      eventType: "MANAGER_REMINDER",
+      link: "/",
+    };
+  }
   return {
     title: copy[reminder.type](reminder.jobCount),
     body: reminder.attentionCount ? copy.attention(reminder.attentionCount) : copy.organized,

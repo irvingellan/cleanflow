@@ -1,3 +1,5 @@
+import { nameSearchProps } from "../../components/nameSearch.js";
+import { LoadError } from "../../components/LoadError.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { currentCleanerName } from "../cleaners/cleanerIdentity.js";
 import {
@@ -10,7 +12,7 @@ import {
 import { getAssignmentAcknowledgmentState } from "./assignmentPresentation.js";
 import { FIRST_ACCEPT_WINS } from "./automaticOffers.js";
 import { canAssignCleanerDirectly } from "./assignmentService.js";
-import { formatCreatedAt, formatOperationalStatus } from "../../lib/presentation.js";
+import { formatCreatedAt } from "../../lib/presentation.js";
 import { SameHouseNotice } from "./SameHouseNotice.jsx";
 
 /** The assignment roster of Job Detail's Cleaner section: assigned cleaners, direct assignment and replacement. */
@@ -38,6 +40,7 @@ export function JobAssignmentRoster({
   availableCleaners,
   isLoadingAssignments,
   hasAssignmentsError,
+  onRetryTeam,
   activeAssignments,
   cleanerNamesById,
   replacementTargetId,
@@ -90,7 +93,7 @@ export function JobAssignmentRoster({
                 <>
                   <label className="cleaner-name-search">
                     {translate("cleaners.search")}
-                    <input type="search" value={directCleanerSearch}
+                    <input {...nameSearchProps} value={directCleanerSearch}
                       onChange={(event) => setDirectCleanerSearch(event.target.value)} />
                   </label>
                   <SameHouseNotice jobId={job.id} propertyId={job.propertyId} scheduledDate={job.scheduledDate}
@@ -139,7 +142,7 @@ export function JobAssignmentRoster({
             <StateCard message={translate("jobs.rosterLoading")} status="status" />
           )}
           {!isLoadingAssignments && hasAssignmentsError && (
-            <StateCard message={translate("jobs.rosterError")} status="alert" isError />
+            <LoadError message={translate("jobs.rosterError")} onRetry={onRetryTeam} />
           )}
           {!isLoadingAssignments && !hasAssignmentsError && activeAssignments.length === 0
             && !(isDirectAssignmentOpen && directCleanerId) && (
@@ -163,9 +166,6 @@ export function JobAssignmentRoster({
                 return (
                   <article key={assignment.id} className="assignment-roster__item">
                     <strong>{assignmentCleanerName}</strong>
-                    <span className="status-badge">
-                      {formatOperationalStatus(assignment.executionStatus, translate)}
-                    </span>
                     {methodLabel && (
                       <span className="status-badge">{translate(methodLabel)}</span>
                     )}

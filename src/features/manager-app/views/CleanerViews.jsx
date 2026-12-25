@@ -4,6 +4,8 @@ import { CleanerDirectory } from "../../cleaners/CleanerDirectory.jsx";
 import { CleanerProfileForm, CleanerProfileSuccess } from "../../cleaners/CleanerProfileForm.jsx";
 import { CleanerAgendaView } from "../../cleaner-agenda/CleanerAgendaView.jsx";
 import { CleanerAlertsView } from "../../cleaner-alerts/CleanerAlertsView.jsx";
+import { useCleanerDirectoryActivity } from "../../cleaners/useCleanerDirectoryActivity.js";
+import { PullToRefresh } from "../PullToRefresh.jsx";
 
 /** The cleaner screens of the manager application: list, agenda, alerts, detail, create, edit and saved. */
 export function CleanerViews({
@@ -11,6 +13,8 @@ export function CleanerViews({
   directoryCleaners,
   isLoadingDirectoryCleaners,
   hasDirectoryCleanersError,
+  isRefreshingDirectoryCleaners,
+  retryCleaners,
   openCleaner,
   showNewCleaner,
   canManageExcludedRecords,
@@ -28,18 +32,28 @@ export function CleanerViews({
   restoreCleanerRecord,
   saveCleaner,
   setView,
+  isStillOpen,
   showCleanerDetail,
   savedCleaner,
 }) {
   // The uid-keyed manager access boundary discards this memory on sign-out or account change.
   const copiedSchedules = useRef(new Map());
+  const directoryActivity = useCleanerDirectoryActivity(view === "cleaner-list");
+
+  async function saveCleanerForm(cleaner, values) {
+    await saveCleaner(cleaner, values);
+    if (isStillOpen()) setView("cleaner-success");
+  }
+
   return (
     <>
+      {view === "cleaner-list" && <PullToRefresh onRefresh={retryCleaners} isRefreshing={isRefreshingDirectoryCleaners} />}
       {view === "cleaner-list" && (
         <CleanerDirectory
           cleaners={directoryCleaners}
           isLoading={isLoadingDirectoryCleaners}
           hasError={hasDirectoryCleanersError}
+          onRetry={retryCleaners}
           onSelect={openCleaner}
           onCreate={showNewCleaner}
           canManageExcluded={canManageExcludedRecords}
@@ -47,6 +61,7 @@ export function CleanerViews({
           onToggleExcluded={() => setShowExcludedRecords((current) => !current)}
           onAgenda={showCleanerAgenda}
           onAlerts={showCleanerAlerts}
+          activity={directoryActivity}
         />
       )}
 
@@ -64,7 +79,7 @@ export function CleanerViews({
             saveCleanerDataProvenance(selectedCleaner, dataProvenance)
           }
           canRestore={canManageExcludedRecords}
-          onArchive={async () => { await archiveCleanerRecord(selectedCleaner); showCleaners(); }}
+          onArchive={async () => { await archiveCleanerRecord(selectedCleaner); if (isStillOpen()) showCleaners(); }}
           onRestore={() => restoreCleanerRecord(selectedCleaner)}
         />
       )}
@@ -73,8 +88,7 @@ export function CleanerViews({
         <CleanerProfileForm
           key="new-cleaner"
           onBack={showCleaners}
-          onSave={saveCleaner}
-          onSaved={() => setView("cleaner-success")}
+          onSave={saveCleanerForm}
         />
       )}
 
@@ -83,8 +97,7 @@ export function CleanerViews({
           key={selectedCleaner.id}
           cleaner={selectedCleaner}
           onBack={showCleanerDetail}
-          onSave={saveCleaner}
-          onSaved={() => setView("cleaner-success")}
+          onSave={saveCleanerForm}
         />
       )}
 

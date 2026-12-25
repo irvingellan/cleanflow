@@ -1,6 +1,7 @@
 // The small card that invites to install on every browser visit; and the sheet that opens
 // the interactive guide over any screen.
 import { useEffect, useRef, useState } from "react";
+import { useCloseOnBack } from "../../components/shell/screenNavigation.js";
 import { installText } from "./installCopy.js";
 import { isStandalone } from "./installEnvironment.js";
 import { InstallGuide } from "./InstallGuide.jsx";
@@ -66,6 +67,7 @@ export function InstallInviteCard({ language, audience, invite, iconSrc, onOpenG
 /** Modal sheet around the guide: Escape closes, focus returns to what opened it. */
 export function InstallSheet({ open, onClose, ...guideProps }) {
   const panel = useRef(null);
+  useCloseOnBack(onClose, open);
   useEffect(() => {
     if (!open) return undefined;
     const opener = document.activeElement;

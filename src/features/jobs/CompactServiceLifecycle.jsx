@@ -6,7 +6,6 @@ import "./compactServiceLifecycle.css";
 export function CompactServiceLifecycle({ job, offers, descriptionId }) {
   const { translate } = useTranslation();
   const { lifecycle } = serviceLifecyclePresentation({ job, offers });
-  const symbols = { completed: "✓", current: "●", future: "·", skipped: "–", "unknown-past": "?" };
   const stageLabel = stage => translate("lifecycle.accessibleStage", {
     stage: translate(stage.labelKey), position: translate(`lifecycle.position.${stage.state}`),
   });
@@ -17,9 +16,7 @@ export function CompactServiceLifecycle({ job, offers, descriptionId }) {
         const label = stageLabel(stage);
         return <span key={stage.status} role="listitem" title={label} aria-label={label}
           aria-current={stage.state === "current" ? "step" : undefined}
-          className={`compact-lifecycle__stage compact-lifecycle__stage--${stage.state}`}>
-          <span aria-hidden="true">{symbols[stage.state]}</span>
-        </span>;
+          className={`compact-lifecycle__stage compact-lifecycle__stage--${stage.state}`} />;
       })}
     </span>
     <span className="compact-lifecycle__status"

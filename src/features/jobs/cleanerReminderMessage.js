@@ -1,4 +1,4 @@
-import { formatDate } from "../../lib/presentation.js";
+import { formatDate, formatServiceTime } from "../../lib/presentation.js";
 
 /**
  * Builds a deliberately narrow, manager-reviewed reminder. It receives only
@@ -28,7 +28,7 @@ export function buildCleanerReminderMessage({
   ];
 
   if (scheduledStart) {
-    lines.push(`🕐 ${translate("jobs.reminderTime", { time: scheduledStart })}`);
+    lines.push(`🕐 ${translate("jobs.reminderTime", { time: formatServiceTime(scheduledStart, language) ?? scheduledStart })}`);
   }
 
   lines.push(`📍 ${translate("jobs.reminderProperty", { property: propertyName })}`);

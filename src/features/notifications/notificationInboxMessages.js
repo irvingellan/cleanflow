@@ -1,8 +1,9 @@
 const messages = {
-  "inbox.title": ["Caixa de entrada", "Inbox", "Bandeja de entrada"],
-  "inbox.back": ["Voltar", "Back", "Volver"],
-  "inbox.unreadCount": ["{count} não lido(s)", "{count} unread", "{count} sin leer"],
-  "inbox.loadedUnreadCount": ["{count} não lido(s) nos avisos carregados", "{count} unread in loaded notifications", "{count} sin leer en los avisos cargados"],
+  "inbox.title": ["Avisos", "Inbox", "Avisos"],
+  "inbox.unreadCount": ["{count} não lidos", "{count} unread", "{count} sin leer"],
+  "inbox.unreadCountOne": ["{count} não lido", "{count} unread", "{count} sin leer"],
+  "inbox.unreadAtLeast": ["{count}+ não lidos", "{count}+ unread", "{count}+ sin leer"],
+  "inbox.noneUnread": ["Nenhum aviso novo", "No new notifications", "Ningún aviso nuevo"],
   "inbox.filter": ["Filtrar avisos", "Filter notifications", "Filtrar avisos"],
   "inbox.filter.all": ["Todos", "All", "Todos"],
   "inbox.filter.unread": ["Não lidos", "Unread", "Sin leer"],
@@ -11,10 +12,8 @@ const messages = {
   "inbox.loadError": ["Não foi possível carregar os avisos. Tente atualizar.", "Could not load notifications. Try refreshing.", "No se pudieron cargar los avisos. Intenta actualizar."],
   "inbox.actionError": ["Não foi possível completar a ação. Tente de novo.", "Could not complete the action. Try again.", "No se pudo completar la acción. Intenta de nuevo."],
   "inbox.refresh": ["Atualizar avisos", "Refresh notifications", "Actualizar avisos"],
-  "inbox.window": ["Há avisos anteriores por carregar. O total de não lidos ainda é desconhecido.", "Older notifications remain to be loaded. The total unread count is unknown.", "Quedan avisos anteriores por cargar. Aún se desconoce el total de avisos sin leer."],
   "inbox.loadOlder": ["Carregar avisos anteriores", "Load older notifications", "Cargar avisos anteriores"],
   "inbox.empty": ["Nenhum aviso neste filtro.", "No notifications in this filter.", "No hay avisos en este filtro."],
-  "inbox.read": ["Lido", "Read", "Leído"],
   "inbox.unread": ["Não lido", "Unread", "Sin leer"],
   "inbox.testNotice": ["Teste de aviso no celular. Nenhuma ação é necessária.", "Phone alert test. No action needed.", "Prueba de aviso en el celular. No hace falta hacer nada."],
   "inbox.targetUnavailable": ["Este item não está mais disponível.", "This item is no longer available.", "Este elemento ya no está disponible."],
@@ -22,7 +21,8 @@ const messages = {
   "inbox.markRead": ["Marcar como lido", "Mark as read", "Marcar como leído"],
   "inbox.action.reviewInterested": ["Revisar interessadas", "Review interested cleaners", "Revisar interesadas"],
   "inbox.action.reviewChecklist": ["Revisar checklist", "Review checklist", "Revisar checklist"],
-  "inbox.checklistApproved": ["Checklist aprovado e serviço concluído.", "Checklist approved and service completed.", "Checklist aprobado y servicio completado."],
+  "inbox.action.viewChecklist": ["Ver checklist", "View checklist", "Ver checklist"],
+  "inbox.checklistApproved": ["Checklist aprovado e serviço concluído.", "Checklist approved and job completed.", "Checklist aprobado y servicio completado."],
   "inbox.action.openJob": ["Ver serviço", "View job", "Ver servicio"],
   "inbox.action.openDashboard": ["Ver painel", "View dashboard", "Ver panel"],
   "inbox.action.openOffer": ["Ver oferta", "View offer", "Ver oferta"],
@@ -43,23 +43,24 @@ const messages = {
   "inbox.reschedule.declined": ["Você informou que não pode na nova data.", "You declined the new time.", "Avisaste que no puedes en el nuevo horario."],
   "inbox.reschedule.stale": ["O horário mudou de novo. Confira o aviso mais recente.", "The time changed again. Check the latest notice.", "El horario cambió otra vez. Revisa el aviso más reciente."],
   "inbox.linkConfirmation.cleaner": ["{cleaner} confirmou pelo link do WhatsApp.", "{cleaner} confirmed through the WhatsApp link.", "{cleaner} confirmó por el enlace de WhatsApp."],
-  "inbox.linkConfirmation.generic": ["Uma profissional confirmou pelo link do WhatsApp.", "A cleaner confirmed through the WhatsApp link.", "Una profesional confirmó por el enlace de WhatsApp."],
+  "inbox.linkConfirmation.generic": ["Uma cleaner confirmou pelo link do WhatsApp.", "A cleaner confirmed through the WhatsApp link.", "Una cleaner confirmó por el enlace de WhatsApp."],
   "inbox.automatic.assignee": ["{cleaner} ficou com o serviço.", "{cleaner} was assigned to this job.", "{cleaner} quedó asignada al servicio."],
   "inbox.event.ASSIGNMENT_CONFIRMED": ["Atribuição confirmada", "Assignment confirmed", "Asignación confirmada"],
   "inbox.event.CHECKLIST_READY_FOR_REVIEW": ["Checklist pronto para revisão", "Checklist ready for review", "Checklist listo para revisión"],
   "inbox.event.TOMORROW_19": ["Lembrete de serviços de amanhã", "Reminder for tomorrow's jobs", "Recordatorio de servicios de mañana"],
-  "inbox.event.TODAY_07": ["Lembrete de serviços de hoje", "Reminder for today's jobs", "Recordatorio de servicios de hoy"],
+  "inbox.event.TODAY_07": ["Resumo da manhã: hoje e amanhã", "Morning summary: today and tomorrow", "Resumen de la mañana: hoy y mañana"],
   "inbox.event.NEW_OFFER": ["Nova oferta", "New offer", "Nueva oferta"],
   "inbox.event.AUTO_ASSIGNED": ["Serviço confirmado pelo seu aceite", "Job confirmed by your acceptance", "Servicio confirmado por tu aceptación"],
   "inbox.event.ASSIGNED": ["Serviço confirmado", "Job confirmed", "Servicio confirmado"],
   "inbox.event.RESCHEDULED": ["Data ou horário alterado", "Date or time changed", "Cambió la fecha o la hora"],
   "inbox.event.CANCELLED": ["Serviço cancelado", "Job cancelled", "Servicio cancelado"],
-  "inbox.removedService.when": ["Data do serviço: {when}", "Service date: {when}", "Fecha del servicio: {when}"],
+  "inbox.removedService.when": ["Data do serviço: {when}", "Job date: {when}", "Fecha del servicio: {when}"],
   "inbox.event.UNASSIGNED": ["Serviço retirado da sua agenda", "Job removed from your schedule", "Servicio retirado de tu agenda"],
   "inbox.event.PUSH_TEST": ["Aviso de teste do CleanFlow", "CleanFlow test alert", "Aviso de prueba de CleanFlow"],
 };
 
 export function inboxMessage(language, key, params = {}) {
-  const text = (messages[key] || messages["inbox.event.generic"])[{ pt: 0, en: 1, es: 2 }[language] ?? 1];
+  const entry = (params.count === 1 && messages[`${key}One`]) || messages[key] || messages["inbox.event.generic"];
+  const text = entry[{ pt: 0, en: 1, es: 2 }[language] ?? 1];
   return Object.entries(params).reduce((result, [name, value]) => result.replaceAll(`{${name}}`, String(value)), text);
 }

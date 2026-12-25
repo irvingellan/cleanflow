@@ -14,11 +14,12 @@
 .ixg-benefits li { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--cf-surface-selected); color: var(--cf-brand-text); font-size: 13px; font-weight: 700; }
 .ixg-benefits svg { width: 14px; height: 14px; }
 
-.ixg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ixg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color 140ms var(--cf-ease), var(--cf-press); }
 .ixg-btn:focus-visible { outline: 3px solid var(--cf-focus); outline-offset: 2px; }
+.ixg-btn:active:not(:disabled) { scale: var(--cf-press-control); }
 .ixg-btn:disabled { opacity: 0.45; cursor: default; }
 .ixg-btn--primary { background: var(--cf-brand); border-color: var(--cf-brand); color: var(--cf-on-brand); }
-.ixg-btn--primary:hover:not(:disabled) { background: var(--cf-brand-hover); }
+@media (hover: hover) { .ixg-btn--primary:hover:not(:disabled) { background: var(--cf-brand-hover); } }
 .ixg-btn--secondary { background: var(--cf-surface); border-color: var(--cf-border-input); color: var(--cf-text); }
 .ixg-btn--quiet { background: transparent; color: var(--cf-text-secondary); text-decoration: underline; text-underline-offset: 3px; }
 .ixg-btn--big { width: 100%; min-height: 54px; font-size: 17px; border-radius: 14px; }
@@ -27,7 +28,7 @@
 
 .ixg-onetap { display: grid; gap: 8px; }
 .ixg-hint { color: var(--cf-text-secondary); font-size: 13px; line-height: 19px; }
-.ixg-divider { display: flex; align-items: center; gap: 10px; color: var(--cf-text-muted); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.ixg-divider { display: flex; align-items: center; gap: 10px; color: var(--cf-text-muted); font-size: 13px; font-weight: 650; }
 .ixg-divider::before, .ixg-divider::after { content: ""; flex: 1; height: 1px; background: var(--cf-divider); }
 
 .ixg-note { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--cf-info-bg); border: 1px solid var(--cf-info-border); color: var(--cf-info-text); font-size: 14px; line-height: 20px; }
@@ -46,7 +47,7 @@
 .ixg-stage { display: grid; gap: 14px; justify-items: center; padding: 18px 14px 16px; border-radius: 18px; background: linear-gradient(160deg, var(--cf-surface-selected), var(--cf-surface-sunken)); border: 1px solid var(--cf-border); touch-action: pan-y; }
 .ixg-stage:focus-visible { outline: 3px solid var(--cf-focus); outline-offset: 2px; }
 .ixg-caption { display: grid; gap: 4px; width: 100%; max-width: 420px; text-align: center; }
-.ixg-count { color: var(--cf-brand-text); font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+.ixg-count { color: var(--cf-brand-text); font-size: 13px; font-weight: 700; }
 .ixg-text { font-size: 16px; line-height: 23px; font-weight: 700; }
 
 .ixg-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
@@ -64,7 +65,8 @@
 @keyframes ixg-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* ---- Invite card ---- */
-.ixg-invite { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 44px 14px 14px; border-radius: 16px; background: var(--cf-surface); border: 1px solid var(--cf-border-selected); box-shadow: 0 4px 14px rgb(0 0 0 / 0.06); color: var(--cf-text); animation: ixg-rise 0.35s ease-out both; }
+.ixg-invite { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 44px 14px 14px; border-radius: 16px; background: var(--cf-surface); border: 1px solid var(--cf-border-selected); box-shadow: 0 4px 14px rgb(0 0 0 / 0.06); color: var(--cf-text); }
+.cf-main__inner > .ixg-invite { margin-bottom: 20px; }
 .ixg-invite__icon { width: 44px; height: 44px; border-radius: 11px; }
 .ixg-invite__body { display: grid; gap: 4px; min-width: 0; }
 .ixg-invite__body strong { font-size: 15.5px; line-height: 21px; }
@@ -73,7 +75,6 @@
 .ixg-invite__close { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--cf-text-secondary); cursor: pointer; }
 .ixg-invite__close svg { width: 18px; height: 18px; }
 .ixg-invite__close:focus-visible { outline: 3px solid var(--cf-focus); }
-@keyframes ixg-rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---- Sheet ---- */
 .ixg-sheet { position: fixed; inset: 0; z-index: 1200; display: grid; align-items: end; justify-items: center; }
@@ -225,7 +226,7 @@
 .ixg-preview__controls { display: grid; gap: 8px; font-size: 14px; }
 .ixg-preview__controls label { display: flex; gap: 8px; align-items: center; }
 .ixg-preview__col { display: grid; gap: 10px; align-content: start; }
-.ixg-preview__label { margin: 0; color: var(--cf-text-muted); font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+.ixg-preview__label { margin: 0; color: var(--cf-text-muted); font-size: 13px; font-weight: 700; }
 .ixg-preview__guide { padding: 18px; border-radius: 20px; background: var(--cf-surface); border: 1px solid var(--cf-border); }
 @media (min-width: 900px) {
   .ixg-preview { grid-template-columns: 340px minmax(0, 640px); justify-content: center; padding: 28px; }

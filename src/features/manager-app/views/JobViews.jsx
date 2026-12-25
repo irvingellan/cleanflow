@@ -1,12 +1,16 @@
+import { useRef } from "react";
 import { ChecklistRunDetail } from "../../checklists/ChecklistRunDetail.jsx";
-import { StateCard } from "../../../components/UiPrimitives.jsx";
+import { BackButton, StateCard } from "../../../components/UiPrimitives.jsx";
 import { JobDetail } from "../../jobs/JobDetail.jsx";
 import { CreateCleaningForm } from "../../jobs/JobForm.jsx";
 import { JobsPage } from "../../jobs/JobsPage.jsx";
 import { createJobListFilters } from "../../jobs/jobListFilters.js";
 import { AssignedCleanerJob, IssueForm, IssueSuccess, OfferCleaners } from "../../jobs/JobWorkflowViews.jsx";
+import { PasteSchedulePage } from "../../schedule-paste/PasteSchedulePage.jsx";
+import { PullToRefresh } from "../PullToRefresh.jsx";
+import { forgetPastedResult } from "../../schedule-paste/usePastedSchedule.js";
 
-/** The Job screens of the manager application: new service, list, detail with the services pane, checklist, offers and the cleaner workflow. */
+/** The Job screens of the manager application: new service, pasted schedule, list, detail with the services pane, checklist, offers and the cleaner workflow. */
 export function JobViews({
   view,
   selectedProperty,
@@ -14,19 +18,26 @@ export function JobViews({
   isLoadingProperties,
   hasPropertyError,
   setView,
+  isStillOpen,
   returnToJobs,
+  leaveNewJob,
+  openCreatedJob,
   openJob,
   openRelatedJob,
   jobs,
   isLoadingJobs,
   hasJobError,
+  refreshJobs,
+  retryJobs,
   showNewJob,
   jobListFilters,
   cleaners,
   jobFilterCleaners,
+  loadedCleanerNames,
   setJobListFilters,
   hasMoreJobs,
   isLoadingMoreJobs,
+  isRefreshingJobs,
   loadMoreJobs,
   jobsScrollRestore,
   setJobsScrollRestore,
@@ -69,10 +80,13 @@ export function JobViews({
   returnToCleanerDetail,
   returnToCleanerAgenda,
   returnToWeeklyClose,
+  showPayouts,
   showOfferCleaners,
   refreshJobOffers,
   refreshJobIssues,
   refreshChecklistRun,
+  refreshWorkedTime,
+  retryTeam,
   createAndOpenChecklistRun,
   openChecklistRun,
   refreshChecklistCapability,
@@ -110,8 +124,24 @@ export function JobViews({
   returnToJobDetail,
   returnToInbox,
   leaveChecklistReview,
-  recordOffersCreated,
+  showSentOffers,
+  showPasteSchedule,
+  openPastedJob,
 }) {
+  // The pasted text stays here, in memory, while the manager looks at a service.
+  const pastedDraft = useRef(null);
+  function openPasteSchedule() {
+    forgetPastedResult(pastedDraft);
+    showPasteSchedule();
+  }
+
+  const readChecklistAgain = () => refreshChecklistRun(selectedJob, { manual: true });
+
+  function leaveChecklist() {
+    if (leaveChecklistReview) leaveChecklistReview(false);
+    else setView("job-detail");
+  }
+
   return (
     <>
       {view === "create-cleaning" && (
@@ -120,18 +150,34 @@ export function JobViews({
           properties={properties}
           isLoadingProperties={isLoadingProperties}
           hasPropertyError={hasPropertyError}
-          onBack={selectedProperty ? () => setView("property-detail") : returnToJobs}
-          onCreated={openJob}
+          onBack={selectedProperty ? () => setView("property-detail") : leaveNewJob}
+          onCreated={openCreatedJob}
+          onPasteSchedule={openPasteSchedule}
         />
       )}
 
+      {view === "paste-schedule" && (
+        <PasteSchedulePage
+          properties={properties}
+          isLoadingProperties={isLoadingProperties}
+          hasPropertyError={hasPropertyError}
+          actorUid={currentUid}
+          draft={pastedDraft}
+          onBack={leaveNewJob}
+          onOpenJob={openPastedJob}
+        />
+      )}
+
+      {view === "job-list" && <PullToRefresh onRefresh={refreshJobs} isRefreshing={isRefreshingJobs} />}
       {view === "job-list" && (
         <JobsPage
           jobs={jobs}
           isLoading={isLoadingJobs}
           hasError={hasJobError}
+          onRetry={retryJobs}
           onSelect={openJob}
           onCreate={showNewJob}
+          onPasteSchedule={openPasteSchedule}
           filters={jobListFilters}
           cleaners={jobFilterCleaners}
           properties={properties}
@@ -141,6 +187,7 @@ export function JobViews({
           onClearFilters={() => setJobListFilters(createJobListFilters())}
           hasMore={hasMoreJobs}
           isLoadingMore={isLoadingMoreJobs}
+          isRefreshing={isRefreshingJobs}
           onLoadMore={loadMoreJobs}
           restoreScroll={jobsScrollRestore}
           onScrollRestored={() => setJobsScrollRestore(null)}
@@ -154,13 +201,14 @@ export function JobViews({
       {view === "job-detail" && selectedJob && (
         <div className={`cf-split${showServicesPane ? " cf-split--with-list" : ""}`}>
           {showServicesPane && (
-            <aside className="cf-split__list" aria-label={translate("navigation.jobs")}>
+            <aside className="cf-split__list" data-scroll-pane="" aria-label={translate("navigation.jobs")}>
             <JobsPage
               variant="pane"
               selectedJobId={selectedJob.id}
               jobs={jobs}
               isLoading={isLoadingJobs}
               hasError={hasJobError}
+              onRetry={retryJobs}
               onSelect={openJob}
               onCreate={showNewJob}
               filters={jobListFilters}
@@ -172,6 +220,7 @@ export function JobViews({
               onClearFilters={() => setJobListFilters(createJobListFilters())}
               hasMore={hasMoreJobs}
               isLoadingMore={isLoadingMoreJobs}
+              isRefreshing={isRefreshingJobs}
               onLoadMore={loadMoreJobs}
               currentUid={currentUid}
               canManageExcluded={canManageExcludedRecords}
@@ -180,12 +229,13 @@ export function JobViews({
             />
             </aside>
           )}
-          <div className="cf-split__detail">
+          <div className="cf-split__detail" data-stage-focus={showServicesPane ? "" : undefined}>
         <JobDetail
           job={selectedJob}
           initialFocus={jobDetailInitialFocus}
           property={properties.find((candidate) => candidate.id === selectedJob.propertyId) || null}
           knownCleaners={directoryCleaners}
+          loadedCleanerNames={loadedCleanerNames}
           availableCleaners={cleaners}
           isLoadingCleaners={isLoadingCleaners}
           hasCleanerError={hasCleanerError}
@@ -219,11 +269,16 @@ export function JobViews({
             cleaner: returnToCleanerDetail,
             "cleaner-agenda": returnToCleanerAgenda,
             "weekly-close": returnToWeeklyClose,
+            payouts: showPayouts,
+            "paste-schedule": showPasteSchedule,
+            "new-job": leaveNewJob,
           }[jobDetailOrigin] ?? returnToJobs}
           onOfferToCleaners={showOfferCleaners}
           onRefreshOffers={refreshJobOffers}
           onRefreshIssues={refreshJobIssues}
           onRefreshChecklistRun={refreshChecklistRun}
+          onRefreshWorkedTime={refreshWorkedTime}
+          onRetryTeam={retryTeam}
           onCreateChecklistRun={createAndOpenChecklistRun}
           onOpenChecklistRun={openChecklistRun}
           onRefreshChecklistCapability={refreshChecklistCapability}
@@ -253,7 +308,7 @@ export function JobViews({
           currentUid={currentUid}
           onOpenJob={openRelatedJob}
           canRestore={canManageExcludedRecords}
-          onArchive={async (archiveReason) => { await archiveJobRecord(archiveReason); removeJobFromWorklist(selectedJob.id); returnToJobs(); }}
+          onArchive={async (archiveReason) => { await archiveJobRecord(archiveReason); removeJobFromWorklist(selectedJob.id); if (isStillOpen()) returnToJobs(); }}
           onRestore={restoreJobRecord}
         />
                   </div>
@@ -261,9 +316,15 @@ export function JobViews({
       )}
 
       {view === "checklist-run" && selectedJob && !checklistRun && (
-        <StateCard message={translate("checklists.loading")} status="status" />
+        <section className="panel checklist-run">
+          <BackButton onClick={leaveChecklist} />
+          <StateCard message={translate("checklists.loading")} status="status" />
+        </section>
       )}
 
+      {view === "checklist-run" && selectedJob && checklistRun && (
+        <PullToRefresh onRefresh={readChecklistAgain} isRefreshing={isRefreshingChecklistRun} />
+      )}
       {view === "checklist-run" && selectedJob && checklistRun && (
         <ChecklistRunDetail
           job={selectedJob}
@@ -271,11 +332,11 @@ export function JobViews({
           isRefreshing={isRefreshingChecklistRun}
           hasRefreshError={hasChecklistRunError}
           assignments={jobAssignments}
-          onRefresh={() => refreshChecklistRun(selectedJob, { manual: true })}
+          onRefresh={readChecklistAgain}
           onApproveAndComplete={approveChecklistRun}
           onSubmitForReview={submitChecklistRunForReview}
           onAbandonAndComplete={abandonChecklistRunAndCompleteJob}
-          onBack={leaveChecklistReview ? () => leaveChecklistReview(false) : () => setView("job-detail")}
+          onBack={leaveChecklist}
           onApproved={leaveChecklistReview ? () => leaveChecklistReview(true) : undefined}
         />
       )}
@@ -293,10 +354,7 @@ export function JobViews({
           property={properties.find((candidate) => candidate.id === selectedJob.propertyId) || null}
           onBack={returnToJobDetail}
           onOpenJob={openRelatedJob}
-          onSent={(count, updatedJob) => {
-            recordOffersCreated(count, updatedJob);
-            returnToJobDetail();
-          }}
+          onSent={showSentOffers}
         />
       )}
 

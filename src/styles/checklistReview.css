@@ -1,8 +1,8 @@
-/* Manager checklist review: exceptions first, one card per room, answers beside their tasks. */
+/* Manager checklist review: what needs attention, the photos, then one line per room. */
 
 .checklist-run.panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   border: 0;
   padding: 0;
@@ -11,20 +11,25 @@
 }
 
 .checklist-run > .back-button {
-  justify-self: start;
+  align-self: flex-start;
+  margin: 0; /* the gap already parts it from the title */
 }
 
 /* ---------- Head ---------- */
 .checklist-run__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 16px;
 }
 
-.checklist-run__head > div {
-  min-width: 0;
+.checklist-run__head > * {
+  grid-column: 1 / -1;
+}
+
+.checklist-run__head .panel__title,
+.checklist-run__property {
+  grid-column: 1;
 }
 
 .checklist-run__head .panel__title {
@@ -32,42 +37,122 @@
 }
 
 .checklist-run__property {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--cf-text);
   font-size: var(--cf-text-lg);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
 
-.checklist-run__head .button {
+.checklist-run__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 10px 0 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.checklist-run__status .status-badge {
+  border-radius: var(--cf-radius-sm);
+  padding: 4px 9px;
+  box-shadow: inset 0 0 0 1px var(--cf-border);
+  font-size: var(--cf-text-sm);
+  line-height: 1.3;
+}
+
+.checklist-run__status [data-tone="review"] { color: var(--cf-info-text); background: var(--cf-info-bg); box-shadow: inset 0 0 0 1px var(--cf-info-border); }
+.checklist-run__status [data-tone="progress"] { color: var(--cf-attention-text); background: var(--cf-attention-bg); box-shadow: inset 0 0 0 1px var(--cf-attention-border); }
+.checklist-run__status [data-tone="success"] { color: var(--cf-success-text); background: var(--cf-success-bg); box-shadow: inset 0 0 0 1px var(--cf-success-border); }
+
+.checklist-run__refresh.button {
   display: inline-flex;
+  grid-row: 1 / span 2;
+  grid-column: 2;
   align-items: center;
   gap: 8px;
 }
 
-.checklist-run > .state-card:not(.state-card--error) {
+.checklist-run__explanation {
+  display: grid;
+  gap: 6px;
   border: 1px solid var(--cf-info-border);
+  border-radius: var(--cf-radius-lg);
   padding: 12px 16px;
   color: var(--cf-info-text);
   background: var(--cf-info-bg);
-  box-shadow: none;
-  font-weight: 600;
 }
 
-.checklist-run__draft-action-note {
-  margin: 0;
+.checklist-run__explanation p { margin: 0; }
+.checklist-run__explanation p:first-child { font-weight: 650; }
+.checklist-run__explanation a { justify-self: start; color: inherit; font-weight: 700; }
+
+/* ---------- Numbers: each one leads to its part of the page ---------- */
+.checklist-run__numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.checklist-run__number {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 12px 16px;
   color: var(--cf-text-secondary);
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
+  font-size: var(--cf-text-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.checklist-run__number .cf-icon { grid-row: 1 / span 2; }
+
+.checklist-run__number strong {
+  order: -1;
+  color: var(--cf-text);
+  font-size: 1.25rem;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.checklist-run__number.is-attention {
+  border-color: var(--cf-warning-border);
+  color: var(--cf-warning-text);
+  background: var(--cf-warning-bg);
+}
+
+.checklist-run__number.is-attention strong { color: inherit; }
+
+@media (hover: hover) {
+  a.checklist-run__number:hover { border-color: var(--cf-border-selected); }
 }
 
 /* ---------- Cards ---------- */
-.checklist-run__details,
-.checklist-run__attention,
-.checklist-run__section {
-  border: 1px solid var(--cf-border);
-  border-radius: var(--cf-radius-lg);
-  padding: 16px 18px;
-  background: var(--cf-surface);
-  box-shadow: var(--cf-shadow-raise);
+.checklist-run__columns,
+.checklist-run__column,
+.checklist-run__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: 14px;
+}
+
+.checklist-run__actions:empty {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .checklist-run__columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
 }
 
 .checklist-run__section {
@@ -75,10 +160,20 @@
   align-content: start;
   gap: 12px;
   min-width: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 16px 18px;
+  background: var(--cf-surface);
+  box-shadow: var(--cf-shadow-raise);
 }
 
-.checklist-run__section h3,
-.checklist-run__attention h3 {
+/* A part that a link leads to stops under the top bar of a phone. */
+.checklist-run__section,
+.checklist-run__actions {
+  scroll-margin-top: calc(var(--cf-topbar, 0px) + 12px);
+}
+
+.checklist-run h3 {
   margin: 0;
   color: var(--cf-text);
   font-size: var(--cf-text-lg);
@@ -86,7 +181,14 @@
   line-height: 1.3;
 }
 
-.checklist-run__section > p {
+.checklist-run__section h4 {
+  margin: 0;
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 700;
+}
+
+.checklist-run__section p {
   margin: 0;
 }
 
@@ -96,27 +198,17 @@
 
 .checklist-run__section-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
-.checklist-run__count {
+.checklist-run__section-head .button {
   flex: none;
-  border-radius: var(--cf-radius-sm);
-  padding: 3px 9px;
-  color: var(--cf-attention-text);
-  background: var(--cf-attention-bg);
-  box-shadow: inset 0 0 0 1px var(--cf-attention-border);
-  font-size: var(--cf-text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
-.checklist-run__count.is-complete {
-  color: var(--cf-success-text);
-  background: var(--cf-success-bg);
-  box-shadow: inset 0 0 0 1px var(--cf-success-border);
+.checklist-run__quiet {
+  color: var(--cf-text-secondary);
 }
 
 /* ---------- Facts ---------- */
@@ -141,111 +233,177 @@
   font-weight: 650;
 }
 
-/* Inside a card, the facts are content, not another card. */
-.checklist-run__section .checklist-run__details,
-.checklist-run__technical-details .checklist-run__details {
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 /* ---------- What needs attention ---------- */
-.checklist-run__attention {
-  display: grid;
-  gap: 12px;
+.checklist-run__attention h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.checklist-run__answer-summary {
-  margin: 0;
-  color: var(--cf-text-secondary);
-  font-size: var(--cf-text-md);
-  font-weight: 600;
-}
-
-.checklist-run__attention-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 10px;
-}
+.checklist-run__attention h3 .cf-icon { color: var(--cf-success-text); }
+.checklist-run__attention.has-items h3 .cf-icon { color: var(--cf-warning-text); }
 
 .checklist-run__attention-group {
   display: grid;
-  align-content: start;
   gap: 4px;
-  border-radius: var(--cf-radius-md);
-  padding: 12px 14px;
-  color: var(--cf-text-secondary);
-  background: var(--cf-surface-subtle);
-  box-shadow: inset 0 0 0 1px var(--cf-divider);
-}
-
-.checklist-run__attention-group h4 {
-  margin: 0;
-  color: var(--cf-text);
-  font-size: var(--cf-text-md);
-  font-weight: 700;
-}
-
-.checklist-run__attention-group p {
-  margin: 0;
+  border-top: 1px solid var(--cf-divider);
+  padding-top: 12px;
   overflow-wrap: anywhere;
 }
 
 .checklist-run__attention-group ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 20px;
-}
-
-.checklist-run__attention-group.has-items {
-  color: var(--cf-warning-text);
-  background: var(--cf-warning-bg);
-  box-shadow: inset 0 0 0 1px var(--cf-warning-border);
-}
-
-.checklist-run__attention-group.has-notes {
-  color: var(--cf-attention-text);
-  background: var(--cf-attention-bg);
-  box-shadow: inset 0 0 0 1px var(--cf-attention-border);
-}
-
-.checklist-run__attention-group.has-items h4,
-.checklist-run__attention-group.has-items summary,
-.checklist-run__attention-group.has-notes h4 {
-  color: inherit;
-}
-
-.checklist-run__attention-group summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.checklist-run__attention > .button {
-  justify-self: start;
-}
-
-/* ---------- Rooms and answers ---------- */
-.checklist-run__board {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
-  align-items: start;
-  gap: 10px;
-}
-
-.checklist-run__answers {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.checklist-run__answers--columns {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  align-items: start;
-  column-gap: 32px;
+.checklist-run__attention-group li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+}
+
+.checklist-run__attention-group .checklist-run__fold > summary {
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--cf-brand-text);
+  font-weight: 700;
+}
+
+/* How much is left of an item, the same label here and beside the answer. */
+.checklist-run__attention-group li strong,
+.checklist-run__answers [data-tone="attention"] strong,
+.checklist-run__answers [data-tone="warning"] strong {
+  flex: none;
+  border-radius: var(--cf-radius-sm);
+  padding: 3px 9px;
+  font-size: var(--cf-text-sm);
+  font-weight: 700;
+}
+
+.checklist-run__attention-group [data-tone="attention"],
+.checklist-run__answers [data-tone="attention"] strong { color: var(--cf-attention-text); background: var(--cf-attention-bg); box-shadow: inset 0 0 0 1px var(--cf-attention-border); }
+.checklist-run__attention-group [data-tone="warning"],
+.checklist-run__answers [data-tone="warning"] strong { color: var(--cf-warning-text); background: var(--cf-warning-bg); box-shadow: inset 0 0 0 1px var(--cf-warning-border); }
+
+/* ---------- Photos ---------- */
+.checklist-run .photo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(30%, 116px), 1fr));
+  gap: 8px;
+}
+
+.checklist-run__required {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.checklist-run__required h4 {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 600;
+}
+
+.checklist-run__required ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist-run__required li {
+  border-radius: var(--cf-radius-sm);
+  padding: 3px 9px;
+  color: var(--cf-text-secondary);
+  background: var(--cf-surface-sunken);
+  font-size: var(--cf-text-sm);
+  font-weight: 600;
+}
+
+/* ---------- Rooms and answers ---------- */
+.checklist-run__answers-card {
+  padding-bottom: 6px;
+}
+
+.checklist-run__room {
+  border-top: 1px solid var(--cf-divider);
+}
+
+.checklist-run__room > summary,
+.checklist-run__fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.checklist-run__fold > summary {
+  justify-content: space-between;
+  min-height: 0;
+}
+
+.checklist-run__room > summary::-webkit-details-marker,
+.checklist-run__fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.checklist-run__room > summary > .cf-icon,
+.checklist-run__fold > summary > .cf-icon {
+  color: var(--cf-text-muted);
+  transition: transform 180ms var(--cf-ease);
+}
+
+.checklist-run__room[open] > summary > .cf-icon,
+.checklist-run__fold[open] > summary > .cf-icon {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .checklist-run__room > summary:hover h4,
+  .checklist-run__fold > summary:hover h3 { color: var(--cf-brand-text); }
+}
+
+.checklist-run__room h4 {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.checklist-run__room-note,
+.checklist-run__count:not(.is-complete) {
+  flex: none;
+  border-radius: var(--cf-radius-sm);
+  padding: 3px 9px;
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+  box-shadow: inset 0 0 0 1px var(--cf-attention-border);
+  font-size: var(--cf-text-sm);
+  font-weight: 700;
+}
+
+.checklist-run__count {
+  flex: none;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.checklist-run__answers {
+  display: grid;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
 }
 
 .checklist-run__answers li {
@@ -267,6 +425,7 @@
 
 .checklist-run__answer-icon {
   display: inline-grid;
+  flex: none;
   place-items: center;
   width: 24px;
   height: 24px;
@@ -275,43 +434,18 @@
   background: var(--cf-surface-sunken);
 }
 
+[data-tone="ok"] > .checklist-run__answer-icon,
+[data-tone="ok"] > summary > .checklist-run__answer-icon { color: var(--cf-success-text); background: var(--cf-success-bg); }
+[data-tone="attention"] > .checklist-run__answer-icon,
+[data-tone="attention"] > summary > .checklist-run__answer-icon { color: var(--cf-attention-text); background: var(--cf-attention-bg); }
+[data-tone="warning"] > .checklist-run__answer-icon { color: var(--cf-warning-text); background: var(--cf-warning-bg); }
+
 /* Done stays quiet; only what differs gets a filled label. */
 .checklist-run__answers strong {
   color: var(--cf-text-secondary);
   font-size: var(--cf-text-sm);
   font-weight: 650;
 }
-
-.checklist-run__answers [data-tone="ok"] .checklist-run__answer-icon {
-  color: var(--cf-success-text);
-  background: var(--cf-success-bg);
-}
-
-.checklist-run__answers [data-tone="ok"] strong {
-  color: var(--cf-success-text);
-}
-
-.checklist-run__answers [data-tone="attention"] .checklist-run__answer-icon,
-.checklist-run__answers [data-tone="attention"] strong {
-  color: var(--cf-attention-text);
-  background: var(--cf-attention-bg);
-}
-
-.checklist-run__answers [data-tone="warning"] .checklist-run__answer-icon,
-.checklist-run__answers [data-tone="warning"] strong {
-  color: var(--cf-warning-text);
-  background: var(--cf-warning-bg);
-}
-
-.checklist-run__answers [data-tone="attention"] strong,
-.checklist-run__answers [data-tone="warning"] strong {
-  border-radius: var(--cf-radius-sm);
-  padding: 3px 9px;
-  font-weight: 700;
-}
-
-.checklist-run__answers [data-tone="attention"] strong { box-shadow: inset 0 0 0 1px var(--cf-attention-border); }
-.checklist-run__answers [data-tone="warning"] strong { box-shadow: inset 0 0 0 1px var(--cf-warning-border); }
 
 .checklist-run__correct.button {
   min-height: 36px;
@@ -343,68 +477,203 @@
   order: 2;
 }
 
+.checklist-run__correction label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
 .checklist-run__correction .form-error {
   flex: 1 1 100%;
   margin: 0;
 }
 
-/* Phone: the answer sits under its task, "Correct" stays on the right. */
+/* ---------- Client report ---------- */
+.checklist-run .client-report-controls .button-row {
+  margin-top: 0;
+}
+
+/* ---------- A question that opens below its button ---------- */
+.checklist-run .completion-confirmation {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  scroll-margin-bottom: calc(var(--cf-tabbar, 0px) + var(--checklist-approval, 0px) + 16px);
+}
+
+.checklist-run .completion-confirmation :is(p, .button-row) {
+  margin: 0;
+}
+
+/* A whole paragraph, under a title that already has the weight. */
+#checklist-manager-actions .completion-confirmation p {
+  font-weight: 400;
+}
+
+.checklist-run .client-report-controls .completion-confirmation {
+  border-top: 1px solid var(--cf-divider);
+  padding-top: 14px;
+}
+
+/* The approval bar covers this much of the end of the screen. */
+.checklist-run:has(> .checklist-run__approval) {
+  --checklist-approval: 92px;
+}
+
+/* ---------- Approval: always within reach, below what is being reviewed ---------- */
+.checklist-run__approval {
+  position: sticky;
+  z-index: 5;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  border: 1px solid var(--cf-border-selected);
+  border-radius: var(--cf-radius-lg);
+  padding: 12px 18px;
+  background: var(--cf-surface-selected);
+  box-shadow: var(--cf-shadow-float);
+}
+
+.checklist-run__approval-text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.checklist-run__approval p {
+  margin: 0;
+  color: var(--cf-text-secondary);
+}
+
+.checklist-run__approval.is-confirming p {
+  color: var(--cf-text);
+  font-weight: 650;
+}
+
+.checklist-run__approval .button-row {
+  margin: 0;
+}
+
+.checklist-run__approval .form-error {
+  flex: 1 1 100%;
+  color: var(--cf-risk-text);
+}
+
+/* The button to the top would cover the approval. */
+.checklist-run__approval ~ .scroll-to-top-button {
+  bottom: 112px;
+}
+
+.checklist-run > .checklist-run__technical-details {
+  margin: 0;
+  border: 0;
+  padding: 0 2px;
+}
+
+.checklist-run__technical-details > summary {
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 600;
+}
+
+/* ---------- Phone ---------- */
 @media (max-width: 719px) {
-  .checklist-run__details,
-  .checklist-run__attention,
-  .checklist-run__section {
-    padding: 14px 16px;
+  .checklist-run__section { padding: 14px 16px; }
+  .checklist-run__answers-card { padding-bottom: 4px; }
+
+  .checklist-run__refresh.button {
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
   }
+
+  .checklist-run__refresh span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .checklist-run__status,
+  .checklist-run__status .status-badge,
+  .checklist-run__section .cf-block__subtitle,
+  .checklist-run__number { font-size: 0.875rem; }
+
+  .checklist-run__number {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding: 10px 11px;
+  }
+
+  .checklist-run__number .cf-icon { display: none; }
+  .checklist-run__number strong { font-size: clamp(1rem, 5.1vw, 1.25rem); white-space: nowrap; }
+
+  /* "2 to restock" already says that the room is answered. */
+  .checklist-run__room-note + .checklist-run__count.is-complete { display: none; }
 
   .checklist-run .detail-list.checklist-run__details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 16px;
   }
 
+  /* The answer sits under its task, "Correct" stays on the right. */
   .checklist-run__answers li {
     grid-template-columns: 24px minmax(0, 1fr) auto;
     font-size: 1rem;
   }
 
-  .checklist-run__answer-icon { grid-row: 1 / span 2; grid-column: 1; align-self: start; }
+  .checklist-run__answers .checklist-run__answer-icon { grid-row: 1 / span 2; grid-column: 1; align-self: start; }
   .checklist-run__answer-label { grid-row: 1; grid-column: 2; }
   .checklist-run__answers strong { grid-row: 2; grid-column: 2; justify-self: start; font-size: 0.875rem; }
   .checklist-run__correct.button { grid-row: 1 / span 2; grid-column: 3; font-size: 0.875rem; }
 }
 
-/* ---------- Photos ---------- */
-.checklist-run .photo-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(30%, 132px), 1fr));
-  gap: 8px;
-}
-
-/* ---------- Report and approval ---------- */
-.checklist-run__actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  align-items: start;
-  gap: 10px;
-  scroll-margin-top: 84px;
-}
-
-.checklist-run__actions:empty {
-  display: none;
-}
-
-.checklist-run__approval {
-  border-color: var(--cf-border-selected);
-  background: var(--cf-surface-selected);
-}
-
-.checklist-run__approval .completion-confirmation {
-  margin: 0;
+/* On a phone the approval is a bar on top of the tabs. */
+.cf-app--compact .checklist-run__approval {
+  bottom: var(--cf-tabbar);
+  margin: 0 -16px;
   border: 0;
-  padding: 0;
-  background: transparent;
+  border-top: 1px solid var(--cf-border);
+  border-radius: 0;
+  padding: 10px 16px;
+  background: var(--cf-surface);
+  box-shadow: none;
 }
 
-.checklist-run > .checklist-run__technical-details {
-  margin: 0;
-  border: 0;
-  padding: 4px 2px;
+.cf-app--compact .checklist-run__approval:not(.is-confirming) .checklist-run__approval-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cf-app--compact .checklist-run__approval ~ .scroll-to-top-button { display: none; }
+
+.cf-app--compact .checklist-run__approval .button-row,
+.cf-app--compact .checklist-run__approval .button--primary {
+  flex: 1 1 auto;
+}
+
+/* On paper every room is open, and nothing asks to be tapped. */
+@media print {
+  .checklist-run__approval,
+  .checklist-run__numbers,
+  .checklist-run__refresh,
+  .checklist-run__section-head .button { display: none; }
+
+  .checklist-run__room::details-content { content-visibility: visible; }
 }

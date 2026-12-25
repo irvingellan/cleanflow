@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanerPayRows } from "../pricing/cleanerPayRows.js";
 import { enrichPayoutAgreements, jobWithPayoutAgreementsInTransaction } from "./payoutAgreements.js";
+import { payoutShares } from "./payoutShares.js";
 
 const sdk = vi.hoisted(() => {
   const reference = (base, ...parts) => [base, ...parts].filter(Boolean).join("/");
@@ -104,6 +106,65 @@ describe("payout agreement reads", () => {
     expect(transaction.get.mock.calls.flat()).toEqual([root + "/assignments/aa", root + "/offers/a"]);
     transaction.get.mockResolvedValue(snap("aa", undefined));
     expect((await jobWithPayoutAgreementsInTransaction(transaction, ref, job, "a")).payoutAgreementsByCleaner).toEqual({ a: null });
+  });
+
+  it("reads an adjustment only from the cleaner's own active assignment, also inside the payout transaction", async () => {
+    const payAdjustment = { amountCents: 8800, byUid: "manager" };
+    const adjustments = async () => (await enrichPayoutAgreements([job], { organizationId: "org" }))[0].payoutAdjustmentsByCleaner;
+    db.set(root + "/assignments/aa", assignment("aa", { cleanerId: "a", source: "MANAGER_DIRECT", payAdjustment }));
+    db.set(root + "/assignments/bb", assignment("bb", { cleanerId: "b", source: "MANAGER_DIRECT", payAdjustment: { amountCents: 0 } }));
+    await expect(adjustments()).resolves.toEqual({ a: 8800 });
+    const changed = assignment("aa", { cleanerId: "a", source: "MANAGER_DIRECT", payAdjustment: { amountCents: 9900 } });
+    const ref = { path: root, parent: { parent: { id: "org" } } };
+    const inside = await jobWithPayoutAgreementsInTransaction({ get: vi.fn(async () => changed) }, ref, job, "a");
+    expect(inside.payoutAdjustmentsByCleaner).toEqual({ a: 9900 });
+    db.set(root + "/assignments/aa", assignment("aa", { cleanerId: "a", organizationId: "other", payAdjustment }));
+    await expect(adjustments()).resolves.toEqual({});
+  });
+
+  const approved = { approvedWork: { minutes: 125, approvedByUid: "manager", approvedAt: 1 }, payoutCents: 5000 };
+  const replacement = { status: "SELECTED", offerKind: "MANUAL_REPLACEMENT", replacementOfferId: "offer", replacementAssignmentId: "aa", offeredCompensation: 77 };
+  it.each([
+    ["the Job split", { source: "MANAGER_DIRECT" }, null, {}, 10000],
+    ["a direct snapshot", { source: "MANAGER_DIRECT", paySnapshot: { offeredCompensation: 61.25 } }, null, {}, 6125],
+    ["an empty direct snapshot", { source: "MANAGER_DIRECT", paySnapshot: null }, null, {}, null],
+    ["a direct assignment that also names an offer", { source: "MANAGER_DIRECT", sourceOfferId: "offer" }, { offeredCompensation: 50 }, {}, null],
+    ["an accepted offer", { source: "OFFER", sourceOfferId: "offer" }, { offeredCompensation: 61.25 }, {}, 6125],
+    ["an offer without an amount", { source: "OFFER", sourceOfferId: "offer" }, { offeredCompensation: null }, {}, null, true],
+    ["a house total shared by the team", { source: "OFFER", sourceOfferId: "offer" },
+      { offeredCompensation: 33.33, offeredFirstSlotExtraCents: 1, fixedHousePay: { totalCents: 10000, teamSize: 3 } }, {}, 5000],
+    ["a house total that does not add up", { source: "OFFER", sourceOfferId: "offer" },
+      { offeredCompensation: 12, fixedHousePay: { totalCents: 10000, teamSize: 3 } }, {}, null],
+    ["a missing offer", { source: "OFFER", sourceOfferId: "offer" }, null, {}, null],
+    ["another cleaner's offer", { source: "OFFER", sourceOfferId: "offer" }, { cleanerId: "b", offeredCompensation: 50 }, {}, null],
+    ["a declined offer", { source: "OFFER", sourceOfferId: "offer" }, { status: "DECLINED", offeredCompensation: 50 }, {}, null],
+    ["a withdrawn offer", { source: "OFFER", sourceOfferId: "offer" }, { revokedAt: 1, offeredCompensation: 50 }, {}, null],
+    ["an offer the manager decided on", { source: "OFFER", sourceOfferId: "offer" }, { managerDecision: "DECLINED", offeredCompensation: 50 }, {}, null],
+    ["another service's offer", { source: "OFFER", sourceOfferId: "offer" }, { jobId: "other", offeredCompensation: 50 }, {}, null],
+    ["a matching replacement", { source: "OFFER", sourceOfferId: "offer", replacementOfferId: "offer" }, replacement, {}, 7700],
+    ["a replacement for another assignment", { source: "OFFER", sourceOfferId: "offer", replacementOfferId: "offer" },
+      { ...replacement, replacementAssignmentId: "other" }, {}, null],
+    ["a replacement offer on a normal assignment", { source: "OFFER", sourceOfferId: "offer" }, replacement, {}, null],
+    ["an unknown source", { source: "IMPORTED", sourceOfferId: "offer" }, { offeredCompensation: 50 }, {}, null],
+    ["no source and no offer", {}, null, {}, null],
+    ["approved hours at the Job rate", { source: "MANAGER_DIRECT", ...approved }, null, { pay: { mode: "HOURLY", rateCents: 2400 } }, 5000],
+    ["hours without approval", { source: "MANAGER_DIRECT", payoutCents: 5000 }, null, { pay: { mode: "HOURLY", rateCents: 2400 } }, null],
+    ["an agreed hourly rate", { source: "OFFER", sourceOfferId: "offer", ...approved }, { offeredPay: { mode: "HOURLY", rateCents: 2400 } }, {}, 5000],
+  ])("the service page and payouts agree, with and without an adjustment: %s", async (_name, fields, offer, jobFields, expected, usable = expected !== null) => {
+    const record = { ...job, assignedCleanerIds: ["a", "b"], ...jobFields };
+    const offerRecord = offer && { cleanerId: "a", status: "ACCEPTED", ...offer };
+    if (offerRecord) db.set(root + "/offers/offer", snap("offer", offerRecord));
+    for (const payAdjustment of [undefined, { amountCents: 8888 }]) {
+      const own = { cleanerId: "a", ...fields, ...(payAdjustment && { payAdjustment }) };
+      db.set(root + "/assignments/aa", assignment("aa", own));
+      const [enriched] = await enrichPayoutAgreements([record], { organizationId: "org" });
+      const payout = payoutShares(enriched).find(share => share.cleanerId === "a").cents;
+      const [row] = cleanerPayRows({ job: record, roster: ["a"], assignments: [{ id: "aa", ...own }],
+        offers: offerRecord ? [{ id: "offer", ...offerRecord }] : [] });
+      expect(row.pay.cents).toBe(payout);
+      // Verified terms accept an adjustment even without an amount. Everything else still pays nothing.
+      expect(payout).toBe(payAdjustment && usable ? 8888 : expected);
+    }
   });
 
   it("rejects ambiguous active assignments and skips irrelevant or foreign jobs", async () => {

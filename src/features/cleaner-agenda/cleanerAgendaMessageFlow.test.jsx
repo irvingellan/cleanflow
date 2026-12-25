@@ -74,18 +74,19 @@ async function refresh() {
 
 describe("cleaner agenda message revisions", () => {
   it.each([
-    ["pt", "Olá, Example Cleaner!", "Pós-obra", "Reagendado"],
-    ["en", "Hi Example Cleaner!", "Post-construction", "Rescheduled"],
-    ["es", "¡Hola, Example Cleaner!", "Limpieza posobra", "Reprogramado"],
-  ])("uses the cleaner's %s language for the service type and verified reschedule", async (language, greeting, type, changed) => {
+    ["pt", "Olá, Example Cleaner!", "Pós-obra", "Reagendado", "14:00"],
+    ["en", "Hi Example Cleaner!", "Post-construction", "Rescheduled", "2:00 PM"],
+    ["es", "¡Hola, Example Cleaner!", "Limpieza posobra", "Reprogramado", "2:00 p.m."],
+  ])("uses the cleaner's %s language for the service type, the time and a verified reschedule", async (language, greeting, type, changed, time) => {
     preferredLanguage = language;
     entries[0].scheduleRevision = 2;
+    entries[0].scheduledStart = "14:00";
     render(application());
     const message = draft(await group());
     expect(message).toContain(greeting);
     expect(message).toContain(type);
     expect(message).toContain(changed);
-    expect(message).toContain("10:00");
+    expect(message.match(/\b\d{1,2}:00(?:\s[ap]\.?m\.?)?/gi).map((found) => found.replace(/\s/, " "))).toEqual([time, time]);
     expect(message).not.toContain("→");
   });
 
@@ -104,13 +105,13 @@ describe("cleaner agenda message revisions", () => {
     entries[0].scheduledStart = "11:00";
     const article = await refresh();
     const message = draft(article);
-    expect(message).toContain("10:00 → 11:00");
+    expect(message).toContain("10:00\u00a0AM → 11:00\u00a0AM");
     await copyAgenda(article);
     expect(writeText.mock.lastCall[0]).toBe(message);
     expect(draft(article)).toBe(message);
     const refreshed = draft(await refresh());
     expect(refreshed).toContain("11:00");
-    expect(refreshed).not.toContain("10:00 → 11:00");
+    expect(refreshed).not.toContain("10:00\u00a0AM → 11:00\u00a0AM");
   });
 
   it("retains the copied baseline while navigating away and back", async () => {
@@ -120,7 +121,7 @@ describe("cleaner agenda message revisions", () => {
     entries[0].scheduledStart = "11:00";
     entries[0].scheduleRevision = 1;
     rerender(application());
-    expect(draft(await group())).toContain("10:00 → 11:00");
+    expect(draft(await group())).toContain("10:00\u00a0AM → 11:00\u00a0AM");
   });
 
   it("does not reuse another cleaner's copy for the same job", async () => {
@@ -154,7 +155,7 @@ describe("cleaner agenda message revisions", () => {
     entries[0].scheduledStart = "";
     entries[0].scheduleRevision = 1;
     const message = draft(await refresh());
-    expect(message).toContain(`${dateText(new Date(`${originalDate}T00:00:00`))} · 10:00 →`);
+    expect(message).toContain(`${dateText(new Date(`${originalDate}T00:00:00`))} · 10:00\u00a0AM →`);
     expect(message).toContain(`${dateText(nextDate)} · No time`);
   });
 
@@ -182,7 +183,7 @@ describe("cleaner agenda message revisions", () => {
     entries[1].scheduledStart = "15:00";
     fireEvent.click(screen.getByRole("button", { name: "Clear filters", exact: true }));
     const message = draft(await refresh());
-    expect(message).toContain("14:00 → 15:00");
+    expect(message).toContain("2:00\u00a0PM → 3:00\u00a0PM");
     expect(message).toContain("Example Garden House");
   });
 });

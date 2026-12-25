@@ -1,6 +1,7 @@
 import { ClientDetail } from "../../clients/ClientDetail.jsx";
 import { ClientDirectory } from "../../clients/ClientDirectory.jsx";
 import { ClientForm } from "../../clients/ClientForm.jsx";
+import { PullToRefresh } from "../PullToRefresh.jsx";
 
 /** The client screens of the manager application: list, detail, edit and create. */
 export function ClientViews({
@@ -8,6 +9,10 @@ export function ClientViews({
   clients,
   isLoadingClients,
   hasClientsError,
+  isRefreshingClients,
+  retryClients,
+  properties,
+  recordServices,
   showNewClient,
   openClient,
   canManageExcludedRecords,
@@ -29,18 +34,23 @@ export function ClientViews({
   restoreClientRecord,
   showJobsForClient,
   setView,
+  isStillOpen,
   saveClientEdit,
   saveClient,
 }) {
   return (
     <>
+      {view === "client-list" && <PullToRefresh onRefresh={() => { retryClients(); recordServices.refresh(); }} isRefreshing={isRefreshingClients} />}
       {view === "client-list" && (
         <ClientDirectory
           clients={clients}
           isLoading={isLoadingClients}
           hasError={hasClientsError}
+          onRetry={retryClients}
           onCreate={showNewClient}
           onSelect={openClient}
+          properties={properties}
+          services={recordServices.services}
           canManageExcluded={canManageExcludedRecords}
           showExcluded={showExcludedRecords}
           onToggleExcluded={() => setShowExcludedRecords((current) => !current)}
@@ -64,7 +74,7 @@ export function ClientViews({
             saveClientDataProvenance(selectedClient, dataProvenance)
           }
           canRestore={canManageExcludedRecords}
-          onArchive={async () => { await archiveClientRecord(selectedClient); showClients(); }}
+          onArchive={async () => { await archiveClientRecord(selectedClient); if (isStillOpen()) showClients(); }}
           onRestore={() => restoreClientRecord(selectedClient)}
           onViewAllUpcoming={() => showJobsForClient(selectedClient)}
         />
@@ -83,7 +93,7 @@ export function ClientViews({
           onBack={showClients}
           onSaved={async (values) => {
             await saveClient(values);
-            setView("client-list");
+            if (isStillOpen()) setView("client-list");
           }}
         />
       )}

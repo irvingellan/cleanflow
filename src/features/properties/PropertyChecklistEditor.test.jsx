@@ -8,12 +8,22 @@ beforeEach(() => localStorage.setItem("cleanflow-language", "en"));
 const renderIn = (node) => render(<TranslationProvider>{node}</TranslationProvider>);
 
 describe("FB07 property checklist editor", () => {
+  it.each([
+    ["en", [{ id: "bed-stains", hidden: true }], /^\d+ items · 1 change to the standard checklist$/],
+    ["pt", [{ id: "bed-stains", hidden: true }, { id: "bed-remake", label: "Refazer" }], /^\d+ itens · 2 alterações no checklist padrão$/],
+    ["es", [], /^\d+ ítems · igual al checklist estándar$/],
+  ])("sums up how the house differs from the standard checklist (%s)", (language, itemOverrides, summary) => {
+    localStorage.setItem("cleanflow-language", language);
+    renderIn(<PropertyChecklistEditor property={{ id: "p", checklistSettings: { itemOverrides } }} onSave={vi.fn()} />);
+    expect(screen.getByText(summary)).toBeVisible();
+  });
+
   it("renames, removes, makes optional, adds items and photos, previews, and saves a template", async () => {
     const onSave = vi.fn(async () => {});
     renderIn(<PropertyChecklistEditor property={{ id: "p", checklistSettings: {} }} onSave={onSave} />);
-    expect(screen.getByText(/0 change\(s\) from the standard checklist/)).toBeVisible();
+    expect(screen.getByText(/^\d+ items · same as the standard checklist$/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Edit checklist" }));
-    expect(screen.getByText(/To update a service whose checklist has not been started, create a new cleaner link/)).toBeVisible();
+    expect(screen.getByText(/To update a job whose checklist has not been started, create a new cleaner link/)).toBeVisible();
     fireEvent.click(screen.getByText("Bedrooms & linens"));
     const bedrooms = screen.getByRole("group", { name: "Bedrooms & linens" });
     const [first] = within(bedrooms).getAllByRole("textbox", { name: "Item text" });

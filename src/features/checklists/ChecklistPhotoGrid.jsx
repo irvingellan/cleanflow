@@ -105,6 +105,7 @@ function PhotoTile({ item, entry, request, onOpen, label, translate, hidden }) {
 /** Saved checklist photos as a grid with a full-screen viewer. */
 export function ChecklistPhotoGrid({ jobId, evidence, loadEvidence, translate, isHidden, onToggleReport, requirementLabel }) {
   const { entries, request } = useChecklistPhotoLoader(jobId, loadEvidence);
+  const gridRef = useRef(null);
   const [openIndex, setOpenIndex] = useState(null);
   const getSrc = useCallback((index) => {
     const item = evidence[index];
@@ -116,11 +117,12 @@ export function ChecklistPhotoGrid({ jobId, evidence, loadEvidence, translate, i
     return item ? entries[entryKey(item, "thumbnail")]?.url || null : null;
   }, [entries, evidence]);
   const onNeed = useCallback((index) => request(evidence[index], { first: true, variant: "full" }), [evidence, request]);
+  const getOrigin = useCallback((index) => gridRef.current?.children[index]?.querySelector("img"), []);
   const close = useCallback(() => setOpenIndex(null), []);
 
   return (
     <>
-      <ul className="photo-grid">
+      <ul className="photo-grid" ref={gridRef}>
         {evidence.map((item, index) => (
           <li key={evidenceKey(item)}>
             <PhotoTile item={item} entry={entries[entryKey(item, "thumbnail")]} request={request} translate={translate}
@@ -135,6 +137,7 @@ export function ChecklistPhotoGrid({ jobId, evidence, loadEvidence, translate, i
           index={openIndex}
           getSrc={getSrc}
           getPlaceholderSrc={getPlaceholderSrc}
+          getOrigin={getOrigin}
           onNeed={onNeed}
           onIndexChange={setOpenIndex}
           onClose={close}

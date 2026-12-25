@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fixedCleanerShares as serverShares, resolveJobPricing as serverPricing } from "../../../functions/src/pricingModel.js";
 import { fixedCleanerShares, resolveJobPricing } from "./pricingModel.js";
-import { formatPricingRate } from "./pricingMessages.js";
+import { formatPrice } from "../../lib/presentation.js";
+import { formatPricingRate, pricingMessage } from "./pricingMessages.js";
 
 const property = {
   defaultClientPrice: 250, defaultCleanerPrice: 125,
@@ -123,4 +124,9 @@ it("formats each supported language, keeping a known zero distinct from a missin
     expect(formatPricingRate(fixed(0), language)).toContain("0");
     expect(formatPricingRate(resolveJobPricing({}).cleaner, language)).not.toMatch(/\d/);
   }
+});
+
+it.each(["en", "pt", "es"])("names the largest amount like every other amount in %s", (language) => {
+  const largest = formatPrice(100000).replace(".00", "");
+  expect(pricingMessage(language, "invalid")).toContain(largest);
 });

@@ -9,14 +9,14 @@ function localDateKey(daysFromToday) {
   return date.toISOString().slice(0, 10);
 }
 
-function DashboardHarness({ dashboardData }) {
+function DashboardHarness({ dashboardData, isLoading = false, hasError = false }) {
   const { translate } = useTranslation();
 
   return (
     <Dashboard
       dashboardData={dashboardData}
-      isLoading={false}
-      hasError={false}
+      isLoading={isLoading}
+      hasError={hasError}
       translate={translate}
       onRefresh={() => {}}
       onOpenJob={() => {}}
@@ -194,6 +194,33 @@ describe("Dashboard near-term cleaner attention", () => {
   });
 });
 
+describe("refreshing", () => {
+  const show = (props) => {
+    window.localStorage.setItem("cleanflow-language", "en");
+    render(<TranslationProvider><DashboardHarness {...props} /></TranslationProvider>);
+  };
+  const loaded = { counts: { today: 7 } };
+
+  it("asks to wait only before the first load", () => {
+    show({ isLoading: true, dashboardData: null });
+    expect(screen.getByRole("status")).toHaveTextContent("Loading dashboard…");
+    expect(screen.queryByRole("heading", { name: "Operations dashboard" })).toBeNull();
+  });
+
+  it("keeps the loaded information on screen and marks the refresh button as busy", () => {
+    show({ isLoading: true, dashboardData: loaded });
+    expect(screen.queryByText("Loading dashboard…")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Today/ })).toHaveTextContent("7");
+    expect(screen.getByRole("button", { name: "Refresh dashboard" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("keeps the loaded information and says so when it cannot refresh", () => {
+    show({ hasError: true, dashboardData: loaded });
+    expect(screen.getByRole("alert")).toHaveTextContent("Unable to refresh. This is the last information loaded.");
+    expect(screen.getByRole("button", { name: /^Today/ })).toHaveTextContent("7");
+  });
+});
+
 describe("assignment horizon", () => {
   it("keeps far services out of Needs attention, sums them in one planning line and keeps the count calm", () => {
     const onShowJobsWithFilter = vi.fn();
@@ -212,9 +239,86 @@ describe("assignment horizon", () => {
     localStorage.setItem("cleanflow-language", "en");
     render(<TranslationProvider><Harness /></TranslationProvider>);
     expect(screen.queryByText("Far house")).not.toBeInTheDocument();
-    const line = screen.getByRole("button", { name: /9 services without a cleaner after/ });
+    const line = screen.getByRole("button", { name: /9 jobs without a cleaner after/ });
     fireEvent.click(line);
     expect(onShowJobsWithFilter).toHaveBeenCalledWith("needs-assignment");
     expect(document.querySelector(".summary-card--warning")).toBeNull();
+  });
+});
+
+describe("days on Home", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 23, 12)); // a Wednesday
+    window.localStorage.setItem("cleanflow-language", "en");
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const show = (dashboardData) => render(
+    <TranslationProvider><DashboardHarness dashboardData={dashboardData} /></TranslationProvider>,
+  );
+
+  it("names each upcoming day with its date and how many jobs it has", () => {
+    const job = { propertyName: "Seaside House", operationalStatus: "UNASSIGNED" };
+    show({ next48HoursJobs: [
+      { ...job, id: "a", scheduledDate: "2026-12-23" },
+      { ...job, id: "b", scheduledDate: "2026-12-23" },
+      { ...job, id: "c", scheduledDate: "2026-12-25" },
+    ] });
+    expect(within(screen.getByRole("region", { name: "Today" })).getByRole("heading"))
+      .toHaveTextContent(/^Today Wednesday, December 23 2 jobs$/);
+    expect(screen.getByRole("heading", { name: "Friday December 25 1 job" })).toBeVisible();
+  });
+
+  it.each([["en", "1:30 PM", "PM"], ["pt", "13:30", undefined], ["es", "1:30 p.m.", "p.m."]])("writes the time of each service the way a reader of %s does", (language, time, period) => {
+    window.localStorage.setItem("cleanflow-language", language);
+    const job = { id: "a", propertyName: "Seaside House", operationalStatus: "UNASSIGNED", scheduledDate: "2026-12-23", scheduledStart: "13:30" };
+    const { container } = show({ next48HoursJobs: [job, { ...job, id: "b", scheduledStart: "" }], attentionJobs: [job] });
+    const plain = (element) => element.textContent.replace(/\s/g, " ");
+    const [first, second] = container.querySelectorAll(".cf-timeline__time");
+    expect(plain(first)).toBe(time);
+    expect(first.querySelector("small")?.textContent).toBe(period);
+    expect(plain(second)).toBe("—");
+    expect(plain(container.querySelector(".cf-queue-row__when"))).toContain(` · ${time} · `);
+  });
+
+  it("names who has each service, and says as a status whether the reminder went out", () => {
+    window.localStorage.setItem("cleanflow-language", "en");
+    const job = { propertyName: "Seaside House", scheduledDate: "2026-12-23", scheduledStart: "13:30", scheduleRevision: 1 };
+    const assigned = { ...job, operationalStatus: "ASSIGNED", assignedCleanerId: "ana", assignedCleanerName: "Ana Souza", schemaVersion: 2, assignedCleanerIds: ["ana"] };
+    const { container } = show({ next48HoursJobs: [
+      { ...job, id: "a", operationalStatus: "UNASSIGNED" }, { ...job, id: "b", operationalStatus: "OFFERED" },
+      { ...assigned, id: "c" }, { ...assigned, id: "d", cleanerReminders: { ana: { scheduleRevision: 1 } } },
+    ] });
+    const rows = [...container.querySelectorAll(".cf-timeline__row")];
+    const text = (selector) => rows.map((row) => row.querySelector(selector)?.textContent);
+    expect(text(".dashboard-next-item__cleaner").slice(0, 2)).toEqual([undefined, "No cleaner yet"]);
+    expect(text(".dashboard-next-item__reminder")).toEqual([undefined, undefined, "Reminder pending", "Reminder sent"]);
+  });
+
+  it("writes the date of a finished job once, and both dates when it was finished on another day", () => {
+    const finishedAt = (...when) => ({ toDate: () => new Date(2026, 11, ...when) });
+    show({ recentlyCompletedJobs: [
+      { id: "same", propertyName: "Seaside House", scheduledDate: "2026-12-22", completedAt: finishedAt(22, 15, 5) },
+      { id: "later", propertyName: "Garden Flat", scheduledDate: "2026-12-20", completedAt: finishedAt(21, 9, 30) },
+      { id: "unknown", propertyName: "Hill Cabin", scheduledDate: "2026-12-19" },
+    ] });
+    const row = (name) => screen.getByRole("button", { name: new RegExp(name) });
+    expect(row("Seaside House").textContent.match(/Dec 22, 2026/g)).toHaveLength(1);
+    expect(row("Seaside House")).toHaveTextContent(/3:05\sPM/);
+    expect(row("Garden Flat")).toHaveTextContent("Dec 20, 2026");
+    expect(row("Garden Flat")).toHaveTextContent(/Dec 21, 2026, 9:30\sAM/);
+    expect(row("Hill Cabin")).toHaveTextContent("Completion time unavailable");
+  });
+
+  it("marks today in the week and draws no bar for a day without jobs", () => {
+    show({ weeklySummary: { scheduled: 3, dailyLoad: [
+      { date: "2026-12-22", count: 0 }, { date: "2026-12-23", count: 3 }, { date: "2026-12-24", count: 1 },
+    ] } });
+    const week = document.querySelector(".dashboard-week--end");
+    const today = week.querySelector('[aria-current="date"]');
+    expect(today).toHaveTextContent("Wed");
+    expect(week.querySelectorAll('[aria-current="date"]')).toHaveLength(1);
+    expect([...week.querySelectorAll(".dashboard-week__bar")].map((bar) => bar.childElementCount)).toEqual([0, 1, 1]);
   });
 });

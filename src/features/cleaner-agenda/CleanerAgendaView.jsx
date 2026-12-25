@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "../../components/Icon.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { PhoneFold } from "../../components/PhoneFold.jsx";
 import { BackButton, StateCard } from "../../components/UiPrimitives.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate, formatPrice, formatShortWeekday } from "../../lib/presentation.js";
+import { formatDate, formatDateRange, formatOperationalStatus, formatPrice, formatServiceTime, formatShortWeekday } from "../../lib/presentation.js";
 import { buildWhatsAppHandoffUrl } from "../jobs/whatsappHandoff.js";
 import { previousServiceWeek, servicePeriod, shiftServiceWeek } from "../weekly-close/weeklyCloseModel.js";
 import { agendaFilterOptions, agendaMessage, agendaScheduleKey, buildCleanerAgenda } from "./cleanerAgendaModel.js";
-import { agendaStatus, agendaText, cleanerMessageCopy, supportedAgendaLanguage } from "./cleanerAgendaMessages.js";
+import { agendaText, cleanerMessageCopy, supportedAgendaLanguage } from "./cleanerAgendaMessages.js";
 import { loadCleanerAgenda } from "./cleanerAgendaService.js";
 import "./cleanerAgenda.css";
 
@@ -64,7 +67,7 @@ function ServiceRow({ entry, language, translate, t, onOpen, children }) {
     <li className="cleaner-agenda__row">
       <span className="cleaner-agenda__when">
         <strong>{formatShortWeekday(entry.date, language)} {shortDate(entry.date, language)}</strong>
-        <small>{entry.start || t("noTime")}</small>
+        <small>{formatServiceTime(entry.start, language) ?? t("noTime")}</small>
       </span>
       <span className="cleaner-agenda__where">
         <strong>{entry.propertyName || t("unnamedProperty")}</strong>
@@ -73,7 +76,8 @@ function ServiceRow({ entry, language, translate, t, onOpen, children }) {
       <span className="cleaner-agenda__extra">{children}</span>
       <button className="button button--small cleaner-agenda__open" type="button"
         onClick={() => onOpen(entry.jobId)} aria-label={`${t("openService")}: ${entry.propertyName || t("unnamedProperty")}, ${formatDate(entry.date, translate, language)}`}>
-        {t("openService")}
+        <span className="cleaner-agenda__open-text">{t("openService")}</span>
+        <Icon name="chevronR" size={18} />
       </button>
     </li>
   );
@@ -139,7 +143,8 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
   const model = useMemo(() => (loaded?.source && (activePropertyId || activeClientId)
     ? { ...loaded, ...buildCleanerAgenda({ ...loaded.source, filters: { propertyId: activePropertyId, clientId: activeClientId } }) }
     : loaded), [loaded, activePropertyId, activeClientId]);
-  const hasFilters = Boolean(activePropertyId || activeClientId || cleanerId);
+  // Services without a cleaner are never narrowed by the cleaner chosen in the other lists.
+  const filterCount = [activePropertyId, activeClientId, tab !== "unassigned" && cleanerId].filter(Boolean).length;
   const clearFilters = () => { setPropertyId(""); setClientId(""); setCleanerId(""); };
   const groups = tab === "completed" ? model?.completed : model?.schedule;
   const cleanerOptions = useMemo(() => {
@@ -150,7 +155,7 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
     return [...seen.entries()];
   }, [loaded]);
   const visibleGroups = (groups || []).filter((group) => !cleanerId || group.cleanerId === cleanerId);
-  const money = (amount) => formatPrice(amount, translate, language);
+  const money = (amount) => formatPrice(amount, translate);
   const openService = (jobId) => {
     const job = model?.jobsById?.get(jobId);
     if (job) onOpenJob(job);
@@ -159,6 +164,7 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
     event.preventDefault();
     try { applyPeriod(servicePeriod(dates)); } catch { setInvalidDates(true); }
   };
+  const weeks = [[t("lastWeek"), previousServiceWeek()], [t("thisWeek"), thisWeek()], [t("nextWeek"), shiftServiceWeek(thisWeek().start, 1)]];
   const tabs = [["schedule", t("tabSchedule")], ["unassigned", t("tabUnassigned")], ["completed", t("tabCompleted")]];
 
   return (
@@ -168,30 +174,33 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
         <div>
           <h2 id="cleaner-agenda-title" className="panel__title">{t("title")}</h2>
           <p className="period-page__dates">
-            <strong>{formatDate(period.start, translate, language)} – {formatDate(period.end, translate, language)}</strong>
-            <span>{t("readOnly")}</span>
+            <strong>{formatDateRange(period.start, period.end, language)}</strong>
+            <span className="period-page__aside">{t("readOnly")}</span>
           </p>
         </div>
         <button className="button button--secondary" type="button" disabled={isLoading}
           onClick={() => setRefreshKey((key) => key + 1)}>{t("refresh")}</button>
       </header>
-      <p className="period-page__note">{t("intro")}</p>
+      <p className="period-page__note period-page__aside">{t("intro")}</p>
 
       <form className="period-page__card period-page__period" onSubmit={submitDates} noValidate>
-        <div className="period-page__weeks">
-          <button className="button button--secondary" type="button" onClick={() => applyPeriod(previousServiceWeek())}>{t("lastWeek")}</button>
-          <button className="button button--secondary" type="button" onClick={() => applyPeriod(thisWeek())}>{t("thisWeek")}</button>
-          <button className="button button--secondary" type="button" onClick={() => applyPeriod(shiftServiceWeek(thisWeek().start, 1))}>{t("nextWeek")}</button>
+        <div className="cf-segmented period-page__weeks" role="group" aria-label={t("week")}>
+          {weeks.map(([label, week]) => (
+            <button key={label} type="button" aria-pressed={period.start === week.start && period.end === week.end}
+              onClick={() => applyPeriod(week)}>{label}</button>
+          ))}
         </div>
-        <label>{t("start")}
-          <input id="cleaner-agenda-start" type="date" value={dates.start} aria-invalid={invalidDates}
-            onChange={(event) => { const start = event.target.value; setDates((old) => ({ ...old, start })); setInvalidDates(false); }} />
-        </label>
-        <label>{t("end")}
-          <input id="cleaner-agenda-end" type="date" value={dates.end} aria-invalid={invalidDates}
-            onChange={(event) => { const end = event.target.value; setDates((old) => ({ ...old, end })); setInvalidDates(false); }} />
-        </label>
-        <button className="button button--secondary" type="submit">{t("apply")}</button>
+        <PhoneFold label={t("chooseDates")} className="period-page__dates-fields">
+          <label>{t("start")}
+            <input id="cleaner-agenda-start" type="date" value={dates.start} aria-invalid={invalidDates}
+              onChange={(event) => { const start = event.target.value; setDates((old) => ({ ...old, start })); setInvalidDates(false); }} />
+          </label>
+          <label>{t("end")}
+            <input id="cleaner-agenda-end" type="date" value={dates.end} aria-invalid={invalidDates}
+              onChange={(event) => { const end = event.target.value; setDates((old) => ({ ...old, end })); setInvalidDates(false); }} />
+          </label>
+          <button className="button button--secondary" type="submit">{t("apply")}</button>
+        </PhoneFold>
       </form>
       {invalidDates && <StateCard message={t("invalidPeriod")} status="alert" isError />}
 
@@ -209,14 +218,14 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
         ))}
       </div>
 
-      {isLoading && <StateCard message={t("loading")} status="status" />}
+      {isLoading && <LoadingList message={t("loading")} rows={3} />}
       {hasError && <StateCard message={t("error")} status="alert" isError />}
       {model && !isLoading && !hasError && <>
         {model.coverage?.truncated && <p role="status" className="weekly-close-attention">{t("partial", { limit: model.coverage.limit })}</p>}
 
         {(filterOptions.properties.length > 1 || filterOptions.clients.length > 1
           || (tab !== "unassigned" && cleanerOptions.length > 1)) && (
-          <div className="period-page__card period-page__filters">
+          <PhoneFold label={filterCount > 0 ? `${t("filters")} (${filterCount})` : t("filters")} className="period-page__card period-page__filters">
             {filterOptions.clients.length > 1 && <label>{t("client")}
               <select id="cleaner-agenda-client" value={activeClientId} onChange={(event) => setClientId(event.target.value)}>
                 <option value="">{t("allClients")}</option>
@@ -235,11 +244,9 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
                 {cleanerOptions.map(([id, name]) => <option key={id} value={id}>{name || t("unnamedCleaner")}</option>)}
               </select>
             </label>}
-            {hasFilters && <button className="button button--secondary button--small" type="button" onClick={clearFilters}>{t("clearFilters")}</button>}
-          </div>
+            {filterCount > 0 && <button className="button button--secondary button--small" type="button" onClick={clearFilters}>{t("clearFilters")}</button>}
+          </PhoneFold>
         )}
-
-        {tab === "schedule" && <p className="period-page__note">{t("privacy")}</p>}
 
         {tab === "unassigned" && (model.unassigned.length === 0
           ? <StateCard message={t("emptyUnassigned")} status="status" />
@@ -247,7 +254,7 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
             {model.unassigned.map((entry) => (
               <ServiceRow key={entry.jobId} entry={entry} language={language} translate={translate} t={t} onOpen={openService}>
                 {/* A partly filled team still needs someone here, so it is not shown as confirmed. */}
-                <span className="cleaner-agenda__badge" data-stage={entry.status === "ASSIGNED" ? undefined : entry.status}>{agendaStatus(language, entry.status)}</span>
+                <span className="cleaner-agenda__badge" data-stage={entry.status === "ASSIGNED" ? undefined : entry.status}>{formatOperationalStatus(entry.status, translate)}</span>
                 {entry.required > 1 && <small className="cleaner-agenda__warning">{t("spots", { filled: entry.filled, required: entry.required })}
                   {entry.cleanerNames.length > 0 && ` · ${entry.cleanerNames.join(", ")}`}</small>}
               </ServiceRow>
@@ -274,7 +281,7 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
                 <ul className="cleaner-agenda__rows">
                   {group.rows.map((entry) => (
                     <ServiceRow key={entry.jobId} entry={entry} language={language} translate={translate} t={t} onOpen={openService}>
-                      {tab === "schedule" && <span className="cleaner-agenda__badge" data-stage={entry.status}>{agendaStatus(language, entry.status)}</span>}
+                      {tab === "schedule" && <span className="cleaner-agenda__badge" data-stage={entry.status}>{formatOperationalStatus(entry.status, translate)}</span>}
                       {tab === "completed" && (entry.payout === null
                         ? <small>{t("payoutUnknown")}</small>
                         : <strong className="cleaner-agenda__payout">{entry.paid && `${t("paid")} · `}{money(entry.payout)}</strong>)}
@@ -284,6 +291,8 @@ export function CleanerAgendaView({ onBack, onOpenJob, copiedSchedules: sessionS
               </article>
             ))}
           </div>)}
+
+        {tab === "schedule" && <p className="period-page__note">{t("privacy")}</p>}
       </>}
       <ScrollToTopButton />
     </section>

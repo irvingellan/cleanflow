@@ -161,12 +161,21 @@ describe("serviceLifecyclePresentation", () => {
 
   it.each(["NONE", "ACTIVE", "STALE", "REVOKED", "EXPIRED", "UNAVAILABLE"])("uses authoritative capability state %s without recalculating revision or expiry", (state) => {
     const model = serviceLifecyclePresentation({
-      job: { operationalStatus: "COMPLETED", checklistContextRevision: 99 }, checklistRun: draft,
+      job: { operationalStatus: "IN_PROGRESS", checklistContextRevision: 99 }, checklistRun: draft,
       capability: { state, contextRevision: 0, expiresAt: "2000-01-01T00:00:00.000Z" },
     });
     expect(model.checklist.capabilityState).toBe(state);
     expect(model.checklist.capabilityKey).toBe(`lifecycle.link.${state}`);
   });
+
+  // The link of a service that ended always comes back as STALE: nothing to do about it.
+  it.each([{ operationalStatus: "COMPLETED" }, { operationalStatus: "ASSIGNED", archivedAt: "2026-10-03" }])(
+    "says that the link closed with the service, without asking for attention, for %j", (job) => {
+      const model = serviceLifecyclePresentation({ job, checklistRun: { ...draft, status: "COMPLETED" }, capability: { state: "STALE" } });
+      expect(model.attention).toEqual([]);
+      expect(model.checklist).toMatchObject({ capabilityState: "STALE", capabilityKey: "lifecycle.link.CLOSED" });
+    },
+  );
 
   it("masks failed/loading capability states instead of showing an initial NONE or cached ACTIVE as proof", () => {
     expect(serviceLifecyclePresentation({ capability: { state: "NONE" }, capabilityLoading: true }).checklist.capabilityState).toBe("LOADING");

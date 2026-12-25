@@ -1,5 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { formatDate, formatServiceTime, removedServiceLabel } from "../../lib/presentation.js";
+import { WorkedTimeForm } from "../pricing/WorkedTimeForm.jsx";
+import { workedTimeMessages } from "../pricing/workedTimeMessages.js";
+import { reportMyWorkedTime } from "./cleanerHubService.js";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BrandMark } from "../../components/BrandMark.jsx";
+import { DayHeading } from "../../components/DayHeading.jsx";
+import { LoadingList } from "../../components/LoadingList.jsx";
+import { playEntrance } from "../../components/shell/screenEntrance.js";
+import { markNavigation, takeNavigationMark, useBackGesture } from "../../components/shell/screenNavigation.js";
+import { savedCleanerLanguage, saveCleanerLanguage } from "../../i18n/cleanerLanguage.js";
+import { dayHeading, formatDate, formatServiceTime, formatTimeOfDay, removedServiceLabel } from "../../lib/presentation.js";
 import { FIRST_ACCEPT_WINS } from "../jobs/automaticOffers.js";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
 import { HubIcon } from "./HubIcon.jsx";
@@ -40,7 +49,6 @@ import "./cleanerHub.css";
 
 const TABS = [["agenda", "calendar"], ["offers", "send"], ["account", "user"]];
 const languageNames = { pt: "Português", en: "English", es: "Español" };
-const languageStorageKey = "cleanflow.cleanerHub.language";
 const themeStorageKey = "cleanflow.cleanerHub.theme";
 const themeChoices = ["light", "dark", "auto"];
 const onboardingStorageKey = "cleanflow.cleanerHub.onboarded";
@@ -63,19 +71,19 @@ export function detectDisplayMode() {
 }
 
 function useTranslator(preferred) {
-  const [lang, setLang] = useState(() => detectHubLanguage(readStorage(languageStorageKey) || preferred));
+  const [lang, setLang] = useState(() => detectHubLanguage(savedCleanerLanguage() || preferred));
   useEffect(() => {
-    if (!readStorage(languageStorageKey) && preferred) setLang(detectHubLanguage(preferred));
+    if (!savedCleanerLanguage() && preferred) setLang(detectHubLanguage(preferred));
   }, [preferred]);
   const t = useMemo(() => {
     const translate = (key, params) => hubTranslate(lang, key, params);
     translate.lang = lang;
     translate.locale = { pt: "pt-BR", en: "en-US", es: "es-US" }[lang];
     translate.time = (value) => formatServiceTime(value, lang);
-    translate.clock = (date) => date ? new Intl.DateTimeFormat(translate.locale, { hour: "numeric", minute: "2-digit" }).format(date) : hubTranslate(lang, "hb.fresh.never");
+    translate.clock = (date) => date ? formatTimeOfDay(date, lang) : hubTranslate(lang, "hb.fresh.never");
     return translate;
   }, [lang]);
-  const choose = (next) => { writeStorage(languageStorageKey, next); setLang(next); };
+  const choose = (next) => { saveCleanerLanguage(next); setLang(next); };
   return [t, choose];
 }
 
@@ -99,6 +107,8 @@ function useHubTheme() {
     setPreference(value);
   };
   const theme = preference === "auto" ? (systemDark ? "dark" : "light") : preference;
+  // The opening screen (startupShell.css) follows a change too.
+  useLayoutEffect(() => { document.documentElement.dataset.startupTheme = theme; }, [theme]);
   return { theme, preference, choose };
 }
 
@@ -113,18 +123,21 @@ function dayLabel(t, dateKey, today) {
 
 /* ---------- small pieces ---------- */
 
+/** The shape of the agenda while the first answer is on its way. */
+function AgendaLoading({ t }) {
+  return (
+    <div className="hb-screen">
+      <LoadingList message={t("hb.fresh.loading")} rows={3}>
+        <span className="cf-loading__title" aria-hidden="true" />
+        <span className="cf-loading__bar" aria-hidden="true" />
+      </LoadingList>
+    </div>
+  );
+}
+
+/** Says when the agenda is not confirmed. While it is, the chip in the bar is enough. */
 function FreshnessBanner({ t, freshness, onRetry, online = true }) {
-  if (freshness.state === "live") {
-    return (
-      <div className="hb-coverage is-verified">
-        <HubIcon name="checkCircle" size={16} />
-        <span><strong>{t("hb.fresh.live")}</strong><span>{t("hb.fresh.live.body")}</span></span>
-      </div>
-    );
-  }
-  if (freshness.state === "loading") {
-    return <div className="hb-coverage is-unknown" role="status"><HubIcon name="refresh" size={16} /><span><strong>{t("hb.fresh.loading")}</strong></span></div>;
-  }
+  if (freshness.state === "live") return null;
   if (freshness.state === "error") {
     return (
       <div className="hb-coverage is-partial" role="alert">
@@ -184,7 +197,8 @@ function ScheduleFeedback({ t, feedback }) {
   </p>;
 }
 
-function JobCard({ t, entry, onOpen, onAnswer }) {
+/** `dated` is for lists without a title for each day: there the card says its own date. */
+function JobCard({ t, entry, onOpen, onAnswer, dated = false }) {
   const offer = entry.kind === "OFFER";
   const taken = offer && entry.offerStatus === "ALREADY_TAKEN";
   const checklist = offer ? null : checklistSituation(entry);
@@ -192,50 +206,65 @@ function JobCard({ t, entry, onOpen, onAnswer }) {
   const address = !taken && entry.address;
   const place = address || entry.propertyName;
   const amount = !taken && hubOfferPay(entry, t.lang);
+  const time = t.time(entry.scheduledStart);
   return (
     <li>
       <button type="button" className="hb-job" onClick={() => onOpen(entry)} data-job-id={entry.jobId}>
-        <span className="hb-job-main">
-          <strong>{service || place || t("hb.st.offer")}</strong>
-          {service && place && <span className="hb-job-line"><HubIcon name="pin" size={15} />{place}</span>}
+        <span className="hb-job-title">
+          <strong>{service || place || t("hb.st.offer")}</strong>{" "}
+          {!dated && <span className={time ? "hb-job-time tnum" : "hb-job-time is-unset"}>{time || t("hb.timeNotSet")}</span>}
+        </span>
+        {service && place && <span className="hb-job-line"><HubIcon name="pin" size={15} />{place}</span>}
+        {dated && (
           <span className="hb-job-line tnum">
             <HubIcon name="calendar" size={15} />
             {entry.scheduledDate ? formatDate(entry.scheduledDate, null, t.lang) : t("hb.dateNotSet")}
-            {" · "}{t.time(entry.scheduledStart) || t("hb.timeNotSet")}
+            {" · "}{time || t("hb.timeNotSet")}
           </span>
-          {address && entry.propertyName && address !== entry.propertyName && <span className="hb-job-property">{entry.propertyName}</span>}
-          <span className="hb-job-meta">
-            {amount && <strong>{amount}</strong>}
-            <span>{t(offer ? offerStatusKey(entry) : `hb.st.${assignedStatusKey(entry)}`)}</span>
-            {checklist && entry.jobStatus !== "COMPLETED" && checklistChipStates.includes(checklist.state) && (
-              <span data-checklist-state={checklist.state}>{t(`hb.clst.${checklist.state}.chip`)}</span>
-            )}
+        )}
+        <span className="hb-job-foot">
+          <span className="hb-job-main">
+            {address && entry.propertyName && address !== entry.propertyName && <span className="hb-job-property">{entry.propertyName}</span>}
+            <span className="hb-job-meta">
+              {amount && <strong>{amount}</strong>}
+              <span>{t(offer ? offerStatusKey(entry) : `hb.st.${assignedStatusKey(entry)}`)}</span>
+              {checklist && entry.jobStatus !== "COMPLETED" && checklistChipStates.includes(checklist.state) && (
+                <span data-checklist-state={checklist.state}>{t(`hb.clst.${checklist.state}.chip`)}</span>
+              )}
+            </span>
           </span>
+          <HubIcon name="chevronR" size={18} />
         </span>
-        <HubIcon name="arrowR" size={16} />
       </button>
       {onAnswer && <AgendaResponse t={t} entry={entry} onAnswer={onAnswer} />}
     </li>
   );
 }
 
+function JobCards({ entries, ...card }) {
+  return <ul className="hb-jobs">{entries.map((entry) => <JobCard key={entry.id} entry={entry} {...card} />)}</ul>;
+}
+
 function DayGroups({ t, entries, today, onOpen, onAnswer }) {
+  const groupId = useId();
   const days = [...new Set(entries.map((entry) => entry.scheduledDate || ""))];
-  return days.map((day) => (
-    <section key={day || "none"} className="hb-day" aria-label={dayLabel(t, day, today)}>
-      <h3 className="mw-micro">{dayLabel(t, day, today)}</h3>
-      <ul className="hb-jobs">
-        {entries.filter((entry) => (entry.scheduledDate || "") === day).map((entry) => <JobCard key={entry.id} t={t} entry={entry} onOpen={onOpen} onAnswer={onAnswer} />)}
-      </ul>
-    </section>
-  ));
+  return days.map((day) => {
+    const titleId = `${groupId}-${day || "none"}`;
+    const { title, detail, ago } = dayHeading(day, today, t.lang) || { title: t("hb.dateNotSet") };
+    return (
+      <section key={day || "none"} className="hb-day" aria-labelledby={titleId}>
+        <DayHeading id={titleId} title={title} detail={detail} note={ago} />
+        <JobCards t={t} entries={entries.filter((entry) => (entry.scheduledDate || "") === day)} onOpen={onOpen} onAnswer={onAnswer} />
+      </section>
+    );
+  });
 }
 
 /**
  * "Agendadas": every future confirmed Job the server sent, never a fixed
  * number. "Todas" lists all of them grouped by month; "Por mês" steps through
- * the months that have work. The count is the loaded list, so when the
- * schedule is not confirmed right now the summary says it may be incomplete.
+ * the months that have work. The count is the loaded list, so only while the
+ * schedule is not confirmed a summary says that it may be incomplete.
  */
 function Scheduled({ t, entries, today, live, onOpen, onAnswer, navigation, setNavigation }) {
   const months = agendaMonths(entries);
@@ -247,10 +276,10 @@ function Scheduled({ t, entries, today, live, onOpen, onAnswer, navigation, setN
     if (month !== current) setNavigation((previous) => ({ ...previous, month: current }));
   }, [current, month, setNavigation]);
   const position = months.indexOf(current);
-  const summary = (
+  const summary = !live && (
     <p className="hb-sched-sum" data-testid="scheduled-summary">
       {t("hb.sched.summary", { count: entries.length })}
-      {!live && <span className="hb-sched-partial"> {t("hb.sched.partial")}</span>}
+      <span className="hb-sched-partial"> {t("hb.sched.partial")}</span>
     </p>
   );
   if (!entries.length) {
@@ -267,12 +296,14 @@ function Scheduled({ t, entries, today, live, onOpen, onAnswer, navigation, setN
   return (
     <div className="hb-sched">
       {summary}
-      <div className="hb-sched-modes" role="group" aria-label={t("hb.sched.modes")}>
-        {["all", "month"].map((key) => (
-          <button key={key} type="button" className="hb-chipbtn" aria-pressed={mode === key} onClick={() => setMode(key)} data-sched-mode={key}>{t(`hb.sched.${key}`)}</button>
-        ))}
-      </div>
-      {mode === "month" ? (
+      {months.length > 1 && (
+        <div className="hb-sched-modes" role="group" aria-label={t("hb.sched.modes")}>
+          {["all", "month"].map((key) => (
+            <button key={key} type="button" className="hb-chipbtn" aria-pressed={mode === key} onClick={() => setMode(key)} data-sched-mode={key}>{t(`hb.sched.${key}`)}</button>
+          ))}
+        </div>
+      )}
+      {mode === "month" && months.length > 1 ? (
         <>
           <div className="hb-monthnav" data-testid="month-nav">
             <button type="button" className="hb-iconbtn" disabled={position <= 0} onClick={() => setMonth(months[position - 1])} aria-label={t("hb.sched.prevMonth")}><HubIcon name="arrowL" size={18} /></button>
@@ -285,7 +316,9 @@ function Scheduled({ t, entries, today, live, onOpen, onAnswer, navigation, setN
       ) : months.map((key) => (
         <section key={key || "none"} className="hb-month" aria-label={monthLabel(t, key)}>
           <h3 className="hb-month-title">{monthLabel(t, key)} <span className="mw-sec tnum">· {entriesInMonth(entries, key).length}</span></h3>
-          <DayGroups t={t} entries={entriesInMonth(entries, key)} today={today} onOpen={onOpen} onAnswer={onAnswer} />
+          {key
+            ? <DayGroups t={t} entries={entriesInMonth(entries, key)} today={today} onOpen={onOpen} onAnswer={onAnswer} />
+            : <JobCards t={t} entries={entriesInMonth(entries, key)} onOpen={onOpen} onAnswer={onAnswer} />}
         </section>
       ))}
     </div>
@@ -301,6 +334,13 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
   const openJobs = [...schedule.today, ...schedule.upcoming];
   const pendingChanges = openJobs.filter(entry => entry.reschedule?.state === "PENDING");
   const pendingChecklists = openJobs.filter((entry) => checklistSituation(entry).pending);
+  const listArea = useRef(null);
+  const shownSegment = useRef(segment);
+  useLayoutEffect(() => {
+    if (shownSegment.current === segment) return;
+    shownSegment.current = segment;
+    playEntrance(listArea.current, "beside");
+  }, [segment]);
   return (
     <div className="hb-screen">
       <header className="hb-hello">
@@ -340,22 +380,59 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
           </button>
         ))}
       </div>
-      {segment === "upcoming"
-        ? <Scheduled t={t} entries={list} today={today} onAnswer={hub.answerReschedule} live={freshness.state === "live"} onOpen={(entry) => go({ type: "job", jobId: entry.jobId })} navigation={scheduledNavigation} setNavigation={setScheduledNavigation} />
-        : list.length
-          ? <DayGroups t={t} entries={list} today={today} onAnswer={hub.answerReschedule} onOpen={(entry) => go({ type: "job", jobId: entry.jobId })} />
-          : (
-            <div className={`hb-empty${freshness.state === "live" ? "" : " is-uncertain"}`}>
-              <HubIcon name={freshness.state === "live" ? "checkCircle" : "info"} size={22} />
-              <p>{t(segment === "completed" ? "hb.empty.completed" : freshness.state === "live" ? "hb.empty.live" : "hb.empty.notDefinitive")}</p>
-            </div>
-          )}
+      <div className="hb-list" ref={listArea}>
+        {segment === "upcoming"
+          ? <Scheduled t={t} entries={list} today={today} onAnswer={hub.answerReschedule} live={freshness.state === "live"} onOpen={(entry) => go({ type: "job", jobId: entry.jobId })} navigation={scheduledNavigation} setNavigation={setScheduledNavigation} />
+          : list.length
+            ? <DayGroups t={t} entries={list} today={today} onAnswer={hub.answerReschedule} onOpen={(entry) => go({ type: "job", jobId: entry.jobId })} />
+            : (
+              <div className={`hb-empty${freshness.state === "live" ? "" : " is-uncertain"}`}>
+                <HubIcon name={freshness.state === "live" ? "checkCircle" : "info"} size={22} />
+                <p>{t(segment === "completed" ? "hb.empty.completed" : freshness.state === "live" ? "hb.empty.live" : "hb.empty.notDefinitive")}</p>
+              </div>
+            )}
+      </div>
       {pendingOffers > 0 && segment !== "completed" && (
         <button type="button" className="hb-offerlink" onClick={() => go({ type: "tab", tab: "offers" })}>
           <HubIcon name="send" size={16} />{t("hb.offersWaiting", { count: pendingOffers })}<HubIcon name="arrowR" size={14} />
         </button>
       )}
     </div>
+  );
+}
+
+/** Opens the address in the map app of her phone, only when she asks for it. */
+function MapLink({ t, address }) {
+  return (
+    <a className="hb-maplink" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
+      target="_blank" rel="noopener noreferrer">
+      {address}{" "}<span className="hb-maplink__action">{t("hb.job.openMap")}<HubIcon name="arrowUpRight" size={14} /></span>
+    </a>
+  );
+}
+
+function plainAddress(address) {
+  return String(address || "").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** One row of the facts card. */
+function Fact({ icon, label, half = false, role, children }) {
+  return (
+    <div className={half ? "is-half" : undefined}>
+      <dt><HubIcon name={icon} size={15} />{label}</dt>
+      <dd role={role}>{children}</dd>
+    </div>
+  );
+}
+
+function WhenFact({ t, entry, today }) {
+  const day = dayHeading(entry.scheduledDate, today, t.lang);
+  const time = t.time(entry.scheduledStart);
+  return (
+    <Fact icon="calendar" label={t("hb.job.when")}>
+      {day ? `${day.title}, ${day.detail}` : t("hb.dateNotSet")}{" "}
+      <span className={time ? "hb-facts-time tnum" : "mw-sec"}>{time || t("hb.timeNotSet")}</span>
+    </Fact>
   );
 }
 
@@ -387,13 +464,14 @@ export function AccessSection({ t, hub, entry }) {
   // Never render a previous Job/session or a closed Job's data, including the
   // render before the effect clears that state. Release A keeps this read off.
   const state = !supported ? "unsupported" : !open ? "closed" : access.scope !== scope ? "loading" : access.state;
+  const sharesAddress = access.address && plainAddress(access.address) !== plainAddress(entry.address);
   return (
     <section className="hb-access" aria-labelledby="hb-access-title" data-access-state={state}>
       <h3 id="hb-access-title"><HubIcon name="lock" size={16} />{t("hb.access.title")}</h3>
       {state === "loading" && <p className="mw-hint" role="status">{t("hb.access.loading")}</p>}
       {state === "available" && (
         <>
-          {access.address && <p className="hb-access-address"><HubIcon name="pin" size={15} /><span>{access.address}</span></p>}
+          {sharesAddress && <p className="hb-access-address"><MapLink t={t} address={access.address} /></p>}
           {access.items.length > 0 && (
             <dl className="hb-access-items">
               {access.items.map((item, index) => (
@@ -406,7 +484,7 @@ export function AccessSection({ t, hub, entry }) {
           )}
           {access.instructions && (
             <details className="hb-house">
-              <summary>{t("hb.access.house")}</summary>
+              <summary>{t("hb.access.house")}<HubIcon name="chevronD" size={18} /></summary>
               <p>{access.instructions}</p>
             </details>
           )}
@@ -417,13 +495,15 @@ export function AccessSection({ t, hub, entry }) {
       )}
       {["not-provided", "not-yet", "no-date", "revoked", "denied", "closed", "unsupported", "error"].includes(state) && (
         <div className={`hb-access-note${state === "revoked" || state === "denied" ? " is-blocked" : ""}`} role={state === "error" ? "alert" : undefined}>
-          <p>{t(`hb.access.${state}`, { time: access.availableFromMs ? new Intl.DateTimeFormat(t.locale, { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(access.availableFromMs)) : "" })}</p>
+          <p>{t(`hb.access.${state}`, { time: access.availableFromMs ? formatTimeOfDay(new Date(access.availableFromMs), t.lang, { weekday: "short" }) : "" })}</p>
           {state === "error" && <button type="button" className="mw-linkbtn" onClick={() => setAttempt((value) => value + 1)}>{t("hb.access.retry")}</button>}
         </div>
       )}
     </section>
   );
 }
+
+const statusIcons = { confirmed: "checkCircle", progress: "clock", done: "check" };
 
 const checklistActionStates = {
   none: "hb.job.openChecklist",
@@ -493,6 +573,8 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
   const situation = checklistSituation(entry);
   const actionKey = checklistActionStates[situation.state];
   const hasRunStatus = situation.state !== "none" && situation.state !== "unknown";
+  const canSendHours = ["IN_PROGRESS", "COMPLETED"].includes(entry.jobStatus)
+    || ["READY_FOR_REVIEW", "APPROVED", "LOCKED", "FINALIZED"].includes(entry.checklistStatus);
 
   async function openChecklist() {
     const attempt = ++checklistAttempt.current;
@@ -514,16 +596,16 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
   return (
     <div className="hb-screen">
       <div className="hb-jobhead">
-        <span className={`hb-status is-${status}`}>{t(`hb.st.${status}`)}</span>
         <h2>{entry.propertyName || "—"}</h2>
+        <span className={`hb-status is-${status}`}><HubIcon name={statusIcons[status]} size={14} />{t(`hb.st.${status}`)}</span>
       </div>
       {hub.scheduleFeedback?.jobId === jobId && ["error", "stale"].includes(hub.scheduleFeedback.state) && <ScheduleFeedback t={t} feedback={hub.scheduleFeedback} />}
       <AgendaResponse t={t} entry={entry} onAnswer={hub.answerReschedule} />
       <dl className="hb-facts">
-        <div><dt><HubIcon name="calendar" size={15} />{t("hb.job.when")}</dt><dd>{`${dayLabel(t, entry.scheduledDate, today)} · ${t.time(entry.scheduledStart) || t("hb.timeNotSet")}`}</dd></div>
-        <div><dt><HubIcon name="pin" size={15} />{t(entry.address ? "hb.job.address" : "hb.job.where")}</dt><dd>{entry.address || entry.propertyName || "—"}</dd></div>
-        <div><dt><HubIcon name="clipboard" size={15} />{serviceTypeMessage(t.lang, "field")}</dt><dd>{serviceTypeLabel(t.lang, entry.serviceType)}</dd></div>
-        <div><dt><HubIcon name="dollar" size={15} />{t("hb.job.agreedPay")}</dt><dd>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}</dd></div>
+        <WhenFact t={t} entry={entry} today={today} />
+        {entry.address && <Fact icon="pin" label={t("hb.job.address")}><MapLink t={t} address={entry.address} /></Fact>}
+        <Fact half icon="clipboard" label={serviceTypeMessage(t.lang, "field")}>{serviceTypeLabel(t.lang, entry.serviceType)}</Fact>
+        <Fact half icon="dollar" label={t(entry.payAdjusted ? "hb.job.yourPay" : "hb.job.agreedPay")}>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}</Fact>
       </dl>
       <JobInstructions t={t} notes={entry.notes} />
       <section className={`hb-checkcard is-${situation.state}`} data-checklist-state={situation.state} aria-labelledby="hb-checklist-title">
@@ -543,13 +625,21 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
           </>
         ) : <p className="mw-hint">{t(entry.jobStatus === "COMPLETED" ? "hb.job.checklistDone" : "hb.job.checklistLater")}</p>}
       </section>
+      {entry.workedTime && <section className="hb-checkcard" data-worked-time>
+        <h3>{workedTimeMessages(t.lang)[canSendHours && entry.workedTime.reportedMinutes == null && entry.workedTime.approvedMinutes == null ? "report" : "mine"]}</h3>
+        <WorkedTimeForm key={entry.jobId} language={t.lang} work={entry.workedTime}
+          allowSave={canSendHours}
+          touchUp={entry.serviceType === "AIRBNB_TOUCH_UP"}
+          buttons={{ primary: "cfv2-button cfv2-button-primary mw-btn mw-btn-block", secondary: "cfv2-button cfv2-button-secondary mw-btn mw-btn-block" }}
+          onSave={times => reportMyWorkedTime(entry.jobId, times)} />
+      </section>}
       <AccessSection t={t} hub={hub} entry={entry} />
       {/* FB01: status and acknowledgment stay recorded; they are only moved out of the way. */}
       <details className="hb-record">
-        <summary>{t("hb.job.record")}</summary>
+        <summary>{t("hb.job.record")}<HubIcon name="chevronD" size={18} /></summary>
         <dl className="hb-facts">
-          <div><dt><HubIcon name="clipboard" size={15} />{t("hb.job.status")}</dt><dd>{t(`hb.st.${status}`)}</dd></div>
-          <div><dt><HubIcon name="check" size={15} />{t("hb.job.ack")}</dt><dd>{t(entry.acknowledged ? "hb.job.ackYes" : "hb.job.ackNo")}</dd></div>
+          <Fact icon="clipboard" label={t("hb.job.status")}>{t(`hb.st.${status}`)}</Fact>
+          <Fact icon="check" label={t("hb.job.ack")}>{t(entry.acknowledged ? "hb.job.ackYes" : "hb.job.ackNo")}</Fact>
         </dl>
       </details>
       <p className="mw-hint"><HubIcon name="lock" size={14} /> {t("hb.job.privacy")}</p>
@@ -606,15 +696,17 @@ function OfferView({ t, hub, entry, today, removedLabel }) {
   return (
     <div className="hb-screen">
       <div className="hb-jobhead">
-        <span className="mw-micro">{t(reply === "assigned" && !taken ? "hb.st.confirmed" : "hb.st.offer")}</span>
         <h2>{entry.propertyName || "—"}</h2>
+        {reply === "assigned" && !taken
+          ? <span className="hb-status is-confirmed"><HubIcon name="checkCircle" size={14} />{t("hb.st.confirmed")}</span>
+          : <span className="hb-status is-progress"><HubIcon name="send" size={14} />{t("hb.st.offer")}</span>}
       </div>
       <dl className="hb-facts">
-        {!taken && entry.serviceType && <div><dt><HubIcon name="clipboard" size={15} />{serviceTypeMessage(t.lang, "field")}</dt><dd>{serviceTypeLabel(t.lang, entry.serviceType)}</dd></div>}
-        {!taken && entry.address && <div><dt><HubIcon name="pin" size={15} />{t("hb.job.address")}</dt><dd>{entry.address}</dd></div>}
-        <div><dt><HubIcon name="calendar" size={15} />{t("hb.job.when")}</dt><dd>{`${dayLabel(t, entry.scheduledDate, today)} · ${t.time(entry.scheduledStart) || t("hb.timeNotSet")}`}</dd></div>
-        {!taken && <div><dt><HubIcon name="dollar" size={15} />{t("hb.job.pay")}</dt><dd>{amount || t("hb.job.payNotSet")}</dd></div>}
-        <div><dt><HubIcon name="clipboard" size={15} />{t("hb.job.status")}</dt><dd role={taken || reply === "assigned" ? "status" : undefined}>{t(statusKey)}</dd></div>
+        <WhenFact t={t} entry={entry} today={today} />
+        {!taken && entry.address && <Fact icon="pin" label={t("hb.job.address")}><MapLink t={t} address={entry.address} /></Fact>}
+        {!taken && entry.serviceType && <Fact half icon="clipboard" label={serviceTypeMessage(t.lang, "field")}>{serviceTypeLabel(t.lang, entry.serviceType)}</Fact>}
+        {!taken && <Fact half={Boolean(entry.serviceType)} icon="dollar" label={t("hb.job.pay")}>{amount || t("hb.job.payNotSet")}</Fact>}
+        <Fact icon="info" label={t("hb.job.status")} role={taken || reply === "assigned" ? "status" : undefined}>{t(statusKey)}</Fact>
       </dl>
       {!taken && <JobInstructions t={t} notes={entry.notes} />}
       {canRespond && !taken && (
@@ -638,7 +730,7 @@ function Offers({ t, hub, go }) {
       <header className="hb-hello"><h2>{t("hb.offers.title")}</h2><p className="mw-sec">{t("hb.offers.sub")}</p></header>
       {!offers.length && <div className={`hb-empty${hub.freshness.state === "live" ? "" : " is-uncertain"}`}><HubIcon name="send" size={22} /><p>{t("hb.offers.empty")}</p></div>}
       <ul className="hb-jobs">
-        {offers.map((entry) => <JobCard key={entry.id} t={t} entry={entry} onOpen={() => go({ type: "offer", jobId: entry.jobId, wasAutomatic: offerConfirmsImmediately(entry) })} />)}
+        {offers.map((entry) => <JobCard key={entry.id} dated t={t} entry={entry} onOpen={() => go({ type: "offer", jobId: entry.jobId, wasAutomatic: offerConfirmsImmediately(entry) })} />)}
       </ul>
       {offers.some((entry) => !offerConfirmsImmediately(entry)) && <p className="mw-hint">{t("hb.offers.note")}</p>}
     </div>
@@ -699,8 +791,8 @@ function Account({ t, name, setLang, appearance, go, onSignOut, signingOut, push
     <div className="hb-screen">
       <header className="hb-profile"><span className="mw-avatar is-large">{(name || "CF").slice(0, 2).toUpperCase()}</span><div><h2>{name || t("hb.helloNoName")}</h2><p className="mw-sec">{t("hb.acc.role")}</p></div></header>
       <ul className="hb-menu">
-        <li><button type="button" onClick={() => go({ type: "availability" })}><HubIcon name="calendar" size={18} /><span className="mw-grow">{availabilityMessage(t.lang, "title")}</span><HubIcon name="arrowR" size={16} /></button></li>
-        {!installed && <li><button type="button" onClick={() => go({ type: "install" })}><HubIcon name="phone" size={18} /><span className="mw-grow">{t("hb.acc.install")}</span><HubIcon name="arrowR" size={16} /></button></li>}
+        <li><button type="button" onClick={() => go({ type: "availability" })}><HubIcon name="calendar" size={18} /><span className="mw-grow">{availabilityMessage(t.lang, "title")}</span><HubIcon name="chevronR" size={18} /></button></li>
+        {!installed && <li><button type="button" onClick={() => go({ type: "install" })}><HubIcon name="phone" size={18} /><span className="mw-grow">{t("hb.acc.install")}</span><HubIcon name="chevronR" size={18} /></button></li>}
       </ul>
       <CleanerPushSettings t={t} push={push} go={go} />
       <div className="mw-setgroup">
@@ -814,11 +906,20 @@ function FirstRun({ t, hub, platform, displayMode, install, onDone }) {
   const [skippedInstall, setSkippedInstall] = useState(false);
   const id = steps[step];
   const heading = useRef(null);
+  const screen = useRef(null);
+  const shownStep = useRef(step);
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    document.getElementById("hb-main")?.scrollTo?.(0, 0);
+    const [, ...content] = screen.current.children; // The progress stays where it is.
+    content.forEach((part) => playEntrance(part, "forward"));
+  }, [step]);
   useEffect(() => { heading.current?.focus(); }, [step]);
   const next = () => (step + 1 < steps.length ? setStep(step + 1) : onDone());
   const preview = [...hub.schedule.today, ...hub.schedule.upcoming].slice(0, 3);
   return (
-    <div className="hb-screen hb-onb">
+    <div ref={screen} className="hb-screen hb-onb">
       <div className="hb-onb-progress" aria-label={t("hb.onb.progress", { n: step + 1, total: steps.length })}>{steps.map((key, index) => <span key={key} className={index <= step ? "is-on" : ""} />)}</div>
       {id === "install"
         ? <HubInstallGuide t={t} install={install} onDone={next} onSkip={() => { setSkippedInstall(true); next(); }} />
@@ -827,12 +928,12 @@ function FirstRun({ t, hub, platform, displayMode, install, onDone }) {
             <h2 ref={heading} tabIndex={-1}>{t(`hb.onb.${id}.title`)}</h2>
             {id !== "reopen" && <p className="hb-onb-body">{t(`hb.onb.${id}.body`)}</p>}
             {id === "schedule" && (preview.length
-              ? <ul className="hb-jobs hb-onb-jobs">{preview.map((entry) => <JobCard key={entry.id} t={t} entry={entry} onOpen={() => {}} />)}</ul>
+              ? <ul className="hb-jobs hb-onb-jobs">{preview.map((entry) => <JobCard key={entry.id} dated t={t} entry={entry} onOpen={() => {}} />)}</ul>
               : <div className="hb-onb-note tone-info"><HubIcon name="calendar" size={18} /><p>{t("hb.onb.schedule.empty")}</p></div>)}
             {/* One sentence, and the right one: the Home Screen icon only exists if she installed. */}
             {id === "reopen" && (!(displayMode === "standalone" || (steps.includes("install") && !skippedInstall))
               ? <div className="hb-onb-note tone-info"><HubIcon name="message" size={18} /><p>{t("hb.onb.reopen.link")}</p></div>
-              : <div className="hb-onb-note tone-info"><span className="ig-art-icon">CF</span><p>{t("hb.onb.reopen.body")}</p></div>)}
+              : <div className="hb-onb-note tone-info"><img className="ig-art-icon" src={hubIcon} width="30" height="30" alt="" /><p>{t("hb.onb.reopen.body")}</p></div>)}
             <div className="hb-onb-actions">
               <button type="button" className="cfv2-button cfv2-button-primary mw-btn mw-btn-block" onClick={next}>{t(step === steps.length - 1 ? "hb.onb.finish" : "hb.onb.continue")}</button>
             </div>
@@ -844,13 +945,19 @@ function FirstRun({ t, hub, platform, displayMode, install, onDone }) {
 
 /* ---------- shell ---------- */
 
+/** By its middle: a card is a little smaller while the finger that opens it is down. */
+function placeInList(card, scroller) {
+  const { top, height } = card.getBoundingClientRect();
+  return top + height / 2 - scroller.getBoundingClientRect().top;
+}
+
 function Shell({ t, theme, children, bar, tabs }) {
   return (
     <div className="hb-root cleaner-hub-live" data-theme={theme} lang={t.lang === "pt" ? "pt-BR" : t.lang}>
       <div className="hb-stage">
         <div className="hb-app" role="application" aria-label={t("hb.appLabel")}>
           <header className="hb-bar">{bar}</header>
-          <main className="hb-main" id="hb-main">{children}</main>
+          <main className="hb-main" id="hb-main" data-scroll-pane="">{children}</main>
           {tabs}
         </div>
       </div>
@@ -859,7 +966,7 @@ function Shell({ t, theme, children, bar, tabs }) {
 }
 
 function Brand({ t }) {
-  return <span className="hb-brand"><span className="hb-logo" aria-hidden="true"><HubIcon name="broom" size={16} /></span>{t("hb.brand")}</span>;
+  return <span className="hb-brand"><BrandMark className="hb-logo" />{t("hb.brand")}</span>;
 }
 
 export function CleanerHubApp({ hubOptions, initialCode = "" }) {
@@ -907,11 +1014,16 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
       const card = [...main.current.querySelectorAll("[data-job-id]")].find((element) => element.dataset.jobId === next.jobId);
       agendaReturn.current = {
         scope: sessionScope, jobId: next.jobId, scrollTop: scroller.scrollTop,
-        offset: card ? card.getBoundingClientRect().top - scroller.getBoundingClientRect().top : null,
+        offset: card ? placeInList(card, scroller) : null,
       };
     } else if (!back || view.type !== "job") agendaReturn.current = null;
     setView((current) => ({ ...next, tab: next.tab || current.tab, returnToAgenda: back && view.type === "job" }));
   };
+  // Back closes what is open, then returns to the agenda; from the agenda it leaves the app.
+  const goBack = view.type !== "tab" ? () => go({ type: "tab" }, true)
+    : view.tab !== "agenda" ? () => setView({ type: "tab", tab: "agenda" }) : null;
+  const isOpen = active && onboarded === session.uid;
+  useBackGesture(isOpen ? goBack : null, isOpen ? Number(view.tab !== "agenda") + Number(view.type !== "tab") : 0);
   useEffect(() => {
     const worker = notificationInboxEnabled() ? navigator.serviceWorker : null;
     const openInbox = (event) => {
@@ -930,9 +1042,16 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     const returning = view.returnToAgenda && view.type === "tab" && view.tab === "agenda" && saved?.scope === sessionScope;
     const card = returning && [...main.current.querySelectorAll("[data-job-id]")].find((element) => element.dataset.jobId === saved.jobId);
     scroller.scrollTo?.(0, card && saved.offset !== null ? saved.scrollTop : 0);
-    if (card && saved.offset !== null) scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - saved.offset;
+    if (card && saved.offset !== null) scroller.scrollTop += placeInList(card, scroller) - saved.offset;
     if (returning) (card || main.current.querySelector('.hb-seg button[aria-pressed="true"]'))?.focus({ preventScroll: true });
-  }, [view.type, view.tab, view.jobId, view.returnToAgenda, sessionScope]);
+  }, [view.type, view.tab, view.jobId, view.returnToAgenda, sessionScope, onboarded]);
+  const shown = useRef({ view, onboarded });
+  useLayoutEffect(() => {
+    const mark = takeNavigationMark();
+    if (shown.current.view === view && shown.current.onboarded === onboarded) return;
+    shown.current = { view, onboarded };
+    if (!mark?.still) playEntrance(main.current, mark?.kind === "back" ? "back" : view.type === "tab" ? "beside" : "forward");
+  }, [view, onboarded]);
 
   // First visit defaults to Upcoming when nothing is scheduled today.
   const firstSnapshot = useRef(true);
@@ -973,9 +1092,9 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     const failed = !hub.online || session.status === "unverified" || hub.membership.state === "error";
     return (
       <Shell t={t} theme={theme} bar={<Brand t={t} />}>
-        <div className="hb-screen">
-          <FreshnessBanner t={t} freshness={{ state: failed ? "error" : "loading" }} onRetry={hub.retryStartup} online={hub.online} />
-        </div>
+        {failed
+          ? <div className="hb-screen"><FreshnessBanner t={t} freshness={{ state: "error" }} onRetry={hub.retryStartup} online={hub.online} /></div>
+          : <AgendaLoading t={t} />}
       </Shell>
     );
   }
@@ -992,8 +1111,11 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
   const onboardingDone = demoPhone || onboarded === session.uid;
   const pendingOffers = hub.schedule.offers.filter((entry) => entry.offerStatus === "PENDING").length;
   const sub = view.type !== "tab";
+  const showsAgenda = ["job", "offer"].includes(view.type) || (!sub && view.tab !== "account");
   let body;
-  if (!onboardingDone && !hub.freshness.lastVerifiedAt) {
+  if (hub.freshness.state === "loading" && (showsAgenda || !onboardingDone)) {
+    body = <AgendaLoading t={t} />;
+  } else if (!onboardingDone && !hub.freshness.lastVerifiedAt) {
     body = <div className="hb-screen"><FreshnessBanner t={t} freshness={hub.freshness} onRetry={hub.retryStartup} online={hub.online} /></div>;
   } else if (!onboardingDone) {
     body = <FirstRun t={t} hub={hub} platform={platform} displayMode={displayMode} install={invite.install} onDone={() => { writeStorage(onboardingStorageKey, session.uid); setOnboarded(session.uid); }} />;
@@ -1022,7 +1144,7 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
       theme={theme}
       bar={<>
         {sub && onboardingDone
-          ? <button type="button" className="mw-linkbtn" onClick={() => go({ type: "tab" }, true)}><HubIcon name="arrowL" size={16} />{t("hb.back")}</button>
+          ? <button type="button" className="mw-linkbtn" onClick={() => { markNavigation("back"); goBack(); }}><HubIcon name="arrowL" size={16} />{t("hb.back")}</button>
           : <Brand t={t} />}
         {notificationInboxEnabled() && onboardingDone && view.type !== "inbox" && (
           <button type="button" className="mw-linkbtn hb-inbox-trigger" onClick={() => go({ type: "inbox" })}>
@@ -1033,7 +1155,8 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
         <span className={`hb-barchip hb-fresh is-${freshChip}`} role="status"><HubIcon name={freshChip === "live" ? "checkCircle" : freshChip === "loading" ? "refresh" : "alert"} size={14} /><span className="hb-fresh__label">{t(`hb.fresh.chip.${freshChip}`)}</span></span>
       </>}
       tabs={onboardingDone && (
-        <nav className="hb-tabs" aria-label={t("hb.tabs")}>
+        <nav className="hb-tabs" aria-label={t("hb.tabs")} data-idle={sub || undefined}
+          style={{ "--hb-tab": TABS.findIndex(([id]) => id === view.tab) }}>
           {TABS.map(([id, icon]) => (
             <button key={id} type="button" aria-current={view.tab === id && view.type === "tab" ? "page" : undefined} onClick={() => setView({ type: "tab", tab: id })}>
               <HubIcon name={icon} size={22} />{t(`hb.tab.${id}`)}
