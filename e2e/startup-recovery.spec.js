@@ -40,6 +40,7 @@ test("recovers from an unanswered Firebase Auth observer without treating the br
     body: `
       export const signInWithEmail = () => { throw new Error("Unexpected interactive sign-in"); };
       export const signOutManager = () => { throw new Error("Unexpected sign-out"); };
+      export const requestPasswordReset = () => { throw new Error("Unexpected password reset"); };
       export const subscribeToAuthState = (callback) => {
         const ready = () => callback(null);
         window.addEventListener("synthetic-auth-ready", ready);

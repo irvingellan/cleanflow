@@ -85,6 +85,21 @@ test("lazy entry stylesheets enter the manifest only when a reviewed script name
   fs.writeFileSync(path.join(dir, "assets/ManagerRoot-demo.js"), "synthetic");
   assert.ok(inspectHostingBuild(dir, "expected", []).some(entry => entry.file === style));
 });
+test("pictures enter the manifest only when a reviewed script names them", t => {
+  const dir = fixture(t);
+  const pictures = ["assets/night-1672-vdw7jUK2.avif", "assets/night-1672-BbEwWqUN.webp"];
+  for (const picture of pictures) fs.writeFileSync(path.join(dir, picture), "synthetic");
+  assert.throws(() => inspectHostingBuild(dir, "expected", []), /Unexpected Hosting file: assets\/night-1672-/);
+  fs.writeFileSync(path.join(dir, "assets/index-demo.js"), `const night=[${pictures.map(name => `"/${name}"`)}];`);
+  const files = inspectHostingBuild(dir, "expected", []).map(entry => entry.file);
+  assert.ok(pictures.every(name => files.includes(name)));
+  // One named only by an unreviewed script, and any other kind of image, stay outside.
+  fs.writeFileSync(path.join(dir, "assets/stray-a1B2c3D4.webp"), "synthetic");
+  assert.throws(() => inspectHostingBuild(dir, "expected", []), /Unexpected Hosting file: assets\/stray-a1B2c3D4\.webp/);
+  fs.renameSync(path.join(dir, "assets/stray-a1B2c3D4.webp"), path.join(dir, "assets/screenshot-a1B2c3D4.png"));
+  fs.appendFileSync(path.join(dir, "assets/index-demo.js"), '"/assets/screenshot-a1B2c3D4.png"');
+  assert.throws(() => inspectHostingBuild(dir, "expected", []), /Unexpected Hosting file: assets\/screenshot-a1B2c3D4\.png/);
+});
 test("wrong build SHA, missing public assets and symlinks fail closed", t => {
   const dir = fixture(t);
   assert.throws(() => inspectHostingBuild(dir, "other", []), /build ID/);
