@@ -12,6 +12,7 @@
     "hosting:prepare": "node scripts/prepareHosting.mjs",
     "build:emulators": "VITE_USE_FIREBASE_EMULATORS=true vite build --mode emulator",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node scripts/runManagerE2e.mjs",
@@ -43,10 +44,13 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.0",
     "firebase-admin": "^14.3.0",
     "firebase-tools": "^15.28.1",
     "jsdom": "^28.1.0",
+    "typescript": "^7.0.2",
     "vite": "^8.2.2",
     "vitest": "^4.1.11"
   }
