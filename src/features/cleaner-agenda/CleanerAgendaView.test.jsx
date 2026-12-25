@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { formatDateRange } from "../../lib/presentation.js";
 import { buildCleanerAgenda } from "./cleanerAgendaModel.js";
 
 const loadCleanerAgenda = vi.fn();
@@ -36,6 +37,8 @@ beforeEach(() => {
   }));
 });
 
+afterEach(() => localStorage.removeItem("cleanflow-language"));
+
 describe("CleanerAgendaView", () => {
   it("shows each cleaner's week with a WhatsApp message and opens a service", async () => {
     const onOpenJob = vi.fn();
@@ -47,6 +50,15 @@ describe("CleanerAgendaView", () => {
     expect(decodeURIComponent(link.getAttribute("href"))).toContain("Lake House — 100 Example St");
     fireEvent.click(within(group).getAllByRole("button", { name: /Lake House/ })[0]);
     expect(onOpenJob).toHaveBeenCalledWith(expect.objectContaining({ id: expect.stringMatching(/^j[13]$/) }));
+  });
+
+  it("writes its dates once, and speaks of services everywhere on the page", async () => {
+    localStorage.setItem("cleanflow-language", "pt");
+    const { container } = render(<TranslationProvider><CleanerAgendaView onBack={() => {}} onOpenJob={vi.fn()} /></TranslationProvider>);
+    await screen.findByRole("article", { name: "Ana Example" });
+    const [{ start, end }] = loadCleanerAgenda.mock.calls[0];
+    expect(container.querySelector(".period-page__dates strong")).toHaveTextContent(formatDateRange(start, end, "pt").replace(/\s/g, " "));
+    expect(screen.getByRole("button", { name: /^Concluídos \(pagamento\)/ })).toBeVisible();
   });
 
   it("labels the actual receipt separately from the other cleaner's current share", async () => {

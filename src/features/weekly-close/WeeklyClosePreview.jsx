@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { hoursReviewLabel } from "../pricing/pricingMessages.js";
 import { LoadingList } from "../../components/LoadingList.jsx";
-import { PhoneFold } from "../../components/PhoneFold.jsx";
 import { BackButton, StateCard } from "../../components/UiPrimitives.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate, formatPrice } from "../../lib/presentation.js";
-import { previousServiceWeek, servicePeriod, shiftServiceWeek } from "./weeklyCloseModel.js";
-import { loadWeeklyClose } from "./weeklyCloseService.js";
+import { formatPrice } from "../../lib/presentation.js";
+import { WeeklyCloseClients } from "./WeeklyCloseClients.jsx";
 import { WeeklyCloseMoneyReview } from "./WeeklyCloseMoneyReview.jsx";
+import { WeeklyClosePeriod } from "./WeeklyClosePeriod.jsx";
+import { WeeklyCloseSummary } from "./WeeklyCloseSummary.jsx";
+import { previousServiceWeek } from "./weeklyCloseModel.js";
 import { periodMessage } from "./weeklyClosePeriodMessages.js";
+import { loadWeeklyClose } from "./weeklyCloseService.js";
 import "./weeklyClose.css";
 
 const loadDeadlineMs = 15_000;
@@ -18,18 +19,13 @@ const loadDeadlineMs = 15_000;
 export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
   const { language, translate } = useTranslation();
   const [period, setPeriod] = useState(() => initialSelection?.period || previousServiceWeek());
-  const [dates, setDates] = useState(period);
-  const [invalidDates, setInvalidDates] = useState(false);
   const [selectedClient, setSelectedClient] = useState(initialSelection?.selectedClient || "");
   const [refreshKey, setRefreshKey] = useState(0);
   const [model, setModel] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const t = (key, replacements) => periodMessage(language, key, replacements);
-  const applyPeriod = (next) => {
-    setDates(next);
-    setInvalidDates(false);
-    if (next.start === period.start && next.end === period.end) return;
+  const showPeriod = (next) => {
     setSelectedClient("");
     setIsLoading(true);
     setHasError(false);
@@ -88,155 +84,37 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
   }, [period, refreshKey]);
 
   const activeClient = model?.clients.find((client) => client.key === selectedClient);
-  const visibleClients = activeClient ? [activeClient] : model?.clients;
-  const totals = activeClient || model?.overall;
   const isPartial = model?.coverage?.truncated === true;
-  const completeSelection = totals?.completedServiceCount > 0 && totals.grossOperationalMargin !== null && !isPartial;
   const money = (amount) => amount === null || amount === undefined
-    ? translate("weeklyClose.unknown") : formatPrice(amount, translate, language);
-  const metrics = totals ? [
-    ["clientCharges", totals.clientCharges, totals.knownClientCharges],
-    ["cleanerPayoutTotal", totals.cleanerPayoutTotal, totals.knownCleanerPayoutTotal],
-    ["cleanerPaidTotal", totals.cleanerPaidTotal, totals.knownCleanerPaidTotal],
-    ["cleanerOutstandingTotal", totals.cleanerOutstandingTotal, totals.knownCleanerOutstandingTotal],
-    ["grossOperationalMargin", totals.grossOperationalMargin, totals.knownGrossOperationalMargin],
-  ] : [];
-  const aggregateMoney = (amount) => amount === null
-    ? translate("weeklyClose.incomplete") : money(amount);
-  // Charge, quote and margin subtotals are comparable only when the loaded services have both amounts.
-  const canShowSubtotal = (group, key) => group.completedServiceCount > 0
-    && (key === "cleanerPaidTotal" || key === "cleanerOutstandingTotal" || group.missingGrossMarginCount === 0);
-  const pendingCount = (totals, key) => key === "clientCharges" ? totals.missingClientPriceCount
-    : key === "cleanerPayoutTotal" ? totals.missingCleanerPayoutCount
-    : key === "grossOperationalMargin" ? totals.missingGrossMarginCount : totals.unknownPayoutCount;
-  const pendingCopy = (count) => translate(count === 1
-    ? "weeklyClose.pendingService" : "weeklyClose.pendingServices", { count });
-  const exclusionCount = model && !activeClient ? Object.values(model.excluded).reduce((total, count) => total + count, 0) : 0;
-  const applyDates = (event) => {
-    event.preventDefault();
-    try { applyPeriod(servicePeriod(dates)); }
-    catch { setInvalidDates(true); }
-  };
+    ? translate("weeklyClose.unknown") : formatPrice(amount, translate);
 
   return (
     <section className="period-page weekly-close-preview" aria-labelledby="weekly-close-title">
       <BackButton onClick={onBack} />
       <header className="period-page__head">
-        <div>
-          <h2 id="weekly-close-title" className="panel__title">{translate("weeklyClose.title")}</h2>
-          <p className="period-page__dates">
-            <strong>{formatDate(period.start, translate, language)} – {formatDate(period.end, translate, language)}</strong>
-            <span>{translate("weeklyClose.preview")}</span>
-          </p>
-        </div>
+        <h2 id="weekly-close-title" className="panel__title">{translate("weeklyClose.title")}</h2>
         <button className="button button--secondary" type="button" disabled={isLoading}
           onClick={() => setRefreshKey((key) => key + 1)}>{translate("weeklyClose.refresh")}</button>
       </header>
-      <form className="period-page__card period-page__period" onSubmit={applyDates} noValidate>
-        <div className="period-page__weeks">
-          <button className="button button--secondary" type="button"
-            onClick={() => applyPeriod(shiftServiceWeek(period.start, -1))}>{translate("weeklyClose.previous")}</button>
-          <button className="button button--secondary" type="button"
-            onClick={() => applyPeriod(shiftServiceWeek(previousServiceWeek().start, 1))}>{translate("weeklyClose.thisWeek")}</button>
-        </div>
-        <PhoneFold label={t("chooseDates")} className="period-page__dates-fields">
-          <label>{t("start")}
-            <input type="date" value={dates.start} aria-invalid={invalidDates} onChange={(event) => {
-              const start = event.target.value;
-              setDates((old) => ({ ...old, start }));
-              setInvalidDates(false);
-            }} />
-          </label>
-          <label>{t("end")}
-            <input type="date" value={dates.end} aria-invalid={invalidDates} onChange={(event) => {
-              const end = event.target.value;
-              setDates((old) => ({ ...old, end }));
-              setInvalidDates(false);
-            }} />
-          </label>
-          <button className="button button--secondary" type="submit">{t("apply")}</button>
-          <p className="period-page__note">{t("dateRule")}</p>
-        </PhoneFold>
-      </form>
-      {invalidDates && <StateCard message={t("invalidPeriod")} status="alert" isError />}
+      <WeeklyClosePeriod period={period} onChange={showPeriod} clients={isLoading ? null : model?.clients}
+        selectedClient={selectedClient} onSelectClient={setSelectedClient}
+        language={language} translate={translate} t={t} />
       {isLoading && <LoadingList message={t("loading")} rows={3} />}
       {hasError && <StateCard message={t("error")} status="alert" isError />}
       {model && !isLoading && !hasError && <>
         {isPartial && <p role="status" className="weekly-close-attention">{t("partial", { limit: model.coverage.limit })}</p>}
-        {model.clients.length > 0 && <div className="period-page__card period-page__filters">
-          <div>
-            <label htmlFor="weekly-close-client-filter">{t("client")}</label>
-            <select id="weekly-close-client-filter" value={selectedClient} aria-describedby="weekly-close-client-scope"
-              onChange={(event) => setSelectedClient(event.target.value)}>
-              <option value="">{t("allClients")}</option>
-              {model.clients.map((client) => (
-                <option key={client.key} value={client.key}>{client.clientName || t("unnamedClient")}</option>
-              ))}
-            </select>
+        <div className="weekly-close-body">
+          <WeeklyCloseSummary totals={activeClient || model.overall} excluded={activeClient ? null : model.excluded}
+            isPartial={isPartial} money={money} translate={translate} t={t} />
+          <div className="weekly-close-main">
+            <WeeklyCloseMoneyReview key={selectedClient} jobs={activeClient ? activeClient.jobs : model.jobs}
+              t={t} translate={translate} language={language}
+              onOpenJob={(job) => onOpenJob(job, { period, selectedClient })} />
+            {model.clients.length === 0
+              ? <StateCard message={t(isPartial ? "emptyPartial" : "empty")} status="status" />
+              : <WeeklyCloseClients clients={activeClient ? [activeClient] : model.clients}
+                money={money} language={language} translate={translate} />}
           </div>
-          <small id="weekly-close-client-scope">{t("clientScope")}</small>
-        </div>}
-        <WeeklyCloseMoneyReview key={selectedClient} jobs={activeClient ? activeClient.jobs : model.jobs}
-          t={t} translate={translate} language={language}
-          onOpenJob={(job) => onOpenJob(job, { period, selectedClient })} />
-        <dl className="weekly-close-metrics">
-          <div><dt>{isPartial ? t("loadedCount") : translate("weeklyClose.completedServiceCount")}</dt><dd>{totals.completedServiceCount}</dd></div>
-          {metrics.map(([key, amount, known]) => <div key={key}>
-            <dt>{translate(`weeklyClose.${key}`)}</dt><dd>{aggregateMoney(amount)}</dd>
-            {amount === null && known !== null && canShowSubtotal(totals, key) && <small>{translate("weeklyClose.knownSubtotal", { amount: money(known) })}</small>}
-            {amount === null && pendingCount(totals, key) > 0 && <small>{pendingCopy(pendingCount(totals, key))}</small>}
-          </div>)}
-        </dl>
-        {(completeSelection || totals.attentionCount > 0) && <p className={totals.attentionCount > 0 ? "weekly-close-attention" : "period-page__note"} role="status">
-          {totals.attentionCount > 0
-            ? t(totals.attentionCount === 1 ? "attentionOne" : "attention", { count: totals.attentionCount })
-            : translate("weeklyClose.completeData")}
-          {totals.unknownPayoutCount === 1 && ` ${t("oneUnknownPayout")}`}
-          {totals.unknownPayoutCount > 1 && ` ${translate("weeklyClose.unknownPayoutSummary", { count: totals.unknownPayoutCount })}`}
-        </p>}
-        <p className="period-page__note">{t("marginDefinition")}</p>
-        <p className="period-page__note">{translate("weeklyClose.externalPayments")}</p>
-        {exclusionCount > 0 && <details className="weekly-close-exclusions">
-          <summary>{translate(exclusionCount === 1 ? "weeklyClose.excludedSummaryOne" : "weeklyClose.excludedSummary", { count: exclusionCount })}</summary>
-          <ul>{Object.entries(model.excluded).filter(([, count]) => count > 0).map(([reason, count]) =>
-            <li key={reason}>{translate(`weeklyClose.excluded.${reason}`, { count })}</li>)}</ul>
-        </details>}
-        {totals.completedServiceCount === 0 && <StateCard message={t(isPartial ? "emptyPartial" : "empty")} status="status" />}
-        <div className="weekly-close-clients">
-          {visibleClients.map((client) => <details className="weekly-close-client" key={client.key}>
-            <summary>
-              <span><strong>{client.clientName || translate("weeklyClose.unnamedClient")}</strong>
-                <small>{translate(client.serviceCount === 1 ? "weeklyClose.serviceOne" : "weeklyClose.services", { count: client.serviceCount })}
-                  {client.attentionCount > 0 && ` · ${translate(client.attentionCount === 1 ? "weeklyClose.needsAttentionOne" : "weeklyClose.needsAttention", { count: client.attentionCount })}`}</small>
-              </span>
-              {[["clientCharges", "knownClientCharges"], ["cleanerPayoutTotal", "knownCleanerPayoutTotal"],
-                ["grossOperationalMargin", "knownGrossOperationalMargin"]].map(([key, knownKey]) => <span key={key}>
-                <small>{translate(`weeklyClose.${key}`)}</small><strong>{aggregateMoney(client[key])}</strong>
-                {client[key] === null && client[knownKey] !== null && canShowSubtotal(client, key) && <small>{translate("weeklyClose.knownSubtotal", { amount: money(client[knownKey]) })}</small>}
-                {client[key] === null && pendingCount(client, key) > 0 && <small>{pendingCopy(pendingCount(client, key))}</small>}
-              </span>)}
-            </summary>
-            <ul className="weekly-close-services">
-              {client.jobs.map((job) => <li className="weekly-close-job" key={job.id}>
-                <dl>
-                  <div><dt>{translate("common.property")}</dt><dd><strong>{job.propertyName || translate("weeklyClose.unnamedProperty")}</strong>
-                    <small>{job.cleanerNames?.length ? job.cleanerNames.join(" · ") : translate("weeklyClose.cleanerNotResolved")}</small></dd></div>
-                  <div><dt>{translate("weeklyClose.serviceDate")}</dt><dd>{formatDate(job.serviceDate, translate, language)}</dd></div>
-                  <div><dt>{translate("weeklyClose.clientCharge")}</dt><dd>{money(job.clientCharge)}</dd></div>
-                  <div><dt>{translate("weeklyClose.cleanerPayout")}</dt><dd>{money(job.cleanerPayout)}
-                    {job.cleanerShares?.length > 1 && job.cleanerShares.map((share, index) => <small key={index}>
-                      {share.name || translate("weeklyClose.cleanerNotResolved")} · {money(share.amount)}
-                      {share.paidAmount !== null && <> · {translate("weeklyClose.status.PAID")} {money(share.paidAmount)}</>}
-                    </small>)}</dd></div>
-                  <div><dt>{translate("weeklyClose.payoutStatus")}</dt><dd><span className={`weekly-close-status weekly-close-status--${job.payoutStatus.toLowerCase()}`}>
-                    {translate(`weeklyClose.status.${job.payoutStatus}`)}</span></dd></div>
-                </dl>
-                {job.attentionReasons.length > 0 && <ul className="weekly-close-reasons">
-                  {job.attentionReasons.map((reason) => <li key={reason}>{reason === "hours_review" ? hoursReviewLabel(language) : translate(`weeklyClose.reason.${reason}`)}</li>)}
-                </ul>}
-              </li>)}
-            </ul>
-          </details>)}
         </div>
       </>}
       <ScrollToTopButton />

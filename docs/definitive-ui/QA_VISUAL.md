@@ -13,7 +13,7 @@ a cleaner access code, a checklist link) and captures full pages.
 
 | Who | Screens | Widths | Themes |
 |---|---|---|---|
-| Manager | Painel, Serviços, Serviço com interessadas, Caixa de entrada | 375 · 390 · 768 · 980 · 1280 · 1440 | light, dark |
+| Manager | Painel, Serviços, Serviço com interessadas, Avisos | 375 · 390 · 768 · 980 · 1280 · 1440 | light, dark |
 | Cleaner | Hoje, Agendadas, Serviço, Checklist (link público) | same | same |
 
 - **Before**: Production source `12f432d`, built from a clean detached checkout.

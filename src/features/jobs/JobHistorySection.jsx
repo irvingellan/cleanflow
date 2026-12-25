@@ -2,14 +2,13 @@ import { JobDetailSection } from "./JobDetailSection.jsx";
 import { DataProvenanceReview } from "../../components/DataProvenanceReview.jsx";
 import { JobArchiveControl } from "./JobArchiveControl.jsx";
 import { DetailItem } from "../../components/UiPrimitives.jsx";
-import { formatDate, formatOperationalStatus } from "../../lib/presentation.js";
+import { formatDate, formatOperationalStatus, formatServiceTime } from "../../lib/presentation.js";
 
 /** The "History & administration" section of Job Detail: the record summary, data provenance and archive controls. */
 export function JobHistorySection({
   job,
   translate,
   language,
-  historySectionRef,
   isAssignmentAware,
   isAssigned,
   assignedCleanerName,
@@ -25,7 +24,7 @@ export function JobHistorySection({
 }) {
   return (
     <JobDetailSection jobId={job.id} title={translate("jobs.section.history")}>
-    <dl ref={historySectionRef} tabIndex={-1} className="detail-list job-detail__history-summary">
+    <dl className="detail-list job-detail__history-summary">
       <DetailItem
         label={translate("common.property")}
         value={job.propertyName || translate("properties.unnamed")}
@@ -42,7 +41,7 @@ export function JobHistorySection({
         value={formatDate(job.scheduledDate, translate, language)}
       />
       {job.scheduledStart && (
-        <DetailItem label={translate("jobs.scheduledTime")} value={job.scheduledStart} />
+        <DetailItem label={translate("jobs.scheduledTime")} value={formatServiceTime(job.scheduledStart, language) ?? job.scheduledStart} />
       )}
       <DetailItem
         label={translate("jobs.operationalStatus")}

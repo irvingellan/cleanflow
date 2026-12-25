@@ -42,7 +42,7 @@ describe("cleaner reminder message", () => {
 
     expect(message).toContain("Hi Ana! 😊");
     expect(message).toContain("Date: Sep 8, 2026");
-    expect(message).toContain("Time: 10:30");
+    expect(message).toMatch(/^🕐 Time: 10:30\sAM$/m);
     expect(message).toContain("Property: Harbor View Condo");
   });
 

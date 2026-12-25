@@ -32,6 +32,12 @@ export function assignedCleanerSummary(job, cleanerNamesById, translate, fallbac
   );
 }
 
+/** Who does the service, for a row that also shows its status: "Unassigned" already says that nobody does. */
+export function cleanerBesideStatus(job, cleanerNamesById, translate) {
+  return assignedCleanerSummary(job, cleanerNamesById, translate,
+    job.operationalStatus === "UNASSIGNED" ? "" : translate("jobs.noCleanerYet"));
+}
+
 /** Link-based acknowledgment is operational only and remains attached to its source Offer. */
 export function getAssignmentAcknowledgmentState(assignment, offers = []) {
   if (assignment?.isActive !== true) return null;

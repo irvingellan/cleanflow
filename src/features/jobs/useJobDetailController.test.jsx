@@ -887,6 +887,24 @@ describe("useJobDetailController manager fast path", () => {
     expect(result.current.detail.checklistCapability).toEqual({ state: "NONE" });
   });
 });
+describe("useJobDetailController team that could not be read", () => {
+  it("reads only what failed again, and shows it", async () => {
+    const job = { id: "team-job", schemaVersion: 2, operationalStatus: "ASSIGNED" };
+    const assignments = [{ id: "a1", cleanerId: "sample-cleaner" }];
+    mocks.getJobAssignments.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useJobDetailController({ view: "job-detail" }));
+    act(() => result.current.openJob(job));
+    await waitFor(() => expect(result.current.detail.hasAssignmentsError).toBe(true));
+    const offerReads = mocks.getJobOffers.mock.calls.length;
+
+    mocks.getJobAssignments.mockResolvedValue(assignments);
+    act(() => result.current.detail.retryTeam());
+    expect(result.current.detail.isLoadingAssignments).toBe(true);
+    await waitFor(() => expect(result.current.detail.assignments).toEqual(assignments));
+    expect(result.current.detail.hasAssignmentsError).toBe(false);
+    expect(mocks.getJobOffers).toHaveBeenCalledTimes(offerReads);
+  });
+});
 describe("useJobDetailController worked time readback", () => {
   it("refreshes the Job and assignments after a worked time change on a completed Job", async () => {
     const job = { id: "worked-time-job", schemaVersion: 2, operationalStatus: "COMPLETED" };

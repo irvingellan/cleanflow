@@ -140,7 +140,7 @@ export default {
   "clients.notes": "Observações",
   },
   es: {
-  "checklists.galleryGuidance": "Añada todas las fotos que pide este checklist. La revisión bajo camas y muebles necesita foto, y puede añadir otras fotos dentro de los límites de carga de este checklist.",
+  "checklists.galleryGuidance": "Agrega todas las fotos que pide este checklist. La revisión bajo camas y muebles necesita foto, y puedes agregar otras fotos dentro de los límites de carga de este checklist.",
   "checklists.galleryFormats": "Fotos de la cámara o de la galería. Cada una se reduce antes de enviarla.",
   "checklists.photosSending": "Enviando {count}… mantén esta página abierta.",
   "checklists.photosNotSaved": "{count} aún sin guardar.",
@@ -162,7 +162,7 @@ export default {
   "checklists.discardPhoto": "Descartar selección",
   "checklists.refreshPhotos": "Actualizar fotos guardadas",
   "checklists.photoRefreshing": "Actualizando fotos guardadas…",
-  "checklists.photoReplacementHelp": "Tras eliminar, elige una imagen diferente. La imagen eliminada no puede añadirse de nuevo.",
+  "checklists.photoReplacementHelp": "Tras eliminar, elige una imagen diferente. La imagen eliminada no puede agregarse de nuevo.",
   "checklists.pendingPhotos": "Finaliza, reintenta o descarta fotos pendientes antes de enviar a revisión.",
   "checklists.remotePendingPhotos": "Todavía se suben fotos en otra sesión. Actualiza las fotos guardadas e inténtalo de nuevo.",
   "checklists.galleryREADY": "Foto en cola",

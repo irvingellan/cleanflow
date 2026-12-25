@@ -1,4 +1,5 @@
-import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useMemo, useState } from "react";
+import { savedCleanerLanguage, saveCleanerLanguage } from "./cleanerLanguage.js";
 import { messages } from "./messages/index.js";
 
 const languageStorageKey = "cleanflow-language";
@@ -33,17 +34,18 @@ export function languageTag(language) {
   return language === "pt" ? "pt-BR" : language;
 }
 
-/** Public cleaner pages keep their locale local to the page, not the manager's saved UI preference. */
+/**
+ * Public cleaner pages speak the cleaner's language: the one chosen on this
+ * phone, else the preferred one. The manager's saved language never counts.
+ */
 export function usePublicTranslation(preferredLanguage) {
-  const [selectedLanguage, setSelectedLanguage] = useState(null);
-  const userSelectedLanguageRef = useRef(false);
-  const language = userSelectedLanguageRef.current && selectedLanguage
-    ? selectedLanguage
-    : normalizeTranslationLanguage(preferredLanguage);
+  const [chosenLanguage, setChosenLanguage] = useState(savedCleanerLanguage);
+  const language = chosenLanguage ?? normalizeTranslationLanguage(preferredLanguage);
 
   const setLanguage = (nextLanguage) => {
-    userSelectedLanguageRef.current = true;
-    setSelectedLanguage(normalizeTranslationLanguage(nextLanguage));
+    const next = normalizeTranslationLanguage(nextLanguage);
+    saveCleanerLanguage(next);
+    setChosenLanguage(next);
   };
   const translate = useMemo(
     () => (key, replacements = {}) => translateInLanguage(language, key, replacements),
@@ -54,7 +56,7 @@ export function usePublicTranslation(preferredLanguage) {
 }
 
 /** The first language of this phone or browser that the app speaks; English when it speaks none of them. */
-function browserLanguage() {
+export function phoneLanguage() {
   const preferred = (navigator.languages || []).map((tag) => String(tag).slice(0, 2).toLowerCase());
   return normalizeTranslationLanguage(preferred.find((code) => supportedLanguages.has(code)));
 }
@@ -64,9 +66,9 @@ function getInitialLanguage() {
 
   try {
     const savedLanguage = window.localStorage.getItem(languageStorageKey);
-    return supportedLanguages.has(savedLanguage) ? savedLanguage : browserLanguage();
+    return supportedLanguages.has(savedLanguage) ? savedLanguage : phoneLanguage();
   } catch {
-    return browserLanguage();
+    return phoneLanguage();
   }
 }
 

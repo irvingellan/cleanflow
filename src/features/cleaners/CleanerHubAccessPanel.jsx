@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { translateInLanguage, useTranslation } from "../../i18n/translations.js";
+import { formatCreatedAt } from "../../lib/presentation.js";
 import { cleanerPushReceiptText } from "../notifications/cleanerPushReceiptText.js";
 import * as defaultService from "./cleanerHubAccessService.js";
-
-function formatWhen(iso, language) {
-  if (!iso) return "";
-  return new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
-}
 
 /**
  * Explicit manager action that lets one existing Cleaner open her own agenda.
@@ -137,17 +133,17 @@ export function CleanerHubAccessPanel({ cleaner, service = defaultService }) {
       {access && (
         <p className="property-history-state" data-testid="cleaner-hub-status">
           {access.active
-            ? translate("cleanerHub.statusLinked", { date: formatWhen(access.linkedAt, language) })
+            ? translate("cleanerHub.statusLinked", { date: formatCreatedAt(access.linkedAt, language) })
             : access.revokedAt
-              ? translate("cleanerHub.statusRevoked", { date: formatWhen(access.revokedAt, language) })
+              ? translate("cleanerHub.statusRevoked", { date: formatCreatedAt(access.revokedAt, language) })
               : translate("cleanerHub.statusNone")}
-          {access.pendingCodeExpiresAt && !issued && <> {translate("cleanerHub.pendingCode", { date: formatWhen(access.pendingCodeExpiresAt, language) })}</>}
+          {access.pendingCodeExpiresAt && !issued && <> {translate("cleanerHub.pendingCode", { date: formatCreatedAt(access.pendingCodeExpiresAt, language) })}</>}
         </p>
       )}
       {issued && (
         <div className="cleaner-hub-code" role="status">
           <p><strong className="cleaner-hub-code__value">{issued.code}</strong></p>
-          <p>{translate("cleanerHub.codeShown", { date: formatWhen(issued.expiresAt, language) })}</p>
+          <p>{translate("cleanerHub.codeShown", { date: formatCreatedAt(issued.expiresAt, language) })}</p>
           <p className="cleaner-hub-code__message">{message}</p>
           <button className="button" type="button" onClick={copy}>{translate(copied ? "cleanerHub.copied" : "cleanerHub.copy")}</button>
         </div>

@@ -9,9 +9,9 @@ export const activityLookaheadDays = 14;
 
 const messages = {
   en: {
-    weekNone: "No services this week",
-    weekOne: "1 service this week",
-    weekMany: "{count} services this week",
+    weekNone: "No jobs this week",
+    weekOne: "1 job this week",
+    weekMany: "{count} jobs this week",
     next: "Next: {when}",
     noNext: "Nothing scheduled in the next 2 weeks",
     today: "Today",
@@ -145,12 +145,12 @@ export function weekLabel(count, language = "en") {
   return count === 1 ? text(language, "weekOne") : text(language, "weekMany", { count });
 }
 
-export function nextServiceLabel(next, today, language = "en") {
+export function nextServiceLabel(next, today, language = "en", detail = next?.propertyName) {
   if (!next) return text(language, "noNext");
   const when = [
     formatServiceDay(next.scheduledDate, today, language),
     formatServiceTime(next.scheduledStart, language),
-    next.propertyName,
+    detail,
   ].filter(Boolean).join(" · ");
   return text(language, "next", { when });
 }

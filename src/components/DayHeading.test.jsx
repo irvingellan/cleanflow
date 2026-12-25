@@ -19,8 +19,8 @@ const report = (top, intersectionRatio, areaTop = 1) => observer.callback([{
 }]);
 
 it("reads as one sentence and can be named by its rows without the count", () => {
-  render(<DayHeading id="day" title="Today" detail="Wednesday, December 23" note="4 days ago" count="4 services" />);
-  expect(screen.getByRole("heading", { level: 3 })).toHaveAccessibleName("Today Wednesday, December 23 4 days ago 4 services");
+  render(<DayHeading id="day" title="Today" detail="Wednesday, December 23" note="4 days ago" count="4 jobs" />);
+  expect(screen.getByRole("heading", { level: 3 })).toHaveAccessibleName("Today Wednesday, December 23 4 days ago 4 jobs");
   expect(document.getElementById("day")).toHaveTextContent(/^Today Wednesday, December 23$/);
 });
 

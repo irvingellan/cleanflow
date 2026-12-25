@@ -287,18 +287,18 @@ describe("ChecklistRunDetail", () => {
       </TranslationProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve and complete service" }));
-    expect(screen.getByText("This marks the service completed. It does not mark any payment as paid.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Approve and complete job" }));
+    expect(screen.getByText("This marks the job completed. It does not mark any payment as paid.")).toBeVisible();
     // The second tap of a double tap lands on the confirmation, and is not an answer to it.
-    fireEvent.click(screen.getByRole("button", { name: "Approve and complete service" }), { detail: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Approve and complete job" }), { detail: 2 });
     expect(onApproveAndComplete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Approve and complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve and complete job" }));
     await waitFor(() => expect(onApproveAndComplete).toHaveBeenCalledTimes(1));
   });
 
   it("does not expose manager completion for a Draft Run", () => {
     renderChecklistRun();
-    expect(screen.queryByRole("button", { name: "Approve and complete service" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve and complete job" })).not.toBeInTheDocument();
   });
 
   it("requires explicit confirmation before abandoning a Draft and completing the Job", async () => {
@@ -312,7 +312,7 @@ describe("ChecklistRunDetail", () => {
     /></TranslationProvider>);
 
     expect(screen.getByText("Still a draft. The cleaner has not sent it for review yet.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete job" }));
     expect(screen.getByText(/This checklist contains saved progress/)).toHaveTextContent(
       "Saved answers, evidence, and history remain available to the manager",
     );
@@ -321,8 +321,8 @@ describe("ChecklistRunDetail", () => {
     expect(onAbandonAndComplete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onAbandonAndComplete).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
-    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete job" }));
     await waitFor(() => expect(onAbandonAndComplete).toHaveBeenCalledTimes(1));
     delete Element.prototype.scrollIntoView;
   });
@@ -335,10 +335,10 @@ describe("ChecklistRunDetail", () => {
       onAbandonAndComplete={onAbandonAndComplete} onBack={vi.fn()}
     /></TranslationProvider>);
 
-    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
-    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete service" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abandon draft and complete job" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Unable to complete with an abandoned draft.");
-    expect(screen.getByRole("button", { name: "Abandon draft and complete service" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Abandon draft and complete job" })).toBeEnabled();
   });
 
   it("labels an abandoned Run accurately and offers neither approval nor report issuance", () => {
@@ -346,7 +346,7 @@ describe("ChecklistRunDetail", () => {
     expect(screen.getByText("Abandoned")).toBeVisible();
     expect(screen.getByText("Abandoned at")).toBeVisible();
     expect(screen.getByText(/It was not sent for review or approved/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Approve and complete service" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve and complete job" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create client report" })).not.toBeInTheDocument();
   });
 
@@ -495,8 +495,8 @@ describe("a review that fits one look", () => {
   it("explains the approval beside its button, once", () => {
     renderReview();
     const approval = screen.getByRole("heading", { name: "Manager approval" }).closest("section");
-    expect(within(approval).getByText("The cleaner has sent it. The service is completed only when you approve.")).toBeVisible();
-    expect(within(approval).getByRole("button", { name: "Approve and complete service" })).toBeVisible();
+    expect(within(approval).getByText("The cleaner has sent it. The job is completed only when you approve.")).toBeVisible();
+    expect(within(approval).getByRole("button", { name: "Approve and complete job" })).toBeVisible();
     expect(screen.queryByText(/This does not complete the job/)).not.toBeInTheDocument();
   });
 
@@ -505,7 +505,7 @@ describe("a review that fits one look", () => {
     expect(screen.getByText("Completed")).toBeVisible();
     expect(screen.queryByText("Ready for manager review")).not.toBeInTheDocument();
     expect(screen.queryByText(/This does not complete the job/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve and complete service" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve and complete job" })).not.toBeInTheDocument();
   });
 
   it("says once what a draft still misses and when it was last saved", () => {

@@ -11,7 +11,6 @@ export function HomeViews({
   view,
   inbox,
   language,
-  showDashboard,
   openInboxTarget,
   inboxReturn,
   rememberInboxPosition,
@@ -55,7 +54,7 @@ export function HomeViews({
       {notificationInboxEnabled() && view === "notification-inbox" && (
         <>
           <PullToRefresh onRefresh={inbox.refresh} />
-          <NotificationInbox inbox={inbox} language={language} onBack={showDashboard} onOpen={openInboxTarget}
+          <NotificationInbox inbox={inbox} language={language} onOpen={openInboxTarget}
             restore={inboxReturn} onRestored={clearInboxReturn} onPosition={rememberInboxPosition} />
         </>
       )}

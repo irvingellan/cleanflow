@@ -1,3 +1,4 @@
+import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { PRICING_FIXED, PRICING_HOURLY } from "../billing/billingStatementModel.js";
 import { defaultHourlyRates } from "../pricing/hourlyDefaults.js";
@@ -32,7 +33,7 @@ export function JobPriceFields({ values, onChange, disabled, clientOnly = false,
               ? serviceTypeMessage(language, amountKey + "Hourly")
               : amountKey === "cleanerPayout" && values.fixedPerCleaner ? pricingMessage(language, "teamAmount")
               : translate("jobs." + amountKey)}
-            <input type="number" name={amountKey} min="0" step="0.01" inputMode="decimal"
+            <MoneyInput name={amountKey}
               value={values[amountKey]} onChange={onChange} disabled={disabled} required={clientOnly} />
           </label>
         </div>

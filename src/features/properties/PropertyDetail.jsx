@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { RecordEditButton, RecordPage, RecordServiceRow } from "../../components/RecordPage.jsx";
+import { RecordEditButton, RecordPage } from "../../components/RecordPage.jsx";
 import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
-import {
-  formatPrice,
-  hasValue,
-} from "../../lib/presentation.js";
+import { hasValue } from "../../lib/presentation.js";
+import { useCleanerNames } from "../cleaners/useCleanerNames.js";
+import { cleanerBesideStatus } from "../jobs/assignmentPresentation.js";
 import { getPropertyJobHistory } from "../jobs/jobService.js";
+import { RecordServiceRow } from "../jobs/RecordServiceRow.jsx";
 import { PropertyChecklistEditor } from "./PropertyChecklistEditor.jsx";
 import { PropertyCleanerAccess } from "./PropertyCleanerAccess.jsx";
 import { PropertyServiceRates } from "./PropertyServiceRates.jsx";
@@ -27,25 +26,14 @@ export function PropertyDetail({
   onSaveChecklistSettings,
   onSaveCleanerAccess,
 }) {
-  const { language, translate } = useTranslation();
+  const { translate } = useTranslation();
   const propertyName = property.name || translate("properties.unnamed");
   const clientName = property.clientName || translate("common.notProvided");
-  let activeStatus = translate("common.notProvided");
-
-  if (property.active === true) {
-    activeStatus = translate("common.active");
-  }
-
-  if (property.active === false) {
-    activeStatus = translate("common.inactive");
-  }
 
   return (
     <RecordPage
       titleId="property-detail-title"
       title={propertyName}
-      status={activeStatus}
-      isActive={property.active === true}
       record={property}
       onBack={onBack}
       onSaveDataProvenance={onSaveDataProvenance}
@@ -58,7 +46,7 @@ export function PropertyDetail({
           {translate(property.clientId ? "properties.changeClient" : "properties.linkClient")}
         </button>
         <button className="button button--primary" type="button" onClick={onCreateCleaning}>
-          {translate("properties.createCleaning")}
+          {translate("jobs.newService")}
         </button>
       </>}
       services={<PropertyOperationalHistory
@@ -72,19 +60,7 @@ export function PropertyDetail({
           <h3 id="property-facts-title">{translate("properties.details")}</h3>
           <dl className="detail-list">
             <DetailItem label={translate("common.client")} value={clientName} />
-            {property.address && <DetailItem label={translate("properties.address")} value={property.address} />}
-            {property.defaultClientPrice !== undefined && (
-              <DetailItem
-                label={translate("properties.defaultClientPrice")}
-                value={formatPrice(property.defaultClientPrice, translate, language)}
-              />
-            )}
-            {property.defaultCleanerPrice !== undefined && (
-              <DetailItem
-                label={translate("properties.defaultCleanerPrice")}
-                value={formatPrice(property.defaultCleanerPrice, translate, language)}
-              />
-            )}
+            {property.address && <DetailItem isWide label={translate("properties.address")} value={property.address} />}
           </dl>
         </section>
 
@@ -137,6 +113,7 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
     history?.upcomingJob ? [history.upcomingJob] : []
   );
   const hasMoreUpcoming = Boolean(history?.hasMoreUpcoming);
+  const cleanerNames = useCleanerNames([...upcomingJobs, ...(history?.recentJobs ?? [])]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -187,7 +164,7 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
         {upcomingJobs.length > 0 && (
           <div className="property-history-list">
             {upcomingJobs.map((job) => (
-              <PropertyHistoryJob key={job.id} job={job} onOpen={onOpenJob} />
+              <PropertyHistoryJob key={job.id} job={job} cleanerNames={cleanerNames} onOpen={onOpenJob} />
             ))}
           </div>
         )}
@@ -209,7 +186,7 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
         {history && history.recentJobs.length > 0 && (
           <div className="property-history-list">
             {history.recentJobs.map((job) => (
-              <PropertyHistoryJob key={job.id} job={job} onOpen={onOpenJob} />
+              <PropertyHistoryJob key={job.id} job={job} cleanerNames={cleanerNames} usualStatus="COMPLETED" onOpen={onOpenJob} />
             ))}
           </div>
         )}
@@ -218,15 +195,16 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
   );
 }
 
-function PropertyHistoryJob({ job, onOpen }) {
-  const { language, translate } = useTranslation();
+function PropertyHistoryJob({ job, cleanerNames, usualStatus, onOpen }) {
+  const { translate } = useTranslation();
 
   return (
     <RecordServiceRow
       job={job}
-      lines={[assignedCleanerSummary(job, {}, translate, translate("dashboard.notAssigned"))]}
-      amount={hasValue(job.cleanerPayout) && job.hasPayAdjustments !== true
-        && `${translate("jobs.cleanerPayout")}: ${formatPrice(job.cleanerPayout, translate, language)}`}
+      who={[cleanerNames && cleanerBesideStatus(job, cleanerNames, translate)]}
+      amount={hasValue(job.cleanerPayout) && job.hasPayAdjustments !== true ? job.cleanerPayout : null}
+      amountLabel={translate("jobs.cleanerPayout")}
+      usualStatus={usualStatus}
       onOpen={onOpen}
     />
   );

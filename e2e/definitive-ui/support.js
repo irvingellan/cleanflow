@@ -54,7 +54,7 @@ export async function goSection(page, label) {
 }
 
 export async function openInbox(page) {
-  const button = page.getByRole("button", { name: /Caixa de entrada|Avisos/ }).first();
+  const button = page.getByRole("button", { name: /\bAvisos\b/ }).first();
   await button.scrollIntoViewIfNeeded().catch(() => {});
   await button.click({ force: true });
   await settle(page);

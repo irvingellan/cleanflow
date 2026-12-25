@@ -111,11 +111,11 @@ test("manager-no-checklist", async ({ page }, testInfo) => {
     expect((await created.jobRef.collection("checklistRuns").get()).empty).toBe(true);
   });
 
-  await step(80, "Complete service without checklist", async () => {
-    const completion = page.getByRole("region", { name: "Complete service" });
-    await completion.getByRole("button", { name: "Complete service" }).click();
-    await expect(completion).toContainText("This service has no checklist. Mark it completed?");
-    await completion.getByRole("button", { name: "Complete service" }).click();
+  await step(80, "Complete job without checklist", async () => {
+    const completion = page.getByRole("region", { name: "Complete job" });
+    await completion.getByRole("button", { name: "Complete job" }).click();
+    await expect(completion).toContainText("This job has no checklist. Mark it completed?");
+    await completion.getByRole("button", { name: "Complete job" }).click();
     await expect.poll(async () => (await created.jobRef.get()).data()?.operationalStatus)
       .toBe("COMPLETED");
   });

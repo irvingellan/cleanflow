@@ -1,4 +1,5 @@
 import { offerPayForRecipient } from "../../../functions/src/offerPay.js";
+import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { offerPayNote, pricingMessage } from "../pricing/pricingMessages.js";
 import {
   isJobFilled,
@@ -191,11 +192,7 @@ export function JobOfferRow({
             <p>{formatOfferCompensation(recipientPay, translate, language)}<br />{pricingMessage(language, "reportHours")}</p>
           ) : <label>
             {translate("offers.offeredCompensation")}
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
+            <MoneyInput
               readOnly={compensationSuggestion.source === "offer"}
               value={offerCompensationInput}
               onChange={(event) => {

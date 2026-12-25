@@ -46,7 +46,7 @@ test("the Cleaners list shows each cleaner's next service, this week and time of
 
     const cleanerA = page.getByRole("button", { name: "View E2E Team Cleaner A" });
     await expect(cleanerA).toContainText("Next: Tomorrow · 9:00 AM · E2E Client Property", { timeout: 20_000 });
-    await expect(cleanerA).toContainText(/services? this week/);
+    await expect(cleanerA).toContainText(/jobs? this week/);
     const cleanerB = page.getByRole("button", { name: "View E2E Team Cleaner B" });
     await expect(cleanerB).toContainText(/^.*Off /);
     const cleanerC = page.getByRole("button", { name: "View E2E Team Cleaner C" });

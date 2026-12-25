@@ -45,7 +45,7 @@ describe("FB03 — interested cleaner decision", () => {
     expect(screen.getByRole("button", { name: "Next step: Confirm interested cleaner" })).toBeVisible();
     const panel = screen.getByTestId("interest-decision");
     expect(panel).toHaveTextContent("1 cleaner interested");
-    expect(panel).toHaveTextContent("Interest does not assign the service.");
+    expect(panel).toHaveTextContent("Interest does not assign the job.");
     expect(panel).not.toHaveTextContent("Bia Demo");
     fireEvent.click(within(panel).getByRole("button", { name: "Confirm Ana Demo" }));
     expect(onAssignCleaner).toHaveBeenCalledWith(expect.objectContaining({ id: "offer-ana", status: "INTERESTED" }));

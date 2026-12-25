@@ -1,44 +1,38 @@
 import { Fragment, useId, useState } from "react";
 import { serviceTypes } from "../../../functions/src/serviceTypes.js";
+import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { maxCleanersPerJob } from "../jobs/offerSlots.js";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
 import { defaultHourlyRates } from "../pricing/hourlyDefaults.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
-import { formatPricingRate, pricingMessage } from "../pricing/pricingMessages.js";
+import { formatCleanerRate, formatPricingRate, pricingMessage } from "../pricing/pricingMessages.js";
 import { parseRateRow, rateRowDraft } from "./propertyRateForm.js";
 import "./propertyServiceRates.css";
 
 const teamSizes = Array.from({ length: maxCleanersPerJob }, (_, index) => index + 1);
 
+/** Prices by service type. With `onChange` every type can be edited; to read, only the ones with a price have a row. */
 export function PropertyServiceRates({ property, drafts = {}, onChange }) {
   const { language, translate } = useTranslation();
   const [editing, setEditing] = useState(null);
   const region = useId();
   const msg = (key, values) => pricingMessage(language, key, values);
-  const format = (rate) => formatPricingRate(rate, language, translate);
+  const rows = serviceTypes.map((type) => ({ type, label: serviceTypeLabel(language, type), ...rowPricing(type, property, drafts[type]) }));
+  const shown = onChange ? rows : rows.filter(({ pricing }) => [pricing.client, pricing.cleaner].some(isReady));
+  const others = rows.filter((row) => !shown.includes(row)).map(({ label }) => label);
 
   return (
     <section className="property-rates" aria-labelledby={region}>
       <h3 id={region}>{msg("title")}</h3>
-      {onChange && <p>{msg("defaults")}</p>}
-      <p>{msg("splitRule")}</p>
-      <table aria-labelledby={region}>
+      {onChange && <><p>{msg("defaults")}</p><p>{msg("splitRule")}</p></>}
+      {shown.length > 0 && <table aria-labelledby={region}>
         <thead><tr>
           <th scope="col">{serviceTypeMessage(language, "field")}</th>
           <th scope="col">{msg("client")}</th><th scope="col">{msg("cleaner")}</th>
         </tr></thead>
         <tbody>
-          {serviceTypes.map((type) => {
-            const original = property?.serviceRates?.[type];
-            const draft = drafts[type];
-            const parsed = draft ? parseRateRow(draft) : { row: original };
-            const rates = { ...property?.serviceRates };
-            if (parsed.error || (parsed.row && Object.keys(parsed.row).length)) rates[type] = parsed.row || {};
-            else delete rates[type];
-            const options = { property: { ...property, serviceRates: rates }, cleanerCount: null };
-            const pricing = resolveJobPricing({ serviceType: type }, options);
-            const label = serviceTypeLabel(language, type);
+          {shown.map(({ type, label, pricing, teams }) => {
             const open = editing === type;
             return (
               <Fragment key={type}>
@@ -48,28 +42,47 @@ export function PropertyServiceRates({ property, drafts = {}, onChange }) {
                       aria-label={`${msg(open ? "close" : "edit")} · ${label}`} aria-expanded={open}
                       onClick={() => setEditing(open ? null : type)}>{msg(open ? "close" : "edit")}</button>}
                   </th>
-                  <td className={pricing.client.state === "ready" ? undefined : "is-unset"}>{format(pricing.client)}</td>
-                  <td className={pricing.cleaner.state === "ready" ? undefined : "is-unset"}>{pricing.cleaner.state === "ready"
-                    ? msg(pricing.cleaner.mode === "FIXED" ? "houseSummary" : "cleanerHourlySummary", { value: format(pricing.cleaner) })
-                    : format(pricing.cleaner)}
-                    {Object.keys(rates[type]?.cleaner?.byCleanerCount ?? {}).map((count) => (
-                      <small key={count}>{msg("teamSummary", { count, value: format(resolveJobPricing(
-                        { serviceType: type }, { ...options, cleanerCount: Number(count) },
-                      ).cleaner) })}</small>
+                  <td className={isReady(pricing.client) ? undefined : "is-unset"}>
+                    {formatPricingRate(pricing.client, language, translate)}
+                  </td>
+                  <td className={isReady(pricing.cleaner) ? undefined : "is-unset"}>
+                    {formatCleanerRate(pricing.cleaner, language, translate)}
+                    {teams.map(({ count, rate }) => (
+                      <small key={count}>{msg("teamSummary", { count, value: formatPricingRate(rate, language, translate) })}</small>
                     ))}
                   </td>
                 </tr>
                 {onChange && open && <tr><td colSpan="3" className="property-rates__editor">
-                  <RateEditor draft={draft || rateRowDraft(original)} msg={msg}
+                  <RateEditor draft={drafts[type] || rateRowDraft(property?.serviceRates?.[type])} msg={msg}
                     onChange={(value) => onChange(type, value)} />
                 </td></tr>}
               </Fragment>
             );
           })}
         </tbody>
-      </table>
+      </table>}
+      {!onChange && (shown.length > 0
+        ? <>{others.length > 0 && <p>{msg("noPriceFor", { types: others.join(", ") })}</p>}<p>{msg("splitRule")}</p></>
+        : <p>{msg("noPrices")}</p>)}
     </section>
   );
+}
+
+const isReady = (rate) => rate.state === "ready";
+
+/** What this service type costs with the values being typed, and what each team size pays. */
+function rowPricing(type, property, draft) {
+  const parsed = draft ? parseRateRow(draft) : { row: property?.serviceRates?.[type] };
+  const rates = { ...property?.serviceRates };
+  if (parsed.error || (parsed.row && Object.keys(parsed.row).length)) rates[type] = parsed.row || {};
+  else delete rates[type];
+  const resolve = (cleanerCount) => resolveJobPricing(
+    { serviceType: type }, { property: { ...property, serviceRates: rates }, cleanerCount },
+  );
+  return {
+    pricing: resolve(null),
+    teams: Object.keys(rates[type]?.cleaner?.byCleanerCount ?? {}).map((count) => ({ count, rate: resolve(Number(count)).cleaner })),
+  };
 }
 
 function RateEditor({ draft, msg, onChange }) {
@@ -93,7 +106,7 @@ function RateEditor({ draft, msg, onChange }) {
           <label>{msg(side === "cleaner"
             ? draft.cleaner.mode === "HOURLY" ? "cleanerHourlyRate" : "cleanerHouseAmount"
             : draft.client.mode === "HOURLY" ? "clientHourlyRate" : "amount")}
-            <input inputMode="decimal" value={draft[side].amount}
+            <MoneyInput type="text" value={draft[side].amount}
               onChange={(event) => update(side, { amount: event.target.value })} />
           </label>
           {side === "cleaner" && <details>
@@ -104,7 +117,7 @@ function RateEditor({ draft, msg, onChange }) {
               </select>
             </label>
             <label>{msg(draft.cleaner.mode === "HOURLY" ? "teamHourlyRate" : "teamAmount")}
-              <input inputMode="decimal" value={draft.cleaner.byCleanerCount[size] ?? ""}
+              <MoneyInput type="text" value={draft.cleaner.byCleanerCount[size] ?? ""}
                 onChange={(event) => update(side, { byCleanerCount: { ...draft.cleaner.byCleanerCount, [size]: event.target.value } })} />
             </label>
           </details>}

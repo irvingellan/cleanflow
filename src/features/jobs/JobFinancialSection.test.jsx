@@ -55,7 +55,7 @@ describe("Job financial section", () => {
     show({ ...job, cleanerPayout: 12 }, save);
     fireEvent.click(screen.getByRole("button", { name: "Edit prices" }));
     expect(screen.getByLabelText(label)).toHaveValue(rawValue);
-    fireEvent.change(screen.getByLabelText("Cleaner payout"), { target: { value: "15" } });
+    fireEvent.change(screen.getByLabelText("Cleaner pay"), { target: { value: "15" } });
     fireEvent.click(screen.getByText("Save prices"));
     expect(screen.getByRole("alert")).toBeVisible();
     expect(save).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe("Job financial section", () => {
       clientPrice: 35, cleanerPayout: 20 }, save);
     fireEvent.click(screen.getByRole("button", { name: "Edit cleaner pay" }));
     expect(screen.queryByLabelText("Client price")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Cleaner payout"), { target: { value: "24" } });
+    fireEvent.change(screen.getByLabelText("Cleaner pay"), { target: { value: "24" } });
     fireEvent.click(screen.getByRole("button", { name: "Save prices" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ clientPrice: undefined, cleanerPayout: 24, cleanerOnly: true }));
   });

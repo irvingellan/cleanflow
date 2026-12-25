@@ -8,7 +8,7 @@ export const PRICING_FIXED = "FIXED";
 export const PRICING_HOURLY = "HOURLY";
 
 const minutesPerHour = 60;
-const maxLineCents = 10_000_000; // US$ 100,000 per line is far beyond any cleaning.
+const maxLineCents = 10_000_000; // $100,000 per line is far beyond any cleaning.
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 

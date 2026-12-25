@@ -131,7 +131,10 @@ export function PropertyChecklistEditor({ property, onSave }) {
       <div className="cf-block__header">
         <div>
           <h3 id="property-checklist-title">{translate("propertyChecklist.title")}</h3>
-          <p className="cf-block__subtitle">{translate("propertyChecklist.summary", { count: savedCount, edits: editsCount })}</p>
+          <p className="cf-block__subtitle">
+            {translate("propertyChecklist.items", { count: savedCount })} · {editsCount
+              ? translate("propertyChecklist.edits", { count: editsCount }) : translate("propertyChecklist.sameAsStandard")}
+          </p>
         </div>
         <button className="button" type="button" onClick={() => { setDraft(draftFrom(property.checklistSettings)); setStatus(null); }}>
           {translate("propertyChecklist.edit")}

@@ -8,7 +8,7 @@ const messages = {
     alreadySubmitted: "You already sent your hours. Only the manager can change them.",
     report: "Report my hours", review: "Hours to approve", section: "Cleaner hours", hours: "Hours", minutes: "Minutes", total: "Total", correct: "Correct hours", cancel: "Cancel",
     waiting: "Waiting for approval", unreported: "Hours not reported", approved: "Approved", adjusted: "adjusted amount",
-    save: "Send hours", approve: "Approve hours", saving: "Saving…", failed: "Could not save hours. Check the service and try again.",
+    save: "Send hours", approve: "Approve hours", saving: "Saving…", failed: "Could not save hours. Check the job and try again.",
     touchUp: "Touch-ups default to 2 hours. Confirm any longer duration manually.",
     rounding: "Time rounds to the nearest 5 minutes.", loading: "Loading assignments…",
     unavailable: "The assignments could not be loaded.", empty: "No hourly assignments yet.",

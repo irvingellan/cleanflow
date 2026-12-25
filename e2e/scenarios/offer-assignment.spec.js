@@ -15,7 +15,7 @@ function offerCard(page, cleanerName) {
 async function createPublicLink(page, cleanerName, suggestedAmount) {
   const card = offerCard(page, cleanerName);
   await card.getByRole("button", { name: "Create public link" }).click();
-  await expect(card.getByLabel("Offered compensation (USD)")).toHaveValue(
+  await expect(card.getByLabel("Offered compensation")).toHaveValue(
     String(suggestedAmount),
   );
   await card.getByRole("button", { name: "Create public link" }).click();

@@ -125,9 +125,11 @@ For Cleaner-facing pilot flows, the Cleaner record's allowlisted
 `preferredLanguage` (`en`, `pt`, or `es`) controls system-generated messages
 and the initial locale of public Offer/Checklist pages. Manager UI language is
 independent. Missing or unsupported legacy values fall back to English without
-a data migration; public-page language changes remain local and do not update
-the Cleaner record. Manager-entered Property text is included verbatim, never
-automatically translated.
+a data migration. A language the Cleaner picks in the Hub or on a public page
+stays on that phone, wins there on every later page, and never updates the
+Cleaner record. While a link has not answered yet, or is no longer open, the
+page cannot know the Cleaner and uses the phone's language. Manager-entered
+Property text is included verbatim, never automatically translated.
 
 ---
 

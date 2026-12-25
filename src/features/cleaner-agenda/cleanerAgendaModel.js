@@ -1,3 +1,4 @@
+import { formatServiceTime } from "../../lib/presentation.js";
 import { openSpots, requiredCleanerCount, rosterCleanerIds } from "../jobs/offerSlots.js";
 import { currentScheduleRevision } from "../jobs/scheduleConfirmation.js";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
@@ -147,7 +148,8 @@ export function agendaScheduleKey(cleanerId, jobId) {
  */
 export function agendaMessage({ group, period, copy, formatDate, formatWeekday,
   language = group.preferredLanguage, copiedSchedules = new Map() }) {
-  const when = (entry) => [`${formatWeekday(entry.date)} ${formatDate(entry.date)}`, entry.start || copy.noTime]
+  const time = (entry) => formatServiceTime(entry.start, language) ?? copy.noTime;
+  const when = (entry) => [`${formatWeekday(entry.date)} ${formatDate(entry.date)}`, time(entry)]
     .filter(Boolean).join(" · ");
   const lines = group.rows.map((entry) => {
     const previous = copiedSchedules.get(agendaScheduleKey(group.cleanerId, entry.jobId));
@@ -155,8 +157,8 @@ export function agendaMessage({ group, period, copy, formatDate, formatWeekday,
     let change = "";
     if (changed) {
       const sameDay = previous.date === entry.date;
-      const from = sameDay ? previous.start || copy.noTime : when(previous);
-      const to = sameDay ? entry.start || copy.noTime : when(entry);
+      const from = sameDay ? time(previous) : when(previous);
+      const to = sameDay ? time(entry) : when(entry);
       change = `${copy.rescheduled}: ${from} → ${to}`;
     } else if (!previous && entry.scheduleRevision > 0) {
       change = `${copy.rescheduled}: ${when(entry)}`;

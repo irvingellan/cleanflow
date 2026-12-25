@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { adjustedPayCents } from "../../../functions/src/cleanerPayAmount.js";
+import { LoadError } from "../../components/LoadError.jsx";
 import { formatWorkedMinutes, WorkedTimeForm } from "./WorkedTimeForm.jsx";
 import { formatRecordedTime, recordedSpanMinutes } from "./workClock.js";
 import { workedTimeMessages } from "./workedTimeMessages.js";
@@ -20,7 +21,7 @@ function AppRecord({ activity, t, language }) {
   </p>;
 }
 
-export function JobWorkedTime({ job, assignments, roster, offers, names, language, checklistStatus, loading, failed, onRefresh,
+export function JobWorkedTime({ job, assignments, roster, offers, names, language, checklistStatus, loading, failed, onRetry, onRefresh,
   subscribeWorkActivity = subscribeToJobWorkActivity }) {
   const t = workedTimeMessages(language);
   const [clientHours, setClientHours] = useState("idle");
@@ -67,7 +68,7 @@ export function JobWorkedTime({ job, assignments, roster, offers, names, languag
       </button>
       {clientHours === "failed" && <span role="alert"> {t.failed}</span>}
     </p>}
-    {loading ? <p className="worked-time__note" role="status">{t.loading}</p> : failed ? <p className="worked-time__note" role="alert">{t.unavailable}</p>
+    {loading ? <p className="worked-time__note" role="status">{t.loading}</p> : failed ? <LoadError message={t.unavailable} onRetry={onRetry} />
       : hourlyAssignments.length === 0 ? <p className="worked-time__note">{t.empty}</p>
       : hourlyAssignments.map(assignment => <div className="worked-time__cleaner" key={assignment.id}>
         <h4>{names[roster.indexOf(assignment.cleanerId)]}</h4>

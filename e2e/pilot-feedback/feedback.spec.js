@@ -36,7 +36,7 @@ test.describe("FB03 — manager decision on interested cleaners", () => {
 
   test("manual assignment is a secondary exception that opens the existing picker", async ({ page }) => {
     await page.goto("/?screen=manager&scenario=one&lang=pt");
-    await page.getByRole("button", { name: "Atribuir outra pessoa manualmente" }).click();
+    await page.getByRole("button", { name: "Atribuir outra cleaner manualmente" }).click();
     await expect(page.getByRole("group", { name: "Cleaners encontradas" })).toBeVisible();
   });
 
@@ -100,7 +100,7 @@ test.describe("FB02/FB04/FB01 — cleaner hub", () => {
     const small = await page.locator(".hb-main button, .hb-main summary").evaluateAll((els) =>
       els.filter((el) => el.offsetParent !== null && el.getBoundingClientRect().height < 40).map((el) => el.textContent.trim()));
     expect(small).toEqual([]);
-    const inboxTrigger = page.getByRole("button", { name: /^Caixa de entrada/ });
+    const inboxTrigger = page.getByRole("button", { name: /^Avisos/ });
     const triggerBox = await inboxTrigger.boundingBox();
     const badgeBox = await inboxTrigger.locator(".mw-badge").boundingBox();
     expect(badgeBox.x).toBeGreaterThanOrEqual(triggerBox.x);
@@ -118,7 +118,7 @@ test.describe("FB02/FB04/FB01 — cleaner hub", () => {
 
   test("Inbox job link opens the safe updated detail and shows an at-least unread count", async ({ page }) => {
     await page.goto("/?screen=hub&lang=pt&inbox=1");
-    await expect(page.getByRole("heading", { name: "Caixa de entrada" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Avisos" })).toBeVisible();
     await expect(page.getByText("2+ não lidos").last()).toBeVisible();
     await expect(page.getByText(/avisos anteriores por carregar/)).toHaveCount(0);
     await page.locator("li").filter({ has: page.getByRole("heading", { name: "Serviço confirmado", exact: true }) }).getByRole("button", { name: "Ver serviço", exact: true }).click();

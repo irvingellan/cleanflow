@@ -95,7 +95,7 @@ function CreateBar({ schedule }) {
       : selectedCount ? schedulePasteCount(language, "create", selectedCount) : t("createNone");
 
   return (
-    <div className="paste-bar">
+    <div className="action-bar">
       {isSlow && <p role="status">{t("slow")}</p>}
       {!isSlow && !isCreating && <p>{t("createHint")}</p>}
       <button className="button button--primary" type="button" disabled={isChecking || isCreating || !selectedCount} onClick={schedule.create}>{label}</button>

@@ -10,7 +10,7 @@ for (const [width, height] of [[1440, 1000], [390, 844]]) for (const lang of ['e
     await mkdir('artifacts/checklist-completion/screenshots', { recursive: true });
     const shot = async state => page.screenshot({ path: `artifacts/checklist-completion/screenshots/${info.project.name}-${width}-${lang}-${state}.png`, fullPage: true });
     await page.goto(url('incomplete', lang));
-    await expect(page.getByRole('heading', { name: lang === 'pt' ? 'Checklist incompleto' : 'Checklist incomplete' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: lang === 'pt' ? 'O que falta' : 'Still to do' })).toBeVisible();
     await expect(page.locator('.public-checklist__missing-marker')).toHaveCount(0);
     await page.getByRole('button', { name: lang === 'pt' ? 'Enviar checklist para revisão' : 'Send checklist for review', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -19,7 +19,7 @@ for (const [width, height] of [[1440, 1000], [390, 844]]) for (const lang of ['e
     await expect(page.locator('input[value="DONE"]').first()).toBeFocused();
     await shot('incomplete');
     await page.goto(url('missing-photo', lang));
-    await expect(page.getByRole('heading', { name: lang === 'pt' ? 'Checklist incompleto' : 'Checklist incomplete' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: lang === 'pt' ? 'O que falta' : 'Still to do' })).toBeVisible();
     await shot('missing-photo');
     await page.locator('input[type="file"]').nth(1).setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1sAAAAASUVORK5CYII=', 'base64') });
     await expect(page.getByRole('heading', { name: lang === 'pt' ? 'Pronto para enviar para revisão' : 'Ready to send for review' })).toBeVisible();

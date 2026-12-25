@@ -128,10 +128,7 @@ export function AppShell({
       onClick={() => choose(inbox)}
     >
       <span className="cf-nav-item__icon"><Icon name="inbox" size={20} />{inbox.badge}</span>
-      <span className="cf-nav-item__label">
-        <span className="cf-label-full">{inbox.label}</span>
-        {inbox.shortLabel && <span className="cf-label-short">{inbox.shortLabel}</span>}
-      </span>
+      <span className="cf-nav-item__label">{inbox.label}</span>
     </button>
   );
 
@@ -220,7 +217,7 @@ export function AppShell({
               onClick={() => choose(item)}
             >
               <Icon name={item.icon} size={22} />
-              <span>{item.shortLabel || item.label}</span>
+              <span>{item.label}</span>
             </button>
           ))}
           {inbox && (
@@ -231,7 +228,7 @@ export function AppShell({
               onClick={() => choose(inbox)}
             >
               <span className="cf-tab__icon"><Icon name="inbox" size={22} />{inbox.badge}</span>
-              <span>{inbox.shortLabel || inbox.label}</span>
+              <span>{inbox.label}</span>
             </button>
           )}
           <button

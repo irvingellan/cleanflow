@@ -7,9 +7,10 @@ import { OperationalIcon } from "../../components/OperationalIcon.jsx";
 import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { LoadError } from "../../components/LoadError.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
+import { ServiceTime } from "../../components/ServiceTime.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 import { currentCleanerName } from "../cleaners/cleanerIdentity.js";
-import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
+import { assignedCleanerSummary, cleanerBesideStatus } from "../jobs/assignmentPresentation.js";
 import { CompactServiceLifecycle } from "../jobs/CompactServiceLifecycle.jsx";
 import {
   formatIssueCategory,
@@ -20,7 +21,9 @@ import {
   formatCreatedAt,
   formatDate,
   formatOperationalStatus,
+  formatServiceTime,
   formatShortWeekday,
+  formatTimeOfDay,
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
@@ -286,7 +289,7 @@ export function Dashboard({
                     <strong className="cf-queue-row__title">{item.job.propertyName || translate("properties.unnamed")}</strong>
                     <span className="cf-queue-row__detail">{item.detail}</span>
                     <small className="cf-queue-row__when">
-                      {[formatDate(item.job.scheduledDate, translate, language), item.job.scheduledStart, item.status]
+                      {[formatDate(item.job.scheduledDate, translate, language), formatServiceTime(item.job.scheduledStart, language), item.status]
                         .filter(Boolean).join(" · ")}
                     </small>
                     <span className="attention-item__action cf-queue-row__action">
@@ -336,7 +339,7 @@ export function Dashboard({
                     onClick={() => onOpenNotice?.(notice)}>
                     <span className="cf-state"><Icon name="clipCheck" size={16} />{translate("home.notice.checklist")}</span>
                     <strong className="cf-queue-row__title">{notice.serviceLabel || translate("properties.unnamed")}</strong>
-                    <small className="cf-queue-row__when">{formatNoticeTime(notice.createdAtMs, language)}</small>
+                    <small className="cf-queue-row__when">{formatCreatedAt(notice.createdAtMs, language)}</small>
                     <span className="cf-queue-row__action">{translate("jobs.intentReview")} <Icon name="arrowR" size={16} /></span>
                   </button>
                 ))}
@@ -460,20 +463,17 @@ function capitalize(text) {
 function finishedAt(job, language) {
   const finished = job.completedAt?.toDate?.();
   if (!finished || localDateKeyForDashboard(finished) !== job.scheduledDate) return formatCreatedAt(job.completedAt, language);
-  return new Intl.DateTimeFormat(localeFor(language), { timeStyle: "short" }).format(finished);
-}
-
-function formatNoticeTime(ms, language) {
-  if (!Number.isFinite(ms)) return null;
-  return new Intl.DateTimeFormat(localeFor(language), { dateStyle: "medium", timeStyle: "short" }).format(ms);
+  return formatTimeOfDay(finished, language);
 }
 
 function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   const { language, translate } = useTranslation();
   const pendingConfirmations = pendingScheduleConfirmationCount(job);
+  const reminder = jobReminderState(job);
+  const cleaner = cleanerBesideStatus(job, cleanerNamesById, translate);
   const schedule = [
     formatDate(job.scheduledDate, translate, language),
-    job.scheduledStart,
+    formatServiceTime(job.scheduledStart, language),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -481,24 +481,19 @@ function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   return (
     <button className="dashboard-next-item dashboard-next-item--lifecycle cf-timeline__row" type="button"
       aria-describedby={`dashboard-lifecycle-${job.id}`} onClick={() => onOpen(job)}>
-      <span className="cf-timeline__time" data-numeric>{job.scheduledStart || "—"}</span>
+      <span className="cf-timeline__time" data-numeric>
+        {job.scheduledStart ? <ServiceTime value={job.scheduledStart} language={language} /> : "—"}
+      </span>
       <span className="cf-timeline__body">
         <strong>{job.propertyName || translate("properties.unnamed")}</strong>
-        <span className="dashboard-next-item__cleaner">
-          {assignedCleanerSummary(
-            job,
-            cleanerNamesById,
-            translate,
-            translate("dashboard.needsAssignment"),
-          )}
-        </span>
+        {cleaner && <span className="dashboard-next-item__cleaner">{cleaner}</span>}
         <span className="visually-hidden">{schedule}</span>
         {pendingConfirmations > 0 && <span className="dashboard-next-item__reminder is-pending">
           {scheduleConfirmationMessage(language, "awaiting")} ·{" "}
           {scheduleConfirmationMessage(language, "pendingCount", { count: pendingConfirmations })}
         </span>}
-        {jobReminderState(job) && <span className={`dashboard-next-item__reminder is-${jobReminderState(job)}`}>
-          {translate(jobReminderState(job) === "sent" ? "dashboard.reminderSent" : "dashboard.reminderPending")}
+        {reminder && <span className={`dashboard-next-item__reminder is-${reminder}`}>
+          {translate(reminder === "sent" ? "dashboard.reminderSent" : "dashboard.reminderPending")}
         </span>}
         {/* Dashboard Offers are filtered: empty cannot prove no Offer history. */}
         <CompactServiceLifecycle job={job} offers={offers?.length ? offers : undefined} descriptionId={`dashboard-lifecycle-${job.id}`} />

@@ -25,7 +25,7 @@ function renderShell({ compact = false, onSelect = vi.fn(), inbox = true, wrappe
       moreLabel="Mais"
       closeLabel="Fechar"
       primaryAction={{ label: "Novo serviço", onSelect: () => onSelect("new") }}
-      inbox={inbox ? { label: "Caixa de entrada", shortLabel: "Avisos", active: false, onSelect: () => onSelect("inbox"), badge: <span>3</span> } : null}
+      inbox={inbox ? { label: "Avisos", active: false, onSelect: () => onSelect("inbox"), badge: <span>3</span> } : null}
       account={{ label: "Conta: Gerente", name: "Gerente", detail: "g@example.test", initials: "GE" }}
       accountPanel={<button type="button">Sair</button>}
       {...props}

@@ -64,6 +64,7 @@
   padding: 0;
   color: var(--cf-text-secondary);
   background: none;
+  box-shadow: none;
   font-size: 1rem;
 }
 
@@ -194,7 +195,7 @@
 }
 
 .checklist-public-page .public-checklist__language select {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid var(--cf-border);
   border-radius: 999px;
   padding: 0 34px 0 34px;
@@ -387,6 +388,9 @@
 }
 
 .checklist-public-page .public-checklist > section.public-checklist__completion[data-tone="attention"] h2 { color: var(--cf-warning-text); }
+
+/* It shrinks with each answer. The second line stays reserved, so the list below never moves under a finger. */
+@media (max-width: 600px) { .public-checklist__missing { min-height: 2lh; } }
 
 /* Two wordings share one slot, so saving never moves the list below. It closes
  * the card in small type, so the reserved height reads as padding. */

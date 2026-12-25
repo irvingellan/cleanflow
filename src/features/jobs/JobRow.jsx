@@ -1,8 +1,9 @@
 import { Icon } from "../../components/Icon.jsx";
 import { DataProvenanceBadge } from "../../components/DataProvenanceBadge.jsx";
+import { ServiceTime } from "../../components/ServiceTime.jsx";
 import { formatDate } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
-import { assignedCleanerSummary } from "./assignmentPresentation.js";
+import { cleanerBesideStatus } from "./assignmentPresentation.js";
 import { CompactServiceLifecycle } from "./CompactServiceLifecycle.jsx";
 import { jobArchiveSummary } from "./jobArchiveReason.js";
 import { serviceTypeLabel } from "./serviceTypeMessages.js";
@@ -18,6 +19,7 @@ export function JobRow({
   const typeId = `jobs-type-${job.id}`;
   const timeId = `jobs-time-${job.id}`;
   const lifecycleId = `jobs-lifecycle-${job.id}`;
+  const cleaner = cleanerBesideStatus(job, cleanerNamesById, translate);
   const photos = photoCount > 0 && translate("jobs.photoCount", { count: photoCount });
 
   return (
@@ -40,15 +42,13 @@ export function JobRow({
         {!dayLabelId && <span className="cf-job-row__date">{formatDate(job.scheduledDate, translate, language)}</span>}
         <strong data-numeric>
           <span className="visually-hidden">{translate("jobs.scheduledTime")}: </span>
-          {job.scheduledStart || <><span aria-hidden="true">—</span><span className="visually-hidden">{translate("jobs.notSet")}</span></>}
+          {job.scheduledStart ? <ServiceTime value={job.scheduledStart} language={language} /> : <><span aria-hidden="true">—</span><span className="visually-hidden">{translate("jobs.notSet")}</span></>}
         </strong>
       </span>
       <span className="job-card__summary">
         <strong>{job.propertyName || translate("properties.unnamed")}</strong>
         <span className="job-card__details">
-          <span className="job-card__cleaner">
-            {assignedCleanerSummary(job, cleanerNamesById, translate, translate("dashboard.notAssigned"))}
-          </span>
+          {cleaner && <span className="job-card__cleaner">{cleaner}</span>}
           <span className="job-card__client">{job.clientName || translate("common.notProvided")}</span>
           <span id={typeId} className="job-card__type">{serviceTypeLabel(language, job.serviceType)}</span>
           {otherDate && (

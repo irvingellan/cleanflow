@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { content } from "../../app/content.js";
 import { BrandMark } from "../../components/BrandMark.jsx";
 import { keepAboveKeyboard } from "../../components/bringIntoView.js";
-import { Icon } from "../../components/Icon.jsx";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
+import { ThemeToggle } from "../../components/ThemeToggle.jsx";
 import { requestPasswordReset, signInWithEmail } from "./authService.js";
 import { recordManagerAccessDiagnostic } from "./managerAccessDiagnostics.js";
 import { greetingKey, resetErrorKey, signInErrorKey } from "./signInMessages.js";
 import { SignInScene } from "./SignInScene.jsx";
 import { OpeningScreen } from "../startup/OpeningScreen.jsx";
 import { languageTag, useTranslation } from "../../i18n/translations.js";
-import { useTheme } from "../../theme/theme.js";
 
 // The sign-in screens share the language selector with the manager shell and the public offer page.
 export { LanguageSelector };
@@ -204,26 +203,5 @@ export function ManagerLogin() {
         </section>
       </div>
     </main>
-  );
-}
-
-export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  const { translate } = useTranslation();
-  const isDark = theme === "dark";
-  const label = isDark ? translate("theme.switchToLight") : translate("theme.switchToDark");
-
-  return (
-    <button
-      className="theme-toggle"
-      type="button"
-      aria-label={label}
-      aria-pressed={isDark}
-      title={label}
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-    >
-      <span className="theme-toggle__track" aria-hidden="true"><span className="theme-toggle__thumb"><Icon name={isDark ? "moon" : "sun"} size={13} /></span></span>
-      <span className="theme-toggle__text" aria-hidden="true">{translate(isDark ? "shell.themeDark" : "shell.themeLight")}</span>
-    </button>
   );
 }

@@ -11,6 +11,8 @@ export function ClientViews({
   hasClientsError,
   isRefreshingClients,
   retryClients,
+  properties,
+  recordServices,
   showNewClient,
   openClient,
   canManageExcludedRecords,
@@ -38,7 +40,7 @@ export function ClientViews({
 }) {
   return (
     <>
-      {view === "client-list" && <PullToRefresh onRefresh={retryClients} isRefreshing={isRefreshingClients} />}
+      {view === "client-list" && <PullToRefresh onRefresh={() => { retryClients(); recordServices.refresh(); }} isRefreshing={isRefreshingClients} />}
       {view === "client-list" && (
         <ClientDirectory
           clients={clients}
@@ -47,6 +49,8 @@ export function ClientViews({
           onRetry={retryClients}
           onCreate={showNewClient}
           onSelect={openClient}
+          properties={properties}
+          services={recordServices.services}
           canManageExcluded={canManageExcludedRecords}
           showExcluded={showExcludedRecords}
           onToggleExcluded={() => setShowExcludedRecords((current) => !current)}

@@ -152,6 +152,14 @@ describe("Notification Inbox", () => {
     expect(screen.getByRole("button", { name: label }).classList.contains("button--primary")).toBe(isMain);
   });
 
+  it("labels only the notices still to be read", () => {
+    const list = [{ ...items[0], id: "new", read: false }, { ...items[0], id: "seen", read: true }];
+    render(<NotificationInbox inbox={{ state: "ready", items: list, loadedUnreadCount: 1, refresh: vi.fn() }} language="en" onOpen={vi.fn()} />);
+    const [fresh, seen] = screen.getAllByRole("listitem");
+    expect(within(fresh).getByText("Unread")).toBeVisible();
+    expect(within(seen).queryByText("Read")).not.toBeInTheDocument();
+  });
+
   it("comes back to the same filter and place, with a one-time notice", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const onRestored = vi.fn();
@@ -160,7 +168,7 @@ describe("Notification Inbox", () => {
       restore={{ scrollY: 640, filter: "read", notice: "inbox.checklistApproved" }} />);
     expect(screen.getByRole("button", { name: "Read" })).toHaveAttribute("aria-pressed", "true");
     expect(scrollTo).toHaveBeenCalledWith({ top: 640, behavior: "auto" });
-    expect(screen.getByText("Checklist approved and service completed.")).toBeInTheDocument();
+    expect(screen.getByText("Checklist approved and job completed.")).toBeInTheDocument();
     expect(onRestored).toHaveBeenCalled();
     scrollTo.mockRestore();
   });
@@ -196,7 +204,7 @@ describe("Notification Inbox", () => {
     const onOpen = vi.fn(() => true);
     const inbox = { state: "ready", items: [current, closed], loadedUnreadCount: 2, refresh: vi.fn(),
       open: vi.fn().mockResolvedValue({ state: "opened", destination: { kind: "JOB", jobId: "current" } }) };
-    render(<NotificationInbox inbox={inbox} language="pt" onOpen={onOpen} />);
+    const { rerender } = render(<NotificationInbox inbox={inbox} language="pt" onOpen={onOpen} />);
     const confirmation = screen.getByRole("heading", { name: "Atribuição automática confirmada" }).closest("li");
     const filled = screen.getByRole("heading", { name: "Todas as vagas preenchidas" }).closest("li");
     expect(within(confirmation).getByText("Example Cleaner ficou com o serviço.")).toBeInTheDocument();
@@ -204,6 +212,8 @@ describe("Notification Inbox", () => {
     expect(within(filled).queryByText(/Example Cleaner/)).not.toBeInTheDocument();
     await userEvent.click(within(filled).getByRole("button", { name: "Ver serviço" }));
     expect(onOpen).toHaveBeenCalledExactlyOnceWith({ kind: "JOB", jobId: "current" });
+    rerender(<NotificationInbox inbox={inbox} language="en" onOpen={onOpen} />);
+    expect(screen.getByText(/10:30\sAM/)).toBeVisible();
   });
 
   it("tells the manager who confirmed using a WhatsApp link", () => {
@@ -294,6 +304,6 @@ describe("Notification Inbox", () => {
     expect(await screen.findByText("Nenhum aviso neste filtro.")).toBeInTheDocument();
     await act(() => resolveOld({ items, unreadCount: 1 }));
     expect(screen.queryByText("Synthetic Flat")).not.toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Caixa de entrada" })).getByRole("status")).toHaveTextContent("Nenhum aviso novo");
+    expect(within(screen.getByRole("region", { name: "Avisos" })).getByRole("status")).toHaveTextContent("Nenhum aviso novo");
   });
 });

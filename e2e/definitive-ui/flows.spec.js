@@ -112,9 +112,9 @@ test("desktop Services pane keeps the Job open when its worklist query changes o
 test("4 · the same decision opens from the Inbox with its own action", async ({ browser }) => {
   const { context, page } = await managerPage(browser);
   const run = counter("inbox to decision");
-  const inboxButton = page.getByRole("button", { name: /Caixa de entrada|Avisos/ }).first();
+  const inboxButton = page.getByRole("button", { name: /\bAvisos\b/ }).first();
   await run.tap(inboxButton, { newScreen: true });
-  await expect(page.getByRole("heading", { name: "Caixa de entrada", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Avisos", level: 2 })).toBeVisible();
   const card = page.locator(".cf-notice").filter({ hasText: "Cleaner demonstrou interesse" }).first();
   await expect(card.getByRole("button", { name: "Revisar interessadas" })).toBeVisible();
   await expect(page.locator(".cf-notice").filter({ hasText: "Checklist pronto para revisão" }).getByRole("button", { name: "Revisar checklist" })).toBeVisible();
@@ -195,7 +195,7 @@ test("8 · cleaner sees every future Job by month, opens one, and nothing privat
   }
   const text = await page.locator("body").innerText();
   // The amount agreed with her is hers to see; what the client pays is not.
-  expect(text).toMatch(/US\$\s?110/);
+  expect(text).toMatch(/\$110/);
   for (const secret of ["synthetic-private", "180", "Bia Lima", "Carla Mendes"]) expect(text).not.toContain(secret);
   await run.tap(page.locator(`[data-job-id="${fixture.jobId("cedarTomorrow")}"]`), { newScreen: true });
   // Its checklist was already sent, so there is nothing left to open.

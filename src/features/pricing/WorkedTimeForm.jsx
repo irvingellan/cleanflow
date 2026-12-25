@@ -53,7 +53,7 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
 
   if (approvedMinutes != null && !correcting) {
     const payoutCents = (manager ? result?.payoutCents : undefined) ?? work?.payoutCents;
-    const money = payoutCents == null ? "" : formatPrice(payoutCents / 100, null, language);
+    const money = payoutCents == null ? "" : formatPrice(payoutCents / 100);
     return <>
       {reportedMinutes != null && <p className="worked-time__note">{manager ? t.reportedByCleaner : t.submitted} · {reported(reportedMinutes)}</p>}
       {detail}

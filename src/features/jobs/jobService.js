@@ -120,8 +120,11 @@ export async function getCleanerSelectionContext(target, { signal } = {}) {
   return result;
 }
 
-/** Cursor includes the document ID, so jobs on the same date cannot be skipped. */
-export async function getServicePeriodJobs({ start, end }, { signal } = {}) {
+/**
+ * Cursor includes the document ID, so jobs on the same date cannot be skipped.
+ * `latestFirst` starts from the end of the period: a cut read then misses the oldest ones.
+ */
+export async function getServicePeriodJobs({ start, end }, { signal, latestFirst = false } = {}) {
   const records = serverCollection(serverFirestore(), "organizations", organizationId, "jobs");
   const jobs = [];
   let cursor;
@@ -130,7 +133,7 @@ export async function getServicePeriodJobs({ start, end }, { signal } = {}) {
     const isLastPage = offset + servicePeriodPageSize === maxServicePeriodJobs;
     const snapshot = await getServerDocs(serverQuery(records,
       serverWhere("scheduledDate", ">=", start), serverWhere("scheduledDate", "<=", end),
-      serverOrderBy("scheduledDate", "asc"), ...(cursor ? [serverStartAfter(cursor)] : []),
+      serverOrderBy("scheduledDate", latestFirst ? "desc" : "asc"), ...(cursor ? [serverStartAfter(cursor)] : []),
       serverLimit(servicePeriodPageSize + Number(isLastPage))));
     signal?.throwIfAborted();
     jobs.push(...snapshot.docs.slice(0, servicePeriodPageSize).map(jobFromSnapshot));

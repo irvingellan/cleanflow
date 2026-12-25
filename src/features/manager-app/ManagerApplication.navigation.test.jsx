@@ -66,7 +66,7 @@ vi.mock("../notifications/NotificationInbox.jsx", () => ({
 vi.mock("../dashboard/Dashboard.jsx", () => ({ Dashboard: stub("Dashboard", { onOpenJob: fixtures.job }) }));
 vi.mock("../dashboard/useDashboardController.js", () => ({ useDashboardController: () => ({}) }));
 vi.mock("../jobs/JobsPage.jsx", () => ({ JobsPage: stub("Jobs list", { onSelect: fixtures.job }) }));
-vi.mock("../jobs/JobForm.jsx", () => ({ CreateCleaningForm: stub("New service", { onCreated: fixtures.job }) }));
+vi.mock("../jobs/JobForm.jsx", () => ({ CreateCleaningForm: stub("New job", { onCreated: fixtures.job }) }));
 vi.mock("../schedule-paste/PasteSchedulePage.jsx", () => ({ PasteSchedulePage: stub("Paste schedule", { onOpenJob: fixtures.job }) }));
 vi.mock("../jobs/JobDetail.jsx", () => ({ JobDetail: stub("Job detail") }));
 vi.mock("../jobs/JobWorkflowViews.jsx", () => ({
@@ -164,7 +164,7 @@ vi.mock("../clients/useClientsController.js", async () => {
   } };
 });
 vi.mock("../payouts/PayoutViews.jsx", () => ({
-  PayoutDirectory: stub("Payouts list", { onReview: fixtures.payoutGroup }),
+  PayoutDirectory: stub("Payouts list", { onReview: fixtures.payoutGroup, onOpenJob: fixtures.job }),
   PayoutReview: stub("Payout review"),
 }));
 vi.mock("../payouts/usePayoutsController.js", async () => {
@@ -190,7 +190,7 @@ vi.mock("../telemetry/ManagerPageLoadDiagnostics.jsx", () => ({ ManagerPageLoadD
 import { ManagerApplication } from "./ManagerApplication.jsx";
 
 const screens = [
-  "Dashboard", "Jobs list", "New service", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
+  "Dashboard", "Jobs list", "New job", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
   "Checklist", "Properties list", "Property detail", "New property", "Edit property", "Link property to client",
   "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner saved", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
   "Client form", "Payouts list", "Payout review", "Weekly close", "Developer center", "Load time diagnostics", "Inbox",
@@ -268,9 +268,9 @@ describe("manager navigation", () => {
     open();
     press(item);
     press("new service");
-    expectScreen("New service", "jobs");
+    expectScreen("New job", "jobs");
     press("new service");
-    press("New service", "onBack");
+    press("New job", "onBack");
     expectScreen(list, section);
   });
 
@@ -280,12 +280,12 @@ describe("manager navigation", () => {
   ])("the primary action pressed on %s returns to the Jobs list", (_where, steps) => {
     open();
     press("new service");
-    press("New service", "onBack");
+    press("New job", "onBack");
     press("properties");
     press("Properties list", "onSelect");
     for (const step of steps) press(...step);
     press("new service");
-    press("New service", "onBack");
+    press("New job", "onBack");
     expectScreen("Jobs list", "jobs");
   });
 });
@@ -321,8 +321,8 @@ describe("list, detail and back", () => {
     press("properties");
     press("Properties list", "onSelect");
     press("Property detail", "onCreateCleaning");
-    expectScreen("New service", "properties");
-    press("New service", "onBack");
+    expectScreen("New job", "properties");
+    press("New job", "onBack");
     expectScreen("Property detail", "properties");
   });
 
@@ -400,14 +400,14 @@ describe("list, detail and back", () => {
     press("Paste schedule", "onBack");
     expectScreen("Jobs list", "jobs");
     press("new service");
-    press("New service", "onPasteSchedule");
+    press("New job", "onPasteSchedule");
     expectScreen("Paste schedule", "jobs");
   });
 
   it("jobs: a pasted schedule opened from the new service form returns to the screen before the form", () => {
     open();
     press("new service");
-    press("New service", "onPasteSchedule");
+    press("New job", "onPasteSchedule");
     press("Paste schedule", "onOpenJob");
     press("Job detail", "onBack");
     expectScreen("Paste schedule", "jobs");
@@ -418,6 +418,15 @@ describe("list, detail and back", () => {
     press("Jobs list", "onPasteSchedule");
     press("Paste schedule", "onBack");
     expectScreen("Jobs list", "jobs");
+  });
+
+  it("payouts: a service that is outside the total opens, and back finds the list", () => {
+    open();
+    press("payouts");
+    press("Payouts list", "onOpenJob");
+    expectScreen("Job detail", "payouts");
+    press("Job detail", "onBack");
+    expectScreen("Payouts list", "payouts");
   });
 
   it("payouts: list, review and back to the list", () => {
@@ -438,9 +447,9 @@ describe("Job detail returns to where it was opened", () => {
     ["a cleaner", [["cleaners"], ["Cleaners list", "onSelect"]], ["Cleaner detail", "onOpenJob"], "Cleaner detail", "cleaners"],
     ["the cleaner agenda", [["cleaners"], ["Cleaners list", "onAgenda"]], ["Cleaner agenda", "onOpenJob"], "Cleaner agenda", "cleaners"],
     ["a pasted schedule", [["jobs"], ["Jobs list", "onPasteSchedule"]], ["Paste schedule", "onOpenJob"], "Paste schedule", "jobs"],
-    ["the new service form", [["jobs"], ["new service"]], ["New service", "onCreated"], "Jobs list", "jobs"],
-    ["the new service form of a property", [["new service"], ["New service", "onBack"], ["properties"], ["Properties list", "onSelect"],
-      ["Property detail", "onCreateCleaning"]], ["New service", "onCreated"], "Property detail", "properties"],
+    ["the new service form", [["jobs"], ["new service"]], ["New job", "onCreated"], "Jobs list", "jobs"],
+    ["the new service form of a property", [["new service"], ["New job", "onBack"], ["properties"], ["Properties list", "onSelect"],
+      ["Property detail", "onCreateCleaning"]], ["New job", "onCreated"], "Property detail", "properties"],
   ])("from %s", (_origin, steps, opener, origin, section) => {
     open();
     for (const step of steps) press(...step);
@@ -453,7 +462,7 @@ describe("Job detail returns to where it was opened", () => {
   it("from the new service form opened on the Dashboard, to the Dashboard", () => {
     open();
     press("new service");
-    press("New service", "onCreated");
+    press("New job", "onCreated");
     expectScreen("Job detail", "jobs");
     press("Job detail", "onBack");
     expectScreen("Dashboard", "dashboard");
@@ -504,11 +513,11 @@ describe("pulling the page down on an iPhone", () => {
     fixtures.houses = { properties: [], hasError: true };
     open();
     press("new service");
-    expect(fixtures.callbacks["New service"].hasPropertyError).toBe(true);
+    expect(fixtures.callbacks["New job"].hasPropertyError).toBe(true);
     fixtures.houses = { properties: [fixtures.property], hasError: true };
     press("jobs");
     press("new service");
-    expect(fixtures.callbacks["New service"].hasPropertyError).toBe(false);
+    expect(fixtures.callbacks["New job"].hasPropertyError).toBe(false);
   });
 
   it.each([
@@ -523,7 +532,7 @@ describe("pulling the page down on an iPhone", () => {
 
 describe("what ends after the person left its screen", () => {
   it.each([
-    ["a new service", [["new service"]], () => fixtures.callbacks["New service"].onCreated(fixtures.job)],
+    ["a new service", [["new service"]], () => fixtures.callbacks["New job"].onCreated(fixtures.job)],
     ["the offers", [["Dashboard", "onOpenJob"], ["Job detail", "onOfferToCleaners"]],
       () => fixtures.callbacks["Offer cleaners"].onSent(1, fixtures.job)],
   ])("does not open another one: %s", (_what, steps, finish) => {
@@ -660,14 +669,15 @@ describe("where each screen is", () => {
 });
 
 describe("Inbox", () => {
-  it("opens from the shell and from the Dashboard, marks no section as current, and returns to the Dashboard", () => {
+  it("is a section of the menu, opens from the Dashboard too, and back returns to the Dashboard", () => {
+    history = trackHistorySteps();
     open();
-    press("jobs");
     press("inbox");
     expectScreen("Inbox");
     expect(screen.getByRole("button", { name: "inbox" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "jobs" })).not.toHaveAttribute("aria-current");
-    press("Inbox", "onBack");
+    expect(screen.getByRole("button", { name: "dashboard" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("button", { name: "Inbox: onBack" })).not.toBeInTheDocument();
+    history.step(-1);
     expectScreen("Dashboard", "dashboard");
     press("Dashboard", "onShowInbox");
     expectScreen("Inbox");

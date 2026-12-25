@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { hoursReviewLabel } from "../pricing/pricingMessages.js";
 import { formatDate, formatPrice } from "../../lib/presentation.js";
+import { ServicesToSortOut } from "../jobs/ServicesToSortOut.jsx";
+import { reasonMessage } from "./weeklyClosePeriodMessages.js";
 import { loadWeeklyCloseJob } from "./weeklyCloseService.js";
-import "./weeklyCloseMoneyReview.css";
 
+const isAmountReason = (reason) => /^(hours_review|(missing|invalid)_(client_price|cleaner_payout))$/.test(reason);
+
+/** Services without one of the two amounts: they hold the totals back, and each one opens where it gets filled in. */
 export function WeeklyCloseMoneyReview({ jobs, t, translate, language, onOpenJob }) {
   const [opening, setOpening] = useState("");
   const [failed, setFailed] = useState("");
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
   const incomplete = jobs.filter((job) => job.clientCharge === null || job.cleanerPayout === null);
-  if (!incomplete.length) return null;
 
   async function openService(id) {
     request.current?.abort();
@@ -28,27 +30,17 @@ export function WeeklyCloseMoneyReview({ jobs, t, translate, language, onOpenJob
     }
   }
 
-  return <section className="weekly-money-review" aria-labelledby="weekly-money-heading">
-    <h3 id="weekly-money-heading">{t(incomplete.length === 1 ? "moneyIssue" : "moneyIssues", { count: incomplete.length })}</h3>
-    <p>{t("marginPending")}</p>
-    <ul>{incomplete.map((job) => {
-      const property = job.propertyName || translate("weeklyClose.unnamedProperty");
-      const date = formatDate(job.serviceDate, translate, language);
-      return <li key={job.id}>
-        <div>
-          <strong>{property}</strong>
-          <small>{[date, job.clientName].filter(Boolean).join(" · ")}</small>
-          {job.attentionReasons.filter((reason) => reason === "hours_review" || /^(missing|invalid)_(client_price|cleaner_payout)$/.test(reason))
-            .map((reason) => <p key={reason} className="weekly-money-missing">{reason === "hours_review" ? hoursReviewLabel(language) : translate(`weeklyClose.reason.${reason}`)}</p>)}
-          {job.clientCharge !== null && <small>{translate("weeklyClose.clientCharge")} · {formatPrice(job.clientCharge, translate, language)}</small>}
-          {job.cleanerPayout !== null && <small>{translate("weeklyClose.cleanerPayout")} · {formatPrice(job.cleanerPayout, translate, language)}</small>}
-        </div>
-        <button type="button" className="button button--secondary" disabled={opening === job.id}
-          aria-label={`${t("openService")} · ${property} · ${date}`} onClick={() => openService(job.id)}>
-          {t(opening === job.id ? "openingService" : "openService")}
-        </button>
-        {failed === job.id && <p role="alert">{t("openServiceError")}</p>}
-      </li>;
-    })}</ul>
-  </section>;
+  const knownAmount = (label, amount) => amount !== null && `${translate(label)} · ${formatPrice(amount, translate)}`;
+  return (
+    <ServicesToSortOut title={t(incomplete.length === 1 ? "moneyIssue" : "moneyIssues", { count: incomplete.length })}
+      hint={t("marginPending")} onOpen={openService} openLabel={t("openService")}
+      openingId={opening} openingLabel={t("openingService")} failedId={failed} failedLabel={t("openServiceError")}
+      rows={incomplete.map((job) => ({
+        id: job.id,
+        place: job.propertyName || translate("weeklyClose.unnamedProperty"),
+        detail: [formatDate(job.serviceDate, translate, language), job.clientName].filter(Boolean).join(" · "),
+        missing: job.attentionReasons.filter(isAmountReason).map((reason) => reasonMessage(reason, translate)),
+        known: [knownAmount("weeklyClose.clientCharge", job.clientCharge), knownAmount("weeklyClose.cleanerPayout", job.cleanerPayout)].filter(Boolean),
+      }))} />
+  );
 }

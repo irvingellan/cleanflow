@@ -136,7 +136,7 @@ sent; CleanFlow records no sent/delivered/read state.
 **CURRENT (DEPLOYED 2026-09-28):** system-generated Offer messages use the
 target Cleaner's `preferredLanguage`, independently of manager UI language.
 The public Offer initially uses that same allowlisted language; its language
-selector remains a local override. Missing or unsupported preferences fall
+selector is an override kept on that phone. Missing or unsupported preferences fall
 back to English. Cleaner contact projections include only name, phone, and
 preferred language for manager handoffs; the public projection exposes only
 the language code. Gabi/cleaner real-use validation is still pending.

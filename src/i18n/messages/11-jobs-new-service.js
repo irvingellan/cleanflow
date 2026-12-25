@@ -1,15 +1,15 @@
 export default {
   en: {
-  "jobs.newService": "New service",
+  "jobs.newService": "New job",
   "jobs.chooseProperty": "Choose property",
   "jobs.propertyRequired": "Choose an active property.",
   "jobs.dateRequired": "Choose the cleaning date.",
   "jobs.noActiveProperties": "No active properties available.",
-  "jobs.propertyPriceHint": "Property prices are suggested when available. Edit them for this service only.",
+  "jobs.propertyPriceHint": "Property prices are suggested when available. Edit them for this job only.",
   "properties.search": "Search properties",
   "properties.searchPlaceholder": "Search name or address",
   "properties.noMatchingSearch": "No properties match this search.",
-  "offers.jobAmountSuggestion": "Suggested from this Job's cleaner payout. Confirm the individual amount before creating the link; it may cover a team.",
+  "offers.jobAmountSuggestion": "Suggested from this job's cleaner pay. Confirm the individual amount before creating the link; it may cover a team.",
   },
   pt: {
   "jobs.newService": "Novo serviço",

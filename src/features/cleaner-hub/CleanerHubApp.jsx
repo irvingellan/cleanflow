@@ -7,7 +7,8 @@ import { DayHeading } from "../../components/DayHeading.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
 import { playEntrance } from "../../components/shell/screenEntrance.js";
 import { markNavigation, takeNavigationMark, useBackGesture } from "../../components/shell/screenNavigation.js";
-import { dayHeading, formatDate, formatServiceTime, removedServiceLabel } from "../../lib/presentation.js";
+import { savedCleanerLanguage, saveCleanerLanguage } from "../../i18n/cleanerLanguage.js";
+import { dayHeading, formatDate, formatServiceTime, formatTimeOfDay, removedServiceLabel } from "../../lib/presentation.js";
 import { FIRST_ACCEPT_WINS } from "../jobs/automaticOffers.js";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
 import { HubIcon } from "./HubIcon.jsx";
@@ -46,7 +47,6 @@ import "./cleanerHub.css";
 
 const TABS = [["agenda", "calendar"], ["offers", "send"], ["account", "user"]];
 const languageNames = { pt: "Português", en: "English", es: "Español" };
-const languageStorageKey = "cleanflow.cleanerHub.language";
 const themeStorageKey = "cleanflow.cleanerHub.theme";
 const themeChoices = ["light", "dark", "auto"];
 const onboardingStorageKey = "cleanflow.cleanerHub.onboarded";
@@ -69,19 +69,19 @@ export function detectDisplayMode() {
 }
 
 function useTranslator(preferred) {
-  const [lang, setLang] = useState(() => detectHubLanguage(readStorage(languageStorageKey) || preferred));
+  const [lang, setLang] = useState(() => detectHubLanguage(savedCleanerLanguage() || preferred));
   useEffect(() => {
-    if (!readStorage(languageStorageKey) && preferred) setLang(detectHubLanguage(preferred));
+    if (!savedCleanerLanguage() && preferred) setLang(detectHubLanguage(preferred));
   }, [preferred]);
   const t = useMemo(() => {
     const translate = (key, params) => hubTranslate(lang, key, params);
     translate.lang = lang;
     translate.locale = { pt: "pt-BR", en: "en-US", es: "es-US" }[lang];
     translate.time = (value) => formatServiceTime(value, lang);
-    translate.clock = (date) => date ? new Intl.DateTimeFormat(translate.locale, { hour: "numeric", minute: "2-digit" }).format(date) : hubTranslate(lang, "hb.fresh.never");
+    translate.clock = (date) => date ? formatTimeOfDay(date, lang) : hubTranslate(lang, "hb.fresh.never");
     return translate;
   }, [lang]);
-  const choose = (next) => { writeStorage(languageStorageKey, next); setLang(next); };
+  const choose = (next) => { saveCleanerLanguage(next); setLang(next); };
   return [t, choose];
 }
 
@@ -493,7 +493,7 @@ export function AccessSection({ t, hub, entry }) {
       )}
       {["not-provided", "not-yet", "no-date", "revoked", "denied", "closed", "unsupported", "error"].includes(state) && (
         <div className={`hb-access-note${state === "revoked" || state === "denied" ? " is-blocked" : ""}`} role={state === "error" ? "alert" : undefined}>
-          <p>{t(`hb.access.${state}`, { time: access.availableFromMs ? new Intl.DateTimeFormat(t.locale, { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(access.availableFromMs)) : "" })}</p>
+          <p>{t(`hb.access.${state}`, { time: access.availableFromMs ? formatTimeOfDay(new Date(access.availableFromMs), t.lang, { weekday: "short" }) : "" })}</p>
           {state === "error" && <button type="button" className="mw-linkbtn" onClick={() => setAttempt((value) => value + 1)}>{t("hb.access.retry")}</button>}
         </div>
       )}

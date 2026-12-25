@@ -28,7 +28,7 @@ describe("ChecklistCapabilityControls", () => {
 
   it.each([
     ["refreshed", "The checklist was updated to the current version."],
-    ["work-started", "The cleaner already started, so the checklist on this service was kept."],
+    ["work-started", "The cleaner already started, so the checklist on this job was kept."],
   ])("shows the %s message only while the locally issued link is current", async (checklistRefresh, message) => {
     const issued = { state: "ACTIVE", cleanerId: "cleaner-a", issuedAt: "2026-09-29T12:00:00Z" };
     const onIssue = vi.fn().mockResolvedValue({

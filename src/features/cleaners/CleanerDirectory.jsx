@@ -19,25 +19,25 @@ const languageCodes = { en: "EN", pt: "PT", es: "ES" };
 function CleanerActivity({ cleanerId, activity, language }) {
   if (activity?.loading) {
     return (
-      <span className="cleaner-activity cleaner-activity--loading" aria-hidden="true">
-        <span className="cleaner-activity__placeholder" />
-        <span className="cleaner-activity__placeholder cleaner-activity__placeholder--short" />
+      <span className="directory-activity directory-activity--loading" aria-hidden="true">
+        <span className="directory-activity__placeholder" />
+        <span className="directory-activity__placeholder directory-activity__placeholder--short" />
       </span>
     );
   }
-  if (!activity?.byCleaner) return <span className="cleaner-activity" />;
+  if (!activity?.byCleaner) return <span className="directory-activity" />;
   const summary = activity.byCleaner.get(cleanerId);
   const off = summary?.off;
   return (
-    <span className="cleaner-activity">
-      <span className={summary?.next ? "cleaner-activity__next" : "cleaner-activity__next cleaner-activity__next--empty"}>
+    <span className="directory-activity">
+      <span className={summary?.next ? "directory-activity__next" : "directory-activity__next directory-activity__next--empty"}>
         <Icon name="calendar" size={15} />
         <span>{nextServiceLabel(summary?.next, activity.today, language)}</span>
       </span>
-      <span className="cleaner-activity__line">
-        <span className="cleaner-activity__week">{weekLabel(summary?.weekCount, language)}</span>
+      <span className="directory-activity__line">
+        <span className="directory-activity__week">{weekLabel(summary?.weekCount, language)}</span>
         {off && (
-          <span className={isOffNow(off, activity.today) ? "cleaner-activity__off cleaner-activity__off--now" : "cleaner-activity__off"}>
+          <span className={isOffNow(off, activity.today) ? "directory-activity__off directory-activity__off--now" : "directory-activity__off"}>
             <Icon name="moon" size={13} />
             {timeOffLabel(off, activity.today, language)}
           </span>

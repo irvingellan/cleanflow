@@ -1,4 +1,4 @@
-import { formatDate } from "../../lib/presentation.js";
+import { formatDate, formatServiceTime } from "../../lib/presentation.js";
 import { rosterCleanerIds } from "./offerSlots.js";
 
 const agendaUrl = "https://clean-flow-prototipo.web.app/agenda";
@@ -68,6 +68,6 @@ export function scheduleConfirmationMessage(language, key, values = {}) {
 }
 
 export function buildScheduleConfirmationDraft(job, { language, propertyName }) {
-  const when = [formatDate(job.scheduledDate, null, language), job.scheduledStart].filter(Boolean).join(" · ");
+  const when = [formatDate(job.scheduledDate, null, language), formatServiceTime(job.scheduledStart, language)].filter(Boolean).join(" · ");
   return scheduleConfirmationMessage(language, "draft", { property: propertyName, when, agenda: agendaUrl });
 }

@@ -12,6 +12,7 @@ vi.mock("./jobService.js", () => ({
 
 afterEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
 });
 
 describe("CreateCleaningForm", () => {
@@ -36,7 +37,7 @@ describe("CreateCleaningForm", () => {
     expect(screen.getByRole("option", { name: "Pacific Beach Condo" })).toBeVisible();
     expect(screen.getByLabelText("Client")).toHaveValue("Carl");
     expect(screen.getByLabelText("Client price")).toHaveValue(350);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(200);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(200);
     expect(screen.getByLabelText("Scheduled time")).toHaveValue("11:00");
     expect(screen.getByLabelText("Service type")).toHaveValue("STANDARD");
     expect(screen.queryByDisplayValue("Unassigned")).not.toBeInTheDocument();
@@ -64,6 +65,17 @@ describe("CreateCleaningForm", () => {
     unmount();
     render(form({ property: { id: "property-1", name: "Pacific Beach Condo" }, onPasteSchedule }));
     expect(screen.queryByRole("button", { name: "Paste schedule" })).not.toBeInTheDocument();
+  });
+
+  it("carries the name of the button that opens it, and creates with the same word", () => {
+    for (const [language, title, action] of [["en", "New job", "Create job"], ["pt", "Novo serviço", "Criar serviço"], ["es", "Nuevo servicio", "Crear servicio"]]) {
+      localStorage.setItem("cleanflow-language", language);
+      const { unmount } = render(<TranslationProvider><CreateCleaningForm onBack={vi.fn()} onCreated={vi.fn()} /></TranslationProvider>);
+      expect(screen.getByRole("region", { name: title })).toBeVisible();
+      expect(screen.getByRole("heading", { level: 2, name: title })).toBeVisible();
+      expect(screen.getByRole("button", { name: action })).toBeVisible();
+      unmount();
+    }
   });
 
   it("copies only the Property's canonical client ID and passes the optional guest name", async () => {
@@ -114,7 +126,7 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Service type"), {
       target: { value: "DEEP_CLEANING" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
     await waitFor(() => {
       expect(createJob).toHaveBeenCalledWith({
@@ -155,8 +167,8 @@ describe("CreateCleaningForm", () => {
 
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-09-01" } });
     fireEvent.change(screen.getByLabelText("Client price"), { target: { value: "375" } });
-    fireEvent.change(screen.getByLabelText("Cleaner payout"), { target: { value: "210" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.change(screen.getByLabelText("Cleaner pay"), { target: { value: "210" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
     await waitFor(() => {
       expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
@@ -194,7 +206,7 @@ describe("CreateCleaningForm", () => {
     expect(propertySelect).toHaveValue("");
     expect(screen.getByLabelText("Client")).toHaveValue("");
     expect(screen.getByLabelText("Client price")).toHaveValue(null);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(null);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(null);
     expect(Array.from(propertySelect.options).map((option) => option.value)).toEqual([
       "",
       "property-ocean",
@@ -215,10 +227,10 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(propertySelect, { target: { value: "property-ocean" } });
     expect(screen.getByLabelText("Client")).toHaveValue("Ocean Client");
     expect(screen.getByLabelText("Client price")).toHaveValue(325);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(175);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(175);
 
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-09-15" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
     await waitFor(() => expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
       propertyId: "property-ocean",
@@ -258,14 +270,14 @@ describe("CreateCleaningForm", () => {
     );
 
     fireEvent.change(screen.getByLabelText("Client price"), { target: { value: "375" } });
-    fireEvent.change(screen.getByLabelText("Cleaner payout"), { target: { value: "210" } });
+    fireEvent.change(screen.getByLabelText("Cleaner pay"), { target: { value: "210" } });
     fireEvent.change(screen.getByLabelText("Property"), {
       target: { value: "property-second" },
     });
 
     expect(screen.getByLabelText("Client")).toHaveValue("Second Client");
     expect(screen.getByLabelText("Client price")).toHaveValue(null);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(null);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(null);
     expect(screen.getByLabelText("Scheduled time")).toHaveValue("11:00");
 
     fireEvent.change(screen.getByLabelText("Client price"), { target: { value: "420" } });
@@ -282,11 +294,11 @@ describe("CreateCleaningForm", () => {
     const { rerender } = render(form({ isLoadingProperties: true }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading properties");
-    expect(screen.getByRole("button", { name: "Create cleaning" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create job" })).toBeDisabled();
 
     rerender(form({ hasPropertyError: true }));
     expect(screen.getByRole("alert")).toHaveTextContent("Unable to load properties");
-    expect(screen.getByRole("button", { name: "Create cleaning" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create job" })).toBeDisabled();
 
     rerender(form({ properties: [{ id: "property-inactive", name: "Closed House", active: false }] }));
     expect(screen.getByRole("status")).toBeVisible();
@@ -294,8 +306,8 @@ describe("CreateCleaningForm", () => {
       .toEqual([""]);
 
     rerender(form({ properties: [{ id: "property-active", name: "Active House", active: true }] }));
-    expect(screen.getByRole("button", { name: "Create cleaning" })).toBeEnabled();
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    expect(screen.getByRole("button", { name: "Create job" })).toBeEnabled();
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
     expect(screen.getByRole("alert")).toBeVisible();
     expect(createJob).not.toHaveBeenCalled();
   });
@@ -308,7 +320,7 @@ describe("CreateCleaningForm", () => {
       </TranslationProvider>,
     );
     fireEvent.change(screen.getByLabelText("Property"), { target: { value: "property-active" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
     expect(screen.getByRole("alert")).toHaveTextContent("Choose the cleaning date.");
     expect(createJob).not.toHaveBeenCalled();
   });
@@ -327,7 +339,7 @@ describe("CreateCleaningForm", () => {
 
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-09-15" } });
     fireEvent.change(screen.getByLabelText("Scheduled time"), { target: { value: "" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
     await waitFor(() => expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
       scheduledStart: "",
@@ -352,7 +364,7 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-09-01" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
     expect(createJob).toHaveBeenCalledWith(
       expect.not.objectContaining({ clientId: expect.anything() }),
@@ -369,14 +381,14 @@ describe("CreateCleaningForm", () => {
     render(<TranslationProvider><CreateCleaningForm property={property} onCreated={vi.fn()} /></TranslationProvider>);
     fireEvent.change(screen.getByLabelText("Service type"), { target: { value: "DEEP_CLEANING" } });
     expect(screen.getByLabelText("Client price per hour")).toHaveValue(45);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(35);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(35);
     fireEvent.change(screen.getByLabelText("Client price per hour"), { target: { value: "52.25" } });
     fireEvent.change(screen.getByLabelText("Cleaners needed"), { target: { value: "2" } });
-    expect(screen.getByLabelText("Amount per cleaner (USD)")).toHaveValue(28);
+    expect(screen.getByLabelText("Amount per cleaner")).toHaveValue(28);
     expect(screen.getByLabelText("Client price per hour")).toHaveValue(52.25);
     fireEvent.change(screen.getByLabelText("Cleaner pay method"), { target: { value: "HOURLY" } });
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-09-15" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
     await waitFor(() => expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
       // Switching cleaner pay to hourly prefills the standard $25 rate (Gabi, 2026-11-21).
       billing: { mode: "HOURLY", hourlyRateCents: 5225 }, pay: { mode: "HOURLY", rateCents: 2500 },
@@ -392,11 +404,11 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Service type"), { target: { value: "DEEP_CLEANING" } });
     expect(screen.getByText(/price is missing for this service type/i)).toBeVisible();
     expect(screen.getByLabelText("Client price")).toHaveValue(null);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(null);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(null);
     fireEvent.change(screen.getByLabelText("Cleaner pay method"), { target: { value: "HOURLY" } });
     expect(screen.getByLabelText("Cleaner pay per hour")).toHaveValue(25);
     fireEvent.change(screen.getByLabelText("Cleaner pay per hour"), { target: { value: "" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
     expect(screen.getByRole("alert")).toBeVisible();
     expect(createJob).not.toHaveBeenCalled();
   });
@@ -430,7 +442,7 @@ describe("CreateCleaningForm", () => {
       expect(screen.getByLabelText("Client price per hour")).toHaveValue(45);
       fireEvent.change(screen.getByLabelText("Cleaner pay per hour"), { target: { value: "27" } });
       fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-08" } });
-      fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+      fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
       await waitFor(() => expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
         serviceType, billing: { mode: "HOURLY", hourlyRateCents: 4500 }, pay: { mode: "HOURLY", rateCents: 2700 },
       })));
@@ -444,7 +456,7 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Service type"), { target: { value: "MOVE_IN_OUT" } });
     expect(screen.getByLabelText("Client pricing method")).toHaveValue("FIXED");
     expect(screen.getByLabelText("Client price")).toHaveValue(300);
-    expect(screen.getByLabelText("Cleaner payout")).toHaveValue(150);
+    expect(screen.getByLabelText("Cleaner pay")).toHaveValue(150);
   });
 
   it("keeps blank price defaults absent instead of converting them to zero", async () => {
@@ -463,7 +475,7 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-09-01" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
     await waitFor(() => {
       expect(createJob).toHaveBeenCalledWith(expect.objectContaining({
@@ -495,7 +507,7 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-09-01" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
     expect(onCreated).not.toHaveBeenCalled();
 
     resolveCreate({ id: "job-1", scheduledDate: "2026-09-01" });
@@ -518,10 +530,10 @@ describe("CreateCleaningForm", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-09-01" },
     });
-    fireEvent.submit(screen.getByRole("button", { name: "Create cleaning" }).form);
+    fireEvent.submit(screen.getByRole("button", { name: "Create job" }).form);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to create cleaning.");
-    expect(screen.getByRole("button", { name: "Create cleaning" })).toBeEnabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to create the job.");
+    expect(screen.getByRole("button", { name: "Create job" })).toBeEnabled();
   });
 
 });

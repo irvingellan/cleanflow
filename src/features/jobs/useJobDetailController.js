@@ -246,6 +246,12 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     setDetailData(current => ({ ...current, assignments, isLoadingAssignments: false, hasAssignmentsError: false }));
   }
 
+  /** The team is read in two parts, assignments and offers. Only the part that failed is read again. */
+  function retryTeam() {
+    if (detailData.hasAssignmentsError) refreshAssignments();
+    if (detailData.hasOffersError) refreshOffers();
+  }
+
   async function refreshChecklistRun(job = selectedJob, { manual = false } = {}) {
     if (!job) {
       return;
@@ -861,6 +867,7 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
       hasCreateChecklistRunError: detailData.hasCreateChecklistRunError,
       refreshChecklistRun,
       refreshWorkedTime,
+      retryTeam,
       checklistCapability: detailData.checklistCapability,
       isLoadingChecklistCapability: detailData.isLoadingChecklistCapability,
       hasChecklistCapabilityError: detailData.hasChecklistCapabilityError,

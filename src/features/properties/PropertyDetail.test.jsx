@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { getCleanerNamesById } from "../cleaners/cleanerService.js";
 import { getPropertyJobHistory } from "../jobs/jobService.js";
 import { PropertyDetail } from "./PropertyDetail.jsx";
+
+vi.mock("../cleaners/cleanerService.js", () => ({ getCleanerNamesById: vi.fn(async () => ({})) }));
 
 vi.mock("../jobs/jobService.js", () => ({
   getPropertyJobHistory: vi.fn(),
@@ -103,10 +106,46 @@ describe("PropertyDetail upcoming services", () => {
       </TranslationProvider>,
     );
 
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "View job" })).toHaveLength(upcomingJobs.length));
-    expect(screen.getByRole("button", { name: "View all upcoming services" })).toBeVisible();
+    const upcoming = await screen.findByRole("region", { name: "Upcoming jobs" });
+    await waitFor(() => expect(upcoming.querySelectorAll(".record-service")).toHaveLength(upcomingJobs.length));
+    expect(screen.getByRole("button", { name: "View all upcoming jobs" })).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "View all upcoming services" }));
+    fireEvent.click(screen.getByRole("button", { name: "View all upcoming jobs" }));
     expect(onViewAllUpcoming).toHaveBeenCalledTimes(1);
+  });
+
+  const visited = [{
+    id: "past", scheduledDate: "2026-08-20", scheduledStart: "10:00", operationalStatus: "COMPLETED",
+    schemaVersion: 2, assignedCleanerIds: ["ana", "bia"], cleanerPayout: 110,
+  }];
+  const showHistory = async (history) => {
+    getPropertyJobHistory.mockResolvedValue({ upcomingJobs: [], recentJobs: [], ...history });
+    render(
+      <TranslationProvider>
+        <PropertyDetail
+          property={{ id: "property-1", name: "Pacific Beach Condo", clientName: "Carl", active: true }}
+          onBack={vi.fn()} onCreateCleaning={vi.fn()} onEdit={vi.fn()} onOpenJob={vi.fn()} onLinkClient={vi.fn()} onViewAllUpcoming={vi.fn()}
+        />
+      </TranslationProvider>,
+    );
+    const region = screen.getByRole("region", { name: "Cleaning history" });
+    await waitFor(() => expect(region.querySelector(".record-service")).not.toBeNull());
+    return region;
+  };
+
+  it("names who cleaned the house, without repeating that a past service is completed", async () => {
+    getCleanerNamesById.mockResolvedValueOnce({ ana: "Ana Souza", bia: "Beatriz Lima" });
+    const region = await showHistory({ recentJobs: visited });
+
+    await waitFor(() => expect(region).toHaveTextContent("Ana Souza · Beatriz Lima"));
+    expect(region).toHaveTextContent("Cleaner pay: $110.00");
+    expect(region).not.toHaveTextContent("Completed");
+  });
+
+  it("still says how many cleaners there were when their names cannot be read", async () => {
+    getCleanerNamesById.mockRejectedValueOnce(new Error("offline"));
+    const region = await showHistory({ recentJobs: visited });
+
+    await waitFor(() => expect(region).toHaveTextContent("2 cleaners assigned"));
   });
 });

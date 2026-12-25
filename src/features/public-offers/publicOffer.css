@@ -1,0 +1,90 @@
+/* The offer a cleaner opens from the message. The page, the header, the cards and the
+ * buttons are the ones every link page shares, in styles/checklist.css. */
+
+.checklist-public-page > .public-offer { width: min(100%, 480px); }
+
+.public-offer .panel__title:focus { outline: none; }
+
+.public-offer__problem { display: grid; gap: 6px; }
+
+.public-offer__facts {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--lp-radius);
+  background: var(--cf-surface);
+}
+
+.public-offer__facts > div { display: grid; gap: 3px; min-width: 0; padding: 13px 16px 14px; }
+.public-offer__facts > div + div { border-top: 1px solid var(--cf-divider); }
+
+.public-offer__facts dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--cf-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.public-offer__facts dd {
+  margin: 0;
+  color: var(--cf-text);
+  font-size: 1.0625rem;
+  font-weight: 640;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.public-offer__facts dd > span { display: block; }
+
+.public-offer__figure {
+  font-size: 1.5rem;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-offer__missing { color: var(--cf-text-secondary); font-weight: 560; }
+
+.public-offer__facts small {
+  display: block;
+  margin-top: 3px;
+  color: var(--cf-text-secondary);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* Large targets: many of the people who answer here are not young. */
+.public-offer__answer { display: grid; gap: 10px; }
+.public-offer__answer > p { margin: 0 2px 2px; line-height: 1.5; }
+.public-offer__answer .button { width: 100%; min-height: 54px; font-size: 1.0625rem; }
+.public-offer__answer a.button--primary { color: var(--cf-on-brand); }
+.public-offer__answer > .public-offer__note { margin: 2px 2px 0; color: var(--cf-text-secondary); font-size: 0.9375rem; line-height: 1.45; }
+
+.public-offer__error,
+.public-offer__result {
+  margin: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--lp-radius);
+  padding: 14px 16px;
+  background: var(--cf-surface);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.public-offer__error { border-color: var(--cf-risk-border); color: var(--cf-risk-text); background: var(--cf-risk-bg); }
+
+.public-offer__result:is([data-result="accepted"], [data-result="present"]) {
+  border-color: var(--cf-success-border);
+  color: var(--cf-success-text);
+  background: var(--cf-success-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .public-offer__result { animation: public-offer-result 220ms var(--cf-ease) both; }
+  @keyframes public-offer-result { from { opacity: 0; transform: translateY(6px); } }
+}

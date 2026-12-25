@@ -239,7 +239,7 @@ describe("assignment horizon", () => {
     localStorage.setItem("cleanflow-language", "en");
     render(<TranslationProvider><Harness /></TranslationProvider>);
     expect(screen.queryByText("Far house")).not.toBeInTheDocument();
-    const line = screen.getByRole("button", { name: /9 services without a cleaner after/ });
+    const line = screen.getByRole("button", { name: /9 jobs without a cleaner after/ });
     fireEvent.click(line);
     expect(onShowJobsWithFilter).toHaveBeenCalledWith("needs-assignment");
     expect(document.querySelector(".summary-card--warning")).toBeNull();
@@ -266,8 +266,34 @@ describe("days on Home", () => {
       { ...job, id: "c", scheduledDate: "2026-12-25" },
     ] });
     expect(within(screen.getByRole("region", { name: "Today" })).getByRole("heading"))
-      .toHaveTextContent(/^Today Wednesday, December 23 2 services$/);
-    expect(screen.getByRole("heading", { name: "Friday December 25 1 service" })).toBeVisible();
+      .toHaveTextContent(/^Today Wednesday, December 23 2 jobs$/);
+    expect(screen.getByRole("heading", { name: "Friday December 25 1 job" })).toBeVisible();
+  });
+
+  it.each([["en", "1:30 PM", "PM"], ["pt", "13:30", undefined], ["es", "1:30 p.m.", "p.m."]])("writes the time of each service the way a reader of %s does", (language, time, period) => {
+    window.localStorage.setItem("cleanflow-language", language);
+    const job = { id: "a", propertyName: "Seaside House", operationalStatus: "UNASSIGNED", scheduledDate: "2026-12-23", scheduledStart: "13:30" };
+    const { container } = show({ next48HoursJobs: [job, { ...job, id: "b", scheduledStart: "" }], attentionJobs: [job] });
+    const plain = (element) => element.textContent.replace(/\s/g, " ");
+    const [first, second] = container.querySelectorAll(".cf-timeline__time");
+    expect(plain(first)).toBe(time);
+    expect(first.querySelector("small")?.textContent).toBe(period);
+    expect(plain(second)).toBe("—");
+    expect(plain(container.querySelector(".cf-queue-row__when"))).toContain(` · ${time} · `);
+  });
+
+  it("names who has each service, and says as a status whether the reminder went out", () => {
+    window.localStorage.setItem("cleanflow-language", "en");
+    const job = { propertyName: "Seaside House", scheduledDate: "2026-12-23", scheduledStart: "13:30", scheduleRevision: 1 };
+    const assigned = { ...job, operationalStatus: "ASSIGNED", assignedCleanerId: "ana", assignedCleanerName: "Ana Souza", schemaVersion: 2, assignedCleanerIds: ["ana"] };
+    const { container } = show({ next48HoursJobs: [
+      { ...job, id: "a", operationalStatus: "UNASSIGNED" }, { ...job, id: "b", operationalStatus: "OFFERED" },
+      { ...assigned, id: "c" }, { ...assigned, id: "d", cleanerReminders: { ana: { scheduleRevision: 1 } } },
+    ] });
+    const rows = [...container.querySelectorAll(".cf-timeline__row")];
+    const text = (selector) => rows.map((row) => row.querySelector(selector)?.textContent);
+    expect(text(".dashboard-next-item__cleaner").slice(0, 2)).toEqual([undefined, "No cleaner yet"]);
+    expect(text(".dashboard-next-item__reminder")).toEqual([undefined, undefined, "Reminder pending", "Reminder sent"]);
   });
 
   it("writes the date of a finished job once, and both dates when it was finished on another day", () => {

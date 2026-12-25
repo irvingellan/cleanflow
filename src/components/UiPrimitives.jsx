@@ -41,9 +41,10 @@ export function FormGroup({ title, isPair = false, children }) {
   );
 }
 
-export function DetailItem({ label, value }) {
+/** `isWide` gives an e-mail, an address or a note the whole line. */
+export function DetailItem({ label, value, isWide = false }) {
   return (
-    <div>
+    <div className={isWide ? "detail-list__wide" : undefined}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>

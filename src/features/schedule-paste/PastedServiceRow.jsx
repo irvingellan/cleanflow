@@ -147,7 +147,7 @@ export function PastedServiceRow({ row, houses, disabled, onChange, onChooseDate
   let prices = "";
   const amount = (mode, value, isEach) => {
     if (value === "") return t("noPrice");
-    const price = formatPrice(Number(value), translate, language);
+    const price = formatPrice(Number(value), translate);
     return mode === PRICING_HOURLY ? t("perHour", { price }) : isEach ? t("each", { price }) : price;
   };
   if (row.prices && row.question !== "price") {

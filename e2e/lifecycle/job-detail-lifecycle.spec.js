@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Offer first: an unassigned service suggests offering it, and an offered one
 // points at the offers awaiting replies (docs/PILOT_FEEDBACK_UX_V1.md, FB03).
+// A completed or archived service is not listed: nothing is left to do on it.
 const primaryLabels = {
   unassigned: "Próximo passo: Oferecer limpeza para cleaners",
   offered: "Próximo passo: Ver ofertas aguardando resposta",
@@ -9,16 +10,11 @@ const primaryLabels = {
   "assigned-draft": "Próximo passo: Abrir checklist existente",
   "in-progress": "Próximo passo: Abrir checklist existente",
   ready: "Próximo passo: Revisar checklist",
-  completed: "Próximo passo: Ver serviço salvo",
   stale: "Próximo passo: Abrir checklist existente",
   "open-issue": "Próximo passo: Abrir checklist existente",
   unknown: "Próximo passo: Checklist",
-  archived: "Próximo passo: Ver serviço salvo",
   "direct-assigned": "Próximo passo: Preparar lembrete",
   "direct-in-progress": "Próximo passo: Abrir checklist existente",
-  "completed-with-started": "Próximo passo: Ver serviço salvo",
-  "completed-without-started": "Próximo passo: Ver serviço salvo",
-  "completed-reviewed": "Próximo passo: Ver serviço salvo",
   "offer-error": "Próximo passo: Preparar lembrete",
 };
 
@@ -48,20 +44,21 @@ const positionLabels = {
 
 async function expectIntentControls(page, scenario) {
   const intentions = page.locator(".job-intents");
-  const historical = ["completed", "completed-with-started", "completed-without-started", "completed-reviewed", "archived"].includes(scenario);
-  await expect(intentions.locator(".job-intents__next button")).toBeVisible();
-  const heading = intentions.getByRole("heading", { name: "O que você quer fazer?", exact: true });
-  const grid = intentions.locator(".job-intents__actions");
-  if (historical) {
-    await expect(heading).toHaveCount(0);
-    await expect(grid).toHaveCount(0);
-    await expect(intentions.getByRole("button", { name: /^Escolher intenção:/ })).toHaveCount(0);
-  } else {
-    await expect(heading).not.toBeVisible();
-    await expect(grid).not.toBeVisible();
-    await expect(grid.locator("button")).toHaveCount(5);
-    await expect(intentions.getByText("Mais ações", { exact: true })).toBeVisible();
+  if (!primaryLabels[scenario]) {
+    await expect(intentions).toHaveCount(0);
+    return;
   }
+  await expect(intentions.locator(".job-intents__next button")).toHaveAccessibleName(primaryLabels[scenario]);
+  await expect(intentions.getByRole("heading", { name: "O que você quer fazer?", exact: true })).not.toBeVisible();
+  const grid = intentions.locator(".job-intents__actions");
+  await expect(grid).not.toBeVisible();
+  await expect(grid.locator("button")).toHaveCount(5);
+  await expect(intentions.getByText("Mais ações", { exact: true })).toBeVisible();
+}
+
+// The saved checklist of a completed or archived service opens from its summary.
+function savedChecklistButton(page) {
+  return page.locator(".service-checklist-summary").getByRole("button", { name: "Ver checklist e fotos", exact: true });
 }
 
 async function openFixture(page, scenario, width) {
@@ -85,8 +82,8 @@ async function openFixture(page, scenario, width) {
   await page.getByLabel("Local synthetic scenario").selectOption(scenario);
   await expect(page.locator(".service-lifecycle")).toBeVisible();
   await expect(page.locator(".service-checklist-summary")).toBeVisible();
-  await expect(page.locator(".job-intents__next button")).toHaveAccessibleName(primaryLabels[scenario]);
   await expectIntentControls(page, scenario);
+  await expect(savedChecklistButton(page)).toHaveCount(primaryLabels[scenario] || scenario === "completed-without-started" ? 0 : 1);
   await expect(page.locator(".panel")).not.toContainText(/lifecycle\./);
   return failures;
 }
@@ -148,9 +145,10 @@ async function expectMobileFit(page) {
   const width = page.viewportSize().width;
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-  const primaryButton = page.locator(".job-intents__next button");
-  expect(await primaryButton.evaluate((button) => button.tagName)).toBe("BUTTON");
-  if (width === 390) expect((await primaryButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  for (const button of await page.locator(".job-intents__next button, .service-checklist-summary button").all()) {
+    expect(await button.evaluate((element) => element.tagName)).toBe("BUTTON");
+    if (width === 390) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
   const splitWords = await page.locator(".service-lifecycle__label").evaluateAll((labels) => labels.flatMap((label) => {
     const text = label.firstChild;
     if (!text || text.nodeType !== Node.TEXT_NODE) return [];
@@ -234,7 +232,7 @@ for (const { scenario, width } of screenshotCases) {
     await expectMobileFit(page);
     await expectNoDomainCalls(page, failures);
     await page.evaluate(() => window.scrollTo(0, 0));
-    if (width === 1440) {
+    if (width === 1440 && primaryLabels[scenario]) {
       const primary = await page.locator(".job-intents__next button").boundingBox();
       expect(primary.y + primary.height).toBeLessThan(page.viewportSize().height);
     }
@@ -299,7 +297,6 @@ test("existing primary intentions still open their existing safe paths", async (
 
   const selector = page.getByLabel("Local synthetic scenario");
   await selector.selectOption("assigned");
-  await expect(page.locator(".job-intents__next button")).toHaveAccessibleName(primaryLabels.assigned);
   await expectIntentControls(page, "assigned");
   await page.locator(".job-intents__next button").click();
   await expect(page.getByRole("heading", { name: "Revisar lembrete para Demo Cleaner Alpha" })).toBeVisible();
@@ -307,7 +304,6 @@ test("existing primary intentions still open their existing safe paths", async (
 
   for (const scenario of ["assigned-draft", "in-progress", "ready"]) {
     await selector.selectOption(scenario);
-    await expect(page.locator(".job-intents__next button")).toHaveAccessibleName(primaryLabels[scenario]);
     await expectIntentControls(page, scenario);
     await page.locator(".job-intents__next button").click();
     expect(await page.evaluate(() => window.__lifecycleHarness.readCalls)).toEqual([
@@ -315,14 +311,15 @@ test("existing primary intentions still open their existing safe paths", async (
     ]);
     await expectNoDomainCalls(page, failures, { allowRead: true });
   }
-  await selector.selectOption("completed");
-  await expect(page.locator(".job-intents__next button")).toHaveAccessibleName(primaryLabels.completed);
-  await expectIntentControls(page, "completed");
-  await page.locator(".job-intents__next button").click();
-  expect(await page.evaluate(() => window.__lifecycleHarness.readCalls)).toEqual([
-    { name: "onOpenChecklistRun", argumentCount: 0 },
-  ]);
-  await expectNoDomainCalls(page, failures, { allowRead: true });
+  for (const scenario of ["completed", "archived"]) {
+    await selector.selectOption(scenario);
+    await expectIntentControls(page, scenario);
+    await savedChecklistButton(page).click();
+    expect(await page.evaluate(() => window.__lifecycleHarness.readCalls)).toEqual([
+      { name: "onOpenChecklistRun", argumentCount: 0 },
+    ]);
+    await expectNoDomainCalls(page, failures, { allowRead: true });
+  }
 });
 
 test("offered and open issues preserve the five operational stages", async ({ page }) => {

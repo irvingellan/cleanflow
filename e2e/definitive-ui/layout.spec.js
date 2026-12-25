@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { seedOperation } from "./fixtures.js";
-import { goSection, loginManager, managerContext, shot } from "./support.js";
+import { goSection, loginManager, managerContext, shot, shotDir } from "./support.js";
 
 // Manager screens at the operators' real screens: Gabi's MacBook Air 13" (Safari
 // tab bar, and the Dock web app), a common desktop, Irving's 3440 ultrawide and a 4K panel at 1:1.
@@ -28,13 +28,13 @@ for (const theme of themes) {
       const base = `${phase}-layout-${screen.name}-${theme}`;
       await goSection(page, "Painel");
       await page.waitForTimeout(600);
-      await page.screenshot({ path: `${process.env.DEFINITIVE_UI_SHOTS}/${base}-1-home-fold.png`, animations: "disabled" });
+      await page.screenshot({ path: `${shotDir}/${base}-1-home-fold.png`, animations: "disabled" });
       await goSection(page, "Serviços");
       await page.waitForTimeout(600);
-      await page.screenshot({ path: `${process.env.DEFINITIVE_UI_SHOTS}/${base}-2-services-fold.png`, animations: "disabled" });
+      await page.screenshot({ path: `${shotDir}/${base}-2-services-fold.png`, animations: "disabled" });
       await page.getByRole("button", { name: /Juniper Loft/ }).first().click();
       await page.waitForTimeout(900);
-      await page.screenshot({ path: `${process.env.DEFINITIVE_UI_SHOTS}/${base}-3-job-fold.png`, animations: "disabled" });
+      await page.screenshot({ path: `${shotDir}/${base}-3-job-fold.png`, animations: "disabled" });
     }
     await context.close();
   });

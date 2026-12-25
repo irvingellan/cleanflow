@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { hoursReviewLabel } from "../pricing/pricingMessages.js";
 import { Icon } from "../../components/Icon.jsx";
 import { LoadError } from "../../components/LoadError.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
@@ -7,6 +6,7 @@ import { ScrollToTopButton } from "../../components/ScrollToTopButton.jsx";
 import { BackButton } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { formatDate as formatServiceDate } from "../../lib/presentation.js";
+import { ServicesToSortOut } from "../jobs/ServicesToSortOut.jsx";
 import { validatePayoutProofFile } from "./payoutProofService.js";
 
 const paymentMethods = ["ZELLE", "VENMO", "CASH", "CHECK", "OTHER"];
@@ -79,14 +79,17 @@ export function PayoutDirectory({
   paidSummary,
   onRefresh,
   onWeeklyClose,
+  onOpenJob,
   onReview,
   onUploadProof,
   onOpenProof,
   formatPrice,
   formatCreatedAt,
 }) {
-  const { translate, language } = useTranslation();
+  const { translate } = useTranslation();
   const isListShown = !isLoading && (!hasError || hasLoaded);
+  const totalDue = payoutGroups.reduce((cents, group) => cents + Math.round(group.total * 100), 0) / 100;
+  const servicesDue = new Set(payoutGroups.flatMap((group) => group.jobs.map((job) => job.id))).size;
 
   return (
     <section aria-labelledby="payouts-title">
@@ -95,7 +98,6 @@ export function PayoutDirectory({
           <h2 id="payouts-title" className="list-title">
             {translate("payouts.title")}
           </h2>
-          <p className="cf-page-context">{translate("weeklyClose.entryDescription")}</p>
         </div>
         <div className="cf-page-header__actions">
           <button className="button button--small" type="button" disabled={isLoading || isRefreshing} onClick={onRefresh}>
@@ -122,20 +124,21 @@ export function PayoutDirectory({
 
       {!isLoading && hasError && <LoadError message={translate("payouts.error")} hasLoaded={hasLoaded} onRetry={onRefresh} />}
 
-      {isListShown && pendingHoursJobs.length > 0 && (
-        <section aria-labelledby="pending-hours-title">
-          <h3 id="pending-hours-title">{hoursReviewLabel(language)}</h3>
-          <ul>{pendingHoursJobs.map((job) => (
-            <li key={job.id}>{job.propertyName || translate("properties.unnamed")}{job.scheduledDate && ` · ${formatServiceDate(job.scheduledDate, translate, language)}`}</li>
-          ))}</ul>
-        </section>
+      {isListShown && payoutGroups.length > 0 && (
+        <div className="payout-due">
+          <strong>{translate("payouts.due", { amount: formatPrice(totalDue) })}</strong>
+          <span>
+            {translate("payouts.cleanerCount", { count: payoutGroups.length })} · {translate("payouts.serviceCount", { count: servicesDue })}
+          </span>
+        </div>
       )}
 
-      {isListShown && missingAgreementJobs.length > 0 && <section aria-labelledby="missing-payout-agreement-title">
-        <h3 id="missing-payout-agreement-title">{translate("weeklyClose.reason.missing_cleaner_payout")}</h3>
-        <ul>{missingAgreementJobs.map(job => <li key={job.id}>{job.propertyName || translate("properties.unnamed")}
-          {job.scheduledDate && ` · ${formatServiceDate(job.scheduledDate, translate, language)}`}</li>)}</ul>
-      </section>}
+      {isListShown && (
+        <PayoutsToSortOut hasTotal={payoutGroups.length > 0} onOpenJob={onOpenJob} items={[
+          ...pendingHoursJobs.map((job) => ({ job, missing: "payouts.missingHours" })),
+          ...missingAgreementJobs.map((job) => ({ job, missing: "payouts.missingPay" })),
+        ]} />
+      )}
 
       {isListShown && payoutGroups.length === 0 && pendingHoursJobs.length === 0 && missingAgreementJobs.length === 0 && (
         <p className="property-history-state">{translate("payouts.empty")}</p>
@@ -148,7 +151,7 @@ export function PayoutDirectory({
               <div>
                 <strong>{group.cleaner.name || translate("common.notProvided")}</strong>
                 <span>
-                  {translate("payouts.unpaidJobs", { count: group.jobs.length })}
+                  {translate("payouts.serviceCount", { count: group.jobs.length })}
                 </span>
               </div>
               <strong className="payout-directory-card__amount">
@@ -183,6 +186,22 @@ export function PayoutDirectory({
       )}
       <ScrollToTopButton />
     </section>
+  );
+}
+
+
+/** Completed services that cannot be paid yet: each one opens where what is missing gets filled in. */
+function PayoutsToSortOut({ items, hasTotal, onOpenJob }) {
+  const { translate, language } = useTranslation();
+  return (
+    <ServicesToSortOut title={translate("payouts.toSortOut", { count: items.length })}
+      hint={hasTotal && translate("payouts.toSortOutHint")}
+      onOpen={(id) => onOpenJob(items.find(({ job }) => job.id === id).job)}
+      rows={items.map(({ job, missing }) => ({
+        id: job.id, place: job.propertyName || translate("properties.unnamed"),
+        detail: job.scheduledDate && formatServiceDate(job.scheduledDate, translate, language),
+        missing: [translate(missing)],
+      }))} />
   );
 }
 
@@ -242,7 +261,7 @@ function PayoutHistoryItem({ payout, onUploadProof, onOpenProof, onRefresh, form
       <div>
         <strong>{payout.cleanerNameSnapshot || translate("common.notProvided")}</strong>
         <span>
-          {formatCreatedAt(payout.paidAt)} · {translate("payouts.historyJobs", { count: payout.jobIds?.length || 0 })}
+          {formatCreatedAt(payout.paidAt)} · {translate("payouts.serviceCount", { count: payout.jobIds?.length || 0 })}
         </span>
         <span>{paymentMethodLabel(payout.paymentMethod, translate)}</span>
       </div>

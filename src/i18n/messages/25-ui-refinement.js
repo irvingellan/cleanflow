@@ -31,7 +31,7 @@ export default {
   "checklists.closeAll": "Close all",
   "checklists.answersDoneOne": "{count} done",
   "checklists.answersNotApplicableOne": "{count} not applicable",
-  "checklists.approvalHint": "The cleaner has sent it. The service is completed only when you approve.",
+  "checklists.approvalHint": "The cleaner has sent it. The job is completed only when you approve.",
   },
   pt: {
   "common.refreshing": "Atualizando…",
@@ -99,6 +99,6 @@ export default {
   "checklists.toRestockCount": "{count} para reponer",
   "checklists.openAll": "Abrir todo",
   "checklists.closeAll": "Cerrar todo",
-  "checklists.approvalHint": "La cleaner ya lo envió. El servicio se completa solo cuando usted lo apruebe.",
+  "checklists.approvalHint": "La cleaner ya lo envió. El servicio se completa solo cuando tú lo apruebes.",
   },
 };

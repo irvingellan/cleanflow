@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanerMessagingWorkerPath, cleanerPushReceiptEvent } from "./cleanerPushBinding.js";
 import { Icon } from "../../components/Icon.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
-import { BackButton } from "../../components/UiPrimitives.jsx";
-import { formatDate, removedServiceLabel, removedServiceParts } from "../../lib/presentation.js";
+import { formatCreatedAt, formatDate, formatServiceTime, removedServiceLabel, removedServiceParts } from "../../lib/presentation.js";
 import { RescheduleResponse } from "../cleaner-hub/RescheduleResponse.jsx";
 import { inboxMessage } from "./notificationInboxMessages.js";
 import { notificationInboxEnabled } from "./notificationInboxMode.js";
@@ -178,9 +177,8 @@ export function NotificationInboxBadge({ inbox, language, className }) {
   );
 }
 
-export function NotificationInbox({ inbox, language, onOpen, onBack, restore = null, onRestored, onPosition }) {
+export function NotificationInbox({ inbox, language, onOpen, restore = null, onRestored, onPosition }) {
   const t = (key, params) => inboxMessage(language, key, params);
-  const locale = { pt: "pt-BR", en: "en-US", es: "es-US" }[language];
   const [filter, setFilter] = useState(restore?.filter || "all");
   // Returning from a notice: the same filter, the same place in the list, and a one-time notice.
   const [notice] = useState(restore?.notice || null);
@@ -188,7 +186,6 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
   const mounted = useRef(false);
-  const time = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "America/Los_Angeles" });
   const items = inbox.items.filter(({ read }) => filter === "all" || (filter === "read") === read);
   useEffect(() => { void inbox.refresh(); }, [inbox.refresh]);
   useEffect(() => {
@@ -264,14 +261,13 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
 
   return (
     <section className="panel cf-inbox" aria-labelledby="notification-inbox-title">
-      {onBack && <BackButton onClick={onBack} label={t("inbox.back")} />}
       <header className="cf-page-header cf-inbox__header">
         <div className="cf-page-header__text">
           <h2 className="panel__title" id="notification-inbox-title">{t("inbox.title")}</h2>
           {inbox.state === "ready" && <p className="cf-page-context" role="status">{unreadLabel(language, inbox)}</p>}
         </div>
         <button type="button" className="button button--small" onClick={inbox.refresh}>
-          <Icon name="refresh" size={16} />{t("inbox.refresh")}
+          <Icon name="refresh" size={16} /><span>{t("inbox.refresh")}</span>
         </button>
       </header>
       <div className="cf-segmented" role="group" aria-label={t("inbox.filter")}>
@@ -296,7 +292,7 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
             const linkConfirmation = item.openable && item.linkConfirmation?.confirmationChannel === "WHATSAPP_LINK"
               ? item.linkConfirmation : null;
             const schedule = automatic?.scheduledDate
-              ? [formatDate(automatic.scheduledDate, null, language), automatic.scheduledStart].filter(Boolean).join(" · ")
+              ? [formatDate(automatic.scheduledDate, null, language), formatServiceTime(automatic.scheduledStart, language)].filter(Boolean).join(" · ")
               : null;
             const decision = item.reschedule?.state;
             const isReviewed = item.reviewPending === false;
@@ -305,9 +301,8 @@ export function NotificationInbox({ inbox, language, onOpen, onBack, restore = n
                 <span className="cf-notice__icon" aria-hidden="true"><Icon name={look.icon} size={20} /></span>
                 <div className="cf-notice__body">
                   <div className="cf-notice__meta">
-                    {!item.read && <span className="cf-notice__dot" aria-hidden="true" />}
-                    <span className="cf-notice__state">{t(item.read ? "inbox.read" : "inbox.unread")}</span>
-                    {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{time.format(item.createdAtMs)}</time>}
+                    {!item.read && <span className="cf-notice__state">{t("inbox.unread")}</span>}
+                    {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{formatCreatedAt(item.createdAtMs, language, { timeZone: "America/Los_Angeles" })}</time>}
                   </div>
                   <h3>{t(`inbox.event.${item.type}`)}</h3>
                   {removedLabel && <RemovedServiceLines t={t} service={item.removedService} language={language} />}

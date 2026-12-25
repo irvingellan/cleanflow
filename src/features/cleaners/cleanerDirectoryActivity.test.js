@@ -39,7 +39,7 @@ describe("buildCleanerActivity", () => {
 describe("activity labels", () => {
   it("names today, tomorrow, the time and the house", () => {
     expect(nextServiceLabel({ scheduledDate: today, scheduledStart: "09:00", propertyName: "House 1" }, today, "en"))
-      .toBe("Next: Today · 9:00 AM · House 1");
+      .toBe("Next: Today · 9:00\u00a0AM · House 1");
     expect(nextServiceLabel({ scheduledDate: "2026-12-05", scheduledStart: "", propertyName: "" }, today, "pt"))
       .toBe("Próximo: Amanhã");
     expect(nextServiceLabel(null, today, "pt")).toBe("Nada marcado nas próximas 2 semanas");
@@ -47,7 +47,7 @@ describe("activity labels", () => {
 
   it("counts services in each language", () => {
     expect(weekLabel(0, "pt")).toBe("Nenhum serviço esta semana");
-    expect(weekLabel(1, "en")).toBe("1 service this week");
+    expect(weekLabel(1, "en")).toBe("1 job this week");
     expect(weekLabel(4, "es")).toBe("4 servicios esta semana");
   });
 
@@ -55,7 +55,7 @@ describe("activity labels", () => {
     expect(timeOffLabel({ startDate: "2026-12-03", endDate: today }, today, "pt")).toBe("De folga hoje");
     expect(timeOffLabel({ startDate: "2026-12-03", endDate: "2026-12-08" }, today, "en")).toMatch(/^Off until Dec 8$/);
     expect(timeOffLabel({ startDate: today, endDate: today, startTime: "09:00", endTime: "12:00" }, today, "en"))
-      .toBe("Unavailable today 9:00 AM–12:00 PM");
+      .toBe("Unavailable today 9:00\u00a0AM–12:00\u00a0PM");
     expect(timeOffLabel({ startDate: "2026-12-05", endDate: "2026-12-05" }, today, "pt")).toBe("Folga amanhã");
   });
 });

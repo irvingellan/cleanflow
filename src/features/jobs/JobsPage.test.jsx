@@ -105,15 +105,29 @@ describe("JobsPage days", () => {
     render(<JobsPageHarness loadedJobs={[service("a", 0), service("b", 0, { scheduledStart: "11:30" }), service("c", 1)]} />);
 
     const [today, tomorrow] = headings();
-    expect(today).toMatch(/^Today .*2 services$/);
-    expect(tomorrow).toMatch(/^Tomorrow .*1 service$/);
+    expect(today).toMatch(/^Today .*2 jobs$/);
+    expect(tomorrow).toMatch(/^Tomorrow .*1 job$/);
     const section = screen.getByRole("region", { name: /^Today/ });
     expect(within(section).getAllByRole("button")).toHaveLength(2);
     const row = within(section).getByRole("button", { name: "View House b" });
-    expect(row).toHaveTextContent("11:30");
+    expect(row).toHaveTextContent(/11:30\sAM/);
     expect(row).not.toHaveTextContent(new RegExp(String(new Date().getFullYear())));
     // A row read on its own still says when the service is.
-    expect(row).toHaveAccessibleDescription(/^Today .*11:30/);
+    expect(row).toHaveAccessibleDescription(/^Today .*11:30\sAM/);
+  });
+
+  it("says once that a service has no cleaner, and names whoever has it", () => {
+    render(<JobsPageHarness loadedJobs={[
+      service("a", 0, { operationalStatus: "UNASSIGNED" }), service("b", 0, { operationalStatus: "OFFERED" }),
+      service("c", 0, { operationalStatus: "ASSIGNED", assignedCleanerId: "cleaner-1" }),
+    ]} />);
+    const row = (id) => screen.getByRole("button", { name: `View House ${id}` });
+    const cleaner = (id) => row(id).querySelector(".job-card__cleaner")?.textContent;
+    expect(row("a")).toHaveTextContent("Unassigned");
+    expect(cleaner("a")).toBeUndefined();
+    expect(row("b")).toHaveTextContent("Offered");
+    expect(cleaner("b")).toBe("No cleaner yet");
+    expect(cleaner("c")).toBe("Carla Perez");
   });
 
   it("says how long ago an open service was due, and separates finished work", () => {
@@ -123,8 +137,8 @@ describe("JobsPage days", () => {
     ]} />);
 
     expect(headings()).toEqual([
-      expect.stringMatching(/4 days ago 1 service$/),
-      "No date 1 service",
+      expect.stringMatching(/4 days ago 1 job$/),
+      "No date 1 job",
       expect.stringMatching(/^Completed · Today /),
     ]);
   });
@@ -141,7 +155,7 @@ describe("JobsPage days", () => {
   it("does not count a last day that may still have services to load", () => {
     render(<JobsPageHarness hasMore loadedJobs={[service("a", 0), service("b", 1)]} />);
     const [today, tomorrow] = headings();
-    expect(today).toMatch(/1 service$/);
+    expect(today).toMatch(/1 job$/);
     expect(tomorrow).not.toMatch(/service/);
   });
 
@@ -154,10 +168,10 @@ describe("JobsPage days", () => {
     ]} />);
 
     const [today, tomorrow, undated, finishedToday, finishedYesterday] = headings();
-    expect(today).toMatch(/1 service$/);
+    expect(today).toMatch(/1 job$/);
     expect(tomorrow).not.toMatch(/service/);
     expect(undated).toBe("No date");
-    expect(finishedToday).toMatch(/1 service$/);
+    expect(finishedToday).toMatch(/1 job$/);
     expect(finishedYesterday).not.toMatch(/service/);
   });
 
@@ -339,7 +353,7 @@ describe("JobsPage filters", () => {
       </TranslationProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "New service" }));
+    await userEvent.click(screen.getByRole("button", { name: "New job" }));
     expect(onCreate).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("button", { name: "Paste schedule" }));
     expect(onPasteSchedule).toHaveBeenCalledOnce();
@@ -376,10 +390,10 @@ describe("JobsPage filters", () => {
       </TranslationProvider>,
     );
 
-    expect(screen.getByText("11:00")).toBeVisible();
+    expect(screen.getByText("11:00")).toHaveTextContent(/^Scheduled time: 11:00\sAM$/);
     expect(screen.getByText("Ana")).toBeVisible();
     expect(screen.getByText("Assigned")).toBeVisible();
-    expect(screen.queryByText(/Client price|Cleaner payout|Gross margin|\$200\.00|\$100\.00/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Client price|Cleaner pay|Gross margin|\$200\.00|\$100\.00/)).not.toBeInTheDocument();
   });
 
   it("waits for asynchronous Jobs content, then restores the originating row", () => {
@@ -578,7 +592,7 @@ describe("JobsPage filters", () => {
 
     const today = screen.getByRole("button", { name: /today/i });
     const needsAssignment = screen.getByRole("button", {
-      name: /needs assignment/i,
+      name: /needs a cleaner/i,
     });
     const inProgress = screen.getByRole("button", { name: /in progress/i });
     const completed = screen.getByRole("button", { name: /^completed$/i });
@@ -691,7 +705,7 @@ it("offers deleted services to every manager, most recently deleted first", () =
   expect(rows[1]).toHaveTextContent("First house");
   expect(rows[1]).toHaveTextContent("The client cancelled");
   // The developer-only switch stays hidden; the list itself is a normal status.
-  expect(screen.queryByRole("button", { name: "Show excluded" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Show deleted" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
   expect(screen.getByLabelText("Status")).toHaveValue("deleted");
   expect(within(screen.getByLabelText("Status")).getByRole("option", { name: "Deleted" })).toBeInTheDocument();

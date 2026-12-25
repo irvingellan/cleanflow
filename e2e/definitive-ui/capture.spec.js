@@ -79,7 +79,7 @@ for (const theme of themes) {
       if (width === 390 && await page.locator('label[data-answer="DONE"]').count()) {
         for (const index of [0, 1, 2, 4]) await page.locator('label[data-answer="DONE"]').nth(index).click();
         await page.locator('label[data-answer="NOT_APPLICABLE"]').first().click();
-        for (const [index, level] of [[0, "HIGH"], [1, "MEDIUM"], [2, "NEEDS_RESTOCK"], [3, "LOW"]]) {
+        for (const [index, level] of [[0, "HIGH"], [1, "MEDIUM"], [2, "EMPTY"], [3, "LOW"]]) {
           await page.locator(".public-checklist__inventory-item").nth(index).locator(`label[data-level="${level}"]`).click();
         }
         await page.waitForTimeout(1200);

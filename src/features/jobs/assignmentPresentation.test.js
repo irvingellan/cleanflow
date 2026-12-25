@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
   assignedCleanerSummary,
+  cleanerBesideStatus,
   getAssignmentAcknowledgmentState,
 } from "./assignmentPresentation.js";
 
 const translate = (key, values = {}) =>
   `${key}:${values.count ?? ""}`;
 const fallback = "Not assigned";
+
+describe("the cleaner beside a status", () => {
+  const cleaner = (job) => cleanerBesideStatus(job, { "cleaner-1": "Ana Souza" }, (key) => key);
+
+  it("names whoever has the service", () => {
+    expect(cleaner({ operationalStatus: "ASSIGNED", assignedCleanerId: "cleaner-1" })).toBe("Ana Souza");
+    expect(cleaner({ operationalStatus: "OFFERED", schemaVersion: 2, assignedCleanerIds: ["cleaner-1"] })).toBe("Ana Souza");
+  });
+
+  it("leaves the status to say that nobody has it, and explains any other status", () => {
+    expect(cleaner({ operationalStatus: "UNASSIGNED" })).toBe("");
+    expect(cleaner({ operationalStatus: "OFFERED" })).toBe("jobs.noCleanerYet");
+  });
+});
 
 describe("assignedCleanerSummary", () => {
   it("uses the fallback for a v2 Job without assigned cleaners", () => {

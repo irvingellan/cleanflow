@@ -42,7 +42,7 @@ const messages = {
     "checklists.inventorySaveCorrection": "Guardar corrección",
     "checklists.inventoryLevel": "Nivel de inventario",
     "checklists.photoOrientationTitle": "Fotos que necesita la gerente",
-    "checklists.sendForReviewReminder": "La lista está lista. Envíala a la gerente.",
+    "checklists.sendForReviewReminder": "El checklist está listo. Envíalo a la gerente.",
   },
 };
 

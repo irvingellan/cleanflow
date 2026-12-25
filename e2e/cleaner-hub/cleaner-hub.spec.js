@@ -29,18 +29,18 @@ async function loginManager(page, fixture) {
 async function createService(page, fixture, { propertyId, propertyName, scheduledDate, scheduledStart, cleanerCount, houseTotal, clientPrice }) {
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Jobs" }).click();
   await expect(page.getByRole("heading", { name: "Cleaning jobs" })).toBeVisible();
-  await page.getByRole("region", { name: "Cleaning jobs" }).getByRole("button", { name: "New service" }).click();
+  await page.getByRole("region", { name: "Cleaning jobs" }).getByRole("button", { name: "New job" }).click();
   const form = page.locator(".cleaning-form");
   await form.getByRole("searchbox").fill(propertyName);
   await form.getByRole("combobox", { name: "Property" }).selectOption(propertyId);
   await expect(form.getByRole("spinbutton", { name: "Client price" })).toHaveValue("250");
   if (cleanerCount) await form.getByLabel("Cleaners needed").selectOption(cleanerCount);
-  if (houseTotal) await form.getByRole("spinbutton", { name: "Cleaner payout" }).fill(houseTotal);
+  if (houseTotal) await form.getByRole("spinbutton", { name: "Cleaner pay" }).fill(houseTotal);
   if (clientPrice) await form.getByRole("spinbutton", { name: "Client price" }).fill(clientPrice);
   await form.getByRole("textbox", { name: "Date" }).fill(scheduledDate);
   await form.getByRole("textbox", { name: "Scheduled time" }).fill(scheduledStart);
   await form.getByRole("textbox", { name: "Notes" }).fill(`private-note-marker ${fixture.run}`);
-  await form.getByRole("button", { name: "Create cleaning" }).click();
+  await form.getByRole("button", { name: "Create job" }).click();
   await expect(page.getByRole("heading", { name: propertyName })).toBeVisible();
   const jobs = await jobsForProperty(propertyId);
   expect(jobs).toHaveLength(1);
@@ -121,7 +121,7 @@ test("cleaner sees her own real assignments, live, and nothing else", async ({ p
     await expect(pageA.locator(".hb-fresh")).toContainText("Atualizada");
     await evidence(pageA, "01-agenda-upcoming");
     const text = await pageA.locator("body").innerText();
-    await expect(card).toContainText(/US\$\s*76,88/);
+    await expect(card).toContainText(/\$76\.88/);
     expect(text).not.toMatch(/153[.,]75|287[.,]39/);
     for (const secret of ["private-", "Synthetic Client", "Bia"]) expect(text).not.toContain(secret);
   });
@@ -203,7 +203,7 @@ test("cleaner sees her own real assignments, live, and nothing else", async ({ p
     await expect(page.getByText(/https:\/\/clean-flow-prototipo.web.app\/agenda/)).toBeVisible();
     await expect(page.getByText(/Review the draft and send it in WhatsApp/i)).toBeVisible();
 
-    await pageA.getByRole("button", { name: /Caixa de entrada/ }).click();
+    await pageA.getByRole("button", { name: /^Avisos/ }).click();
     const prompt = pageA.getByRole("listitem").filter({ has: pageA.getByRole("heading", { name: "Data ou horário alterado" }) });
     await expect(prompt).toContainText(/Antes.*10:30/);
     await expect(prompt).toContainText(/Agora.*13:00/);
@@ -217,7 +217,7 @@ test("cleaner sees her own real assignments, live, and nothing else", async ({ p
       const schedule = (await mapleRef.get()).data().scheduleConfirmation;
       return schedule?.byCleaner[fixture.cleanerAId]?.state;
     }).toBe("CONFIRMED");
-    await pageA.getByRole("button", { name: /Caixa de entrada/ }).click();
+    await pageA.getByRole("button", { name: /^Avisos/ }).click();
     await expect(prompt).toContainText("Novo horário confirmado.");
     await expect(prompt.getByRole("button", { name: "Posso", exact: true })).toHaveCount(0);
     await evidence(pageA, "58-02-confirmed");
@@ -415,7 +415,7 @@ test("automatic offer confirms in the signed-in Hub and becomes unavailable to t
     await page.locator("details.job-detail-section > summary", { hasText: "Financial" }).click();
     const pricing = page.getByRole("region", { name: "Edit prices" });
     await pricing.getByRole("button", { name: "Edit prices" }).click();
-    await pricing.getByRole("spinbutton", { name: "Cleaner payout" }).fill("153.57");
+    await pricing.getByRole("spinbutton", { name: "Cleaner pay" }).fill("153.57");
     await pricing.getByRole("button", { name: "Save prices" }).click();
     await expect(pricing.getByText("Job prices updated.")).toBeVisible();
     expect((await job.get()).get("cleanerPayout")).toBe(153.57);
@@ -451,7 +451,7 @@ test("automatic offer confirms in the signed-in Hub and becomes unavailable to t
       }
       await inboxOffer.getByRole("button", { name: lang === "pt" ? "Ver oferta" : "View offer", exact: true }).click();
       await expect(target.getByRole("button", { name: accept })).toBeEnabled();
-      await expect(target.locator(".hb-facts")).toContainText(lang === "pt" ? /68,24/ : /68\.24/);
+      await expect(target.locator(".hb-facts")).toContainText(/\$68\.24/);
       await expect(target.locator("body")).not.toContainText(/153[.,]57|379[.,]56/);
       await expect(target.getByRole("button", { name: interest })).toHaveCount(0);
     }
@@ -483,7 +483,7 @@ test("automatic offer confirms in the signed-in Hub and becomes unavailable to t
     await expect(pageA.getByRole("button", { name: /^Agendadas/ })).toBeVisible();
     await pageA.getByRole("button", { name: /^Agendadas/ }).click();
     await expect(pageA.locator(`[data-job-id="${job.id}"]`)).toContainText("Vaga atribuída a você");
-    await expect(pageA.locator(`[data-job-id="${job.id}"]`)).toContainText(/68,24/);
+    await expect(pageA.locator(`[data-job-id="${job.id}"]`)).toContainText(/\$68\.24/);
     await expect(pageA.locator("body")).not.toContainText(/153[.,]57|379[.,]56/);
     await evidence(pageA, "86-04-confirmed-agenda-after-reload");
     await pageB.goto("/agenda");
@@ -633,7 +633,7 @@ test("reports and approves worked time in the signed-in experiences", async ({ p
     const pay = page.getByRole("region", { name: "Each cleaner's pay" });
     await expect(pay.getByText("$47.88")).toBeVisible();
     await pay.getByRole("button", { name: /^Adjust amount/ }).click();
-    await pay.getByLabel("New amount (US$)").fill("60");
+    await pay.getByLabel("New amount").fill("60");
     await pay.getByLabel("Reason").fill("Synthetic extra work");
     await evidence(pay, "stage-b-adjust-form");
     await pay.getByRole("button", { name: "Save amount" }).click();
@@ -641,7 +641,7 @@ test("reports and approves worked time in the signed-in experiences", async ({ p
     await expect(pay.getByText("$60.00")).toBeVisible();
     await expect(pay.getByText("Calculated: $47.88")).toBeVisible();
     await expect(page.getByText(/Approved · 2 h 10 min · \$60\.00/)).toBeVisible();
-    await expect(cleaner.getByText(/Aprovadas · 2 h 10 min · US\$\s60,00/)).toBeVisible();
+    await expect(cleaner.getByText(/Aprovadas · 2 h 10 min · \$60\.00/)).toBeVisible();
     await expect(cleaner.locator("body")).not.toContainText("Synthetic extra work");
     await page.getByText("Corrections", { exact: true }).click();
     await expect(page.getByText("Synthetic extra work")).toBeVisible();

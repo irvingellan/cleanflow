@@ -71,18 +71,18 @@
     display: none;
   }
 
-  /* Home: the title keeps the refresh button beside it, as an icon. */
-  .cf-home > .cf-page-header { flex-wrap: nowrap; }
-  .cf-home > .cf-page-header > .cf-page-header__text { flex: 1 1 auto; }
+  /* Home and Inbox: the title keeps the refresh button beside it, as an icon. */
+  :is(.cf-home, .cf-inbox) > .cf-page-header { flex-wrap: nowrap; }
+  :is(.cf-home, .cf-inbox) > .cf-page-header > .cf-page-header__text { flex: 1 1 auto; }
 
-  .cf-home > .cf-page-header > .button {
+  :is(.cf-home, .cf-inbox) > .cf-page-header > .button {
     flex: none;
     width: 44px;
     min-height: 44px;
     padding: 0;
   }
 
-  .cf-home > .cf-page-header > .button > span {
+  :is(.cf-home, .cf-inbox) > .cf-page-header > .button > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -182,9 +182,16 @@ button.summary-card {
   color: var(--cf-risk-text);
 }
 
-@media (max-width: 1099px) {
-  .cf-pulse {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+/* Upright tablet: the five counts stay on one row, with the number under its name. */
+@media (min-width: 720px) and (max-width: 939px) {
+  .summary-card {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    padding: 10px 12px;
+  }
+
+  .summary-card__label .operational-icon {
+    display: none;
   }
 }
 
@@ -621,6 +628,19 @@ button.summary-card {
   line-height: 1.375rem;
 }
 
+/* "9:00 AM": the numbers lead and the half of the day waits under them, so the column stays narrow. */
+.cf-time__period {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-xs);
+  font-weight: 600;
+}
+
+.cf-timeline__time .cf-time__period,
+.cf-job-row:not(.cf-job-row--dated) .cf-time__period {
+  display: block;
+  line-height: 1;
+}
+
 .cf-timeline__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -668,7 +688,7 @@ button.summary-card {
   }
 
   .cf-timeline__body {
-    grid-template-columns: minmax(0, 1fr) 120px;
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
     gap: 2px 12px;
   }
 
@@ -1092,6 +1112,7 @@ button.summary-card {
 .cf-load-error > .state-card {
   justify-self: stretch;
   margin: 0;
+  box-shadow: none;
 }
 
 .cf-banner--risk {
@@ -1161,10 +1182,6 @@ button.summary-card {
 }
 
 /* ---------- Inbox ---------- */
-.cf-inbox.panel {
-  max-width: 880px;
-}
-
 .cf-inbox__header {
   margin-bottom: 14px;
 }
@@ -1251,30 +1268,42 @@ button.summary-card {
   min-width: 0;
 }
 
+/* The dot between two facts sits in the gap, outside the line it would open: a second line starts clean. */
 .cf-notice__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 4px 18px;
+  overflow: hidden;
   color: var(--cf-text-muted);
   font-size: var(--cf-text-xs);
   font-weight: 600;
 }
 
-.cf-notice__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #c4553b;
-}
-
-.cf-notice.is-unread .cf-notice__state {
+.cf-notice__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--cf-text);
   font-weight: 750;
 }
 
+.cf-notice__state::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #c4553b;
+  content: "";
+}
+
+.cf-notice__meta time {
+  position: relative;
+  white-space: nowrap;
+}
+
 .cf-notice__meta time::before {
-  margin-right: 8px;
+  position: absolute;
+  left: -11px;
   color: var(--cf-border-strong);
   content: "·";
 }
@@ -1352,5 +1381,12 @@ button.summary-card {
 
   .cf-notice__actions .button:not(.button--text) {
     flex: 1;
+  }
+}
+
+@media (max-width: 359px) {
+  .cf-inbox .cf-segmented button {
+    gap: 6px;
+    padding: 0 9px;
   }
 }

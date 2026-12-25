@@ -1,20 +1,10 @@
 import { Icon } from "../../components/Icon.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-
-const locales = { pt: "pt-BR", es: "es-US" };
-
-function money(amount, language) {
-  return new Intl.NumberFormat(locales[language] || "en-US", { style: "currency", currency: "USD" }).format(amount);
-}
-
-function periodLabel({ start, end }, language) {
-  const format = new Intl.DateTimeFormat(locales[language] || "en-US", { day: "numeric", month: "short", timeZone: "UTC" });
-  return `${format.format(new Date(`${start}T00:00:00Z`))} – ${format.format(new Date(`${end}T00:00:00Z`))}`;
-}
+import { formatDateRange, formatPrice } from "../../lib/presentation.js";
 
 /** The confirmed total, or the amount known so far (the period is tagged "partial"); never $0 for unknown. */
-function Amount({ value, known, language }) {
-  return <dd data-numeric>{money(value ?? known ?? 0, language)}</dd>;
+function Amount({ value, known }) {
+  return <dd data-numeric>{formatPrice(value ?? known ?? 0)}</dd>;
 }
 
 function pendingNotes(summary, translate) {
@@ -30,7 +20,7 @@ function pendingNotes(summary, translate) {
 
 function EarningsPeriod({ titleKey, summary, onOpen, language, translate }) {
   const { overall, period } = summary;
-  const range = periodLabel(period, language);
+  const range = formatDateRange(period.start, period.end, language, { hasYear: false });
   const count = overall.completedServiceCount;
   const notes = pendingNotes(summary, translate);
   return (
@@ -44,16 +34,16 @@ function EarningsPeriod({ titleKey, summary, onOpen, language, translate }) {
       </div>
       <dl className="dashboard-earnings__figures">
         <div className="dashboard-earnings__margin">
-          <dt>{translate("dashboard.earnings.margin")}</dt>
-          <Amount value={overall.grossOperationalMargin} known={overall.knownGrossOperationalMargin} language={language} />
+          <dt>{translate("weeklyClose.grossOperationalMargin")}</dt>
+          <Amount value={overall.grossOperationalMargin} known={overall.knownGrossOperationalMargin} />
         </div>
         <div>
-          <dt>{translate("dashboard.earnings.charges")}</dt>
-          <Amount value={overall.clientCharges} known={overall.knownClientCharges} language={language} />
+          <dt>{translate("weeklyClose.clientCharges")}</dt>
+          <Amount value={overall.clientCharges} known={overall.knownClientCharges} />
         </div>
         <div>
-          <dt>{translate("dashboard.earnings.payout")}</dt>
-          <Amount value={overall.cleanerPayoutTotal} known={overall.knownCleanerPayoutTotal} language={language} />
+          <dt>{translate("weeklyClose.cleanerPayoutTotal")}</dt>
+          <Amount value={overall.cleanerPayoutTotal} known={overall.knownCleanerPayoutTotal} />
         </div>
       </dl>
       {notes.map((note) => <p key={note} className="dashboard-earnings__note"><Icon name="clock" size={14} />{note}</p>)}
