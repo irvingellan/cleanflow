@@ -1,4 +1,5 @@
 import { useTranslation } from "../../i18n/translations.js";
+import { OpeningScreen } from "../startup/OpeningScreen.jsx";
 import { useManagerAccess } from "./useManagerAccess.js";
 
 export function ManagerAccessBoundary({ user, onSignOut, isSigningOut, hasSignOutError, children }) {
@@ -12,22 +13,21 @@ export function ManagerAccessBoundary({ user, onSignOut, isSigningOut, hasSignOu
   if (access === "allowed") return children;
 
   return (
-    <main className="app-shell">
-      <section className="foundation auth-foundation panel">
-        <h1>CleanFlow</h1>
-        <p role={pending ? "status" : "alert"}>
-          {translate(`auth.managerAccess${copyKey}`)}
-        </p>
-        {hasSignOutError && <p role="alert">{translate("auth.signOutError")}</p>}
-        {(access === "error" || access === "offline") && (
-          <button className="button button--primary" type="button" onClick={retry}>
-            {translate("auth.managerAccessRetry")}
-          </button>
-        )}
-        <button className="button" type="button" onClick={onSignOut} disabled={isSigningOut}>
-          {translate(isSigningOut ? "auth.signingOut" : "auth.signOut")}
+    <OpeningScreen isWaiting={pending} message={translate(`auth.managerAccess${copyKey}`)}>
+      {hasSignOutError && <p role="alert">{translate("auth.signOutError")}</p>}
+      {(access === "error" || access === "offline") && (
+        <button className="button button--primary" type="button" onClick={retry}>
+          {translate("auth.managerAccessRetry")}
         </button>
-      </section>
-    </main>
+      )}
+      <button
+        className={`button${pending && !isSigningOut ? " cf-opening__later" : ""}`}
+        type="button"
+        onClick={onSignOut}
+        disabled={isSigningOut}
+      >
+        {translate(isSigningOut ? "auth.signingOut" : "auth.signOut")}
+      </button>
+    </OpeningScreen>
   );
 }

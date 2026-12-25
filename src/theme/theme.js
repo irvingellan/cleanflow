@@ -37,6 +37,8 @@ export function ThemeProvider({ children }) {
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = themeState.theme;
+    // The opening screen (startupShell.css) follows a change too, and stays after this unmounts.
+    document.documentElement.dataset.startupTheme = themeState.theme;
 
     return () => {
       delete document.documentElement.dataset.theme;

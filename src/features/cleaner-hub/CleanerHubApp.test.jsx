@@ -829,7 +829,12 @@ describe("Hub theme preference", () => {
 });
 
 describe("Cleaner Hub appearance", () => {
-  const getTheme = () => document.querySelector(".hb-root").dataset.theme;
+  // The opening screen, and the picture an iPhone keeps of it, always agree with the app.
+  const getTheme = () => {
+    const { theme } = document.querySelector(".hb-root").dataset;
+    expect(document.documentElement.dataset.startupTheme).toBe(theme);
+    return theme;
+  };
   const key = "cleanflow.cleanerHub.theme";
 
   afterEach(() => vi.unstubAllGlobals());

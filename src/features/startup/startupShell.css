@@ -1,0 +1,100 @@
+/* The one screen between the icon and the app. Inlined in the page head, so the first paint
+ * asks for nothing; OpeningScreen.jsx uses the same classes while the session and the access
+ * are checked, and the mark never moves. Before the app stylesheet arrives the tokens do not
+ * exist, so every colour carries its light value and the dark ones are written out below. */
+.cf-opening {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
+  overflow: auto;
+  padding: 24px;
+  color: var(--cf-text-secondary, #49625a);
+  background: var(--cf-canvas, #f2f8f6);
+  font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Only an installed iPhone app sets it (startupShell.js); everywhere else the mark is centred. */
+@media (orientation: portrait) {
+  .cf-opening { grid-template-rows: var(--cf-opening-rise, 1fr) auto 1fr; }
+}
+
+.cf-opening[hidden],
+.cf-opening [hidden] {
+  display: none;
+}
+
+.cf-opening__mark {
+  grid-row: 2;
+  width: 88px;
+  height: 88px;
+  animation: cf-opening-breath 1.4s 900ms ease-in-out infinite alternate;
+}
+
+.cf-opening__note {
+  display: grid;
+  grid-row: 3;
+  justify-items: center;
+  align-content: start;
+  gap: 16px;
+  max-width: 34ch;
+  margin-top: 22px;
+}
+
+.cf-opening__note p {
+  margin: 0;
+}
+
+/* Said only when it takes a while: a quick opening shows the mark and nothing else. */
+.cf-opening__wait {
+  animation: cf-opening-appear 200ms 700ms ease-out both;
+}
+
+.cf-opening__later {
+  animation: cf-opening-offer 200ms 5s ease-out both;
+}
+
+#cleanflow-startup button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 20px;
+  color: #ffffff;
+  background: #0e7362;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+[data-startup-theme="dark"] #cleanflow-startup {
+  color: #a1a1aa;
+  background: #000000;
+  color-scheme: dark;
+}
+
+[data-startup-theme="dark"] #cleanflow-startup button {
+  color: #04140c;
+  background: #3ddc97;
+}
+
+@keyframes cf-opening-appear {
+  from { opacity: 0; }
+}
+
+@keyframes cf-opening-offer {
+  from { opacity: 0; visibility: hidden; }
+}
+
+@keyframes cf-opening-breath {
+  to { transform: scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-opening__mark { animation: none; }
+}

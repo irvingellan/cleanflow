@@ -105,6 +105,8 @@ function useHubTheme() {
     setPreference(value);
   };
   const theme = preference === "auto" ? (systemDark ? "dark" : "light") : preference;
+  // The opening screen (startupShell.css) follows a change too.
+  useLayoutEffect(() => { document.documentElement.dataset.startupTheme = theme; }, [theme]);
   return { theme, preference, choose };
 }
 

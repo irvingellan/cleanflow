@@ -28,6 +28,28 @@
   let watchdog;
   let checkedAvailability = false;
 
+  // The first paint already uses the person's theme (theme.js for links and the manager, the
+  // cleaner's own choice in Minha agenda), so nobody in the dark sees a white page first.
+  function startupTheme() {
+    let saved;
+    try {
+      saved = localStorage.getItem(route === "agenda" ? "cleanflow.cleanerHub.theme" : "cleanflow-manager-theme");
+    } catch { /* storage is optional */ }
+    if (saved === "light" || saved === "dark") return saved;
+    if (route === "agenda" && saved !== "auto") return "light";
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  document.documentElement.dataset.startupTheme = startupTheme();
+
+  // An installed iPhone app first gets a page as tall as the screen, and only then loses the
+  // clock's strip. Measured from the top, the mark does not move with that, and it meets the
+  // picture iOS shows before the page (install/homeScreenPicture.js): its middle at 46.5% of
+  // the screen, less half the mark and the padding.
+  if (navigator.standalone && /iPhone|iPod/.test(navigator.userAgent)) {
+    document.documentElement.style.setProperty("--cf-opening-rise", `${Math.round(screen.height * 0.465) - 68}px`);
+  }
+
   function record(stage) {
     try {
       let stored;

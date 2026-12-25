@@ -9,6 +9,8 @@ it.each([
   ["public/favicon.svg", { detail: "tiny", corner: 230 }],
   ["public/cleanflow-icon.svg", { detail: "icon", corner: 230 }],
   ["src/components/brandMark.svg", { detail: "mark" }],
+  ["src/features/startup/openingMark.svg", { detail: "icon", corner: 230 }],
+  ["src/features/startup/openingMarkAgenda.svg", { picture: "schedule", detail: "icon", corner: 230 }],
 ])("%s is the drawing in drawMark.mjs", (file, options) => {
   expect(read(file, "utf8")).toBe(drawMark(options));
 });
