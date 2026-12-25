@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadWeeklyClose, loadWeeklyCloseJob } from "./weeklyCloseService.js";
-import { getJobById, getServicePeriodJobs } from "../jobs/jobService.js";
+import { getServerJobById, getServicePeriodJobs } from "../jobs/jobService.js";
 import { getClientSummariesById } from "../clients/clientService.js";
 import { getPropertySummariesById } from "../properties/propertyService.js";
 import { getServerRecordsById } from "../../services/firebase/serverReads.js";
 import { getPayoutEvidenceForJobs } from "../payouts/payoutService.js";
 
 vi.mock("../payouts/payoutAgreements.js", () => ({ enrichPayoutAgreements: vi.fn(async jobs => jobs) }));
-vi.mock("../jobs/jobService.js", () => ({ getJobById: vi.fn(), getServicePeriodJobs: vi.fn() }));
+vi.mock("../jobs/jobService.js", () => ({ getServerJobById: vi.fn(), getServicePeriodJobs: vi.fn() }));
 vi.mock("../clients/clientService.js", () => ({ getClientSummariesById: vi.fn() }));
 vi.mock("../properties/propertyService.js", () => ({ getPropertySummariesById: vi.fn() }));
 vi.mock("../../services/firebase/serverReads.js", async (importOriginal) => ({
@@ -137,15 +137,9 @@ describe("Weekly Close read-only service boundary", () => {
   });
 });
 
-
-it("releases the correction action if the server job read stalls", async () => {
-  vi.useFakeTimers();
-  try {
-    getJobById.mockReturnValue(new Promise(() => {}));
-    const failed = vi.fn();
-    loadWeeklyCloseJob("fixture-service").catch(failed);
-    expect(getJobById).toHaveBeenCalledWith("fixture-service", { serverOnly: true });
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ code: "deadline-exceeded" }));
-  } finally { vi.useRealTimers(); }
+// Its deadline is covered with the other reads, in services/firebase/readDeadline.test.js.
+it("opens a job from the server by its ID", async () => {
+  getServerJobById.mockResolvedValue(job);
+  await expect(loadWeeklyCloseJob("fixture-service")).resolves.toBe(job);
+  expect(getServerJobById).toHaveBeenCalledExactlyOnceWith("fixture-service");
 });

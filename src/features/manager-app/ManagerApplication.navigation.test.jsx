@@ -13,6 +13,7 @@ const fixtures = vi.hoisted(() => ({
   property: { id: "property-1", name: "Property one" },
   cleaner: { id: "cleaner-1", name: "Cleaner one" },
   client: { id: "client-1", name: "Client one" },
+  statementChoices: { period: { start: "2026-11-02", end: "2026-11-08" }, language: "pt", note: "Thank you" },
   payoutGroup: { cleaner: { id: "cleaner-1" }, jobs: [] },
   checklistRun: { id: "run-1" },
   createChecklistRun: async () => ({ id: "run-1" }),
@@ -150,6 +151,9 @@ vi.mock("../clients/ClientDirectory.jsx", () => ({ ClientDirectory: stub("Client
 vi.mock("../clients/ClientDetail.jsx", () => ({
   ClientDetail: stub("Client detail", { onOpenProperty: fixtures.property, onOpenJob: fixtures.job }),
 }));
+vi.mock("../billing/ClientStatementPage.jsx", () => ({
+  ClientStatementPage: stub("Client statement", { onOpenJob: [fixtures.job, fixtures.statementChoices] }),
+}));
 vi.mock("../clients/ClientForm.jsx", () => ({ ClientForm: stub("Client form") }));
 vi.mock("../clients/useClientsController.js", async () => {
   const { useState } = await import("react");
@@ -180,7 +184,10 @@ vi.mock("../payouts/usePayoutsController.js", async () => {
     };
   } };
 });
-vi.mock("../weekly-close/WeeklyClosePreview.jsx", () => ({ WeeklyClosePreview: stub("Weekly close", { onOpenJob: fixtures.job }) }));
+vi.mock("../weekly-close/WeeklyClosePreview.jsx", () => ({ WeeklyClosePreview: stub("Weekly close", {
+  onOpenJob: fixtures.job,
+  onOpenStatement: [{ clientId: "client-1", clientName: "Client one", period: { start: "2026-11-09", end: "2026-11-15" } }, { selectedClient: "client-1" }],
+}) }));
 vi.mock("../dev-center/DevCenter.jsx", () => ({ DevCenter: stub("Developer center") }));
 vi.mock("../dev-center/useDevCenterController.js", () => ({
   useDevCenterController: () => ({ access: { ...fixtures.devCenter } }),
@@ -193,7 +200,7 @@ const screens = [
   "Dashboard", "Jobs list", "New job", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
   "Checklist", "Properties list", "Property detail", "New property", "Edit property", "Link property to client",
   "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner saved", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
-  "Client form", "Payouts list", "Payout review", "Weekly close", "Developer center", "Load time diagnostics", "Inbox",
+  "Client form", "Payouts list", "Payout review", "Weekly close", "Client statement", "Developer center", "Load time diagnostics", "Inbox",
 ];
 
 function open(path = "/") {
@@ -665,6 +672,49 @@ describe("where each screen is", () => {
     expectScreen("Weekly close", "payouts");
     await vi.waitFor(() => expect(history.position()).toBe(2));
     expect(history.urls()[2]).toBe("/weekly-close-preview");
+  });
+});
+
+describe("client statement", () => {
+  it("opens from the weekly close and goes back to the same client there", () => {
+    open();
+    press("payouts");
+    press("Payouts list", "onWeeklyClose");
+    press("Weekly close", "onOpenStatement");
+    expectScreen("Client statement", "payouts");
+    expect(fixtures.callbacks["Client statement"].statement).toMatchObject({ clientId: "client-1", period: { start: "2026-11-09", end: "2026-11-15" } });
+    press("Client statement", "onBack");
+    expectScreen("Weekly close", "payouts");
+    expect(fixtures.callbacks["Weekly close"].initialSelection).toEqual({ selectedClient: "client-1" });
+  });
+
+  it("opens from the client on the last closed week, and goes back to the client", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-17T18:00:00Z") });
+    open();
+    press("clients");
+    press("Clients list", "onSelect");
+    press("Client detail", "onOpenStatement");
+    expectScreen("Client statement", "clients");
+    expect(fixtures.callbacks["Client statement"].statement).toMatchObject({
+      clientId: "client-1", clientName: "Client one", period: { start: "2026-11-09", end: "2026-11-15" },
+    });
+    press("Client statement", "onBack");
+    expectScreen("Client detail", "clients");
+    vi.useRealTimers();
+  });
+
+  it("a job opened to be filled in comes back to the statement with what was chosen there", () => {
+    open();
+    press("clients");
+    press("Clients list", "onSelect");
+    press("Client detail", "onOpenStatement");
+    press("Client statement", "onOpenJob");
+    expectScreen("Job detail", "clients");
+    press("Job detail", "onBack");
+    expectScreen("Client statement", "clients");
+    expect(fixtures.callbacks["Client statement"].statement).toMatchObject({ clientId: "client-1", ...fixtures.statementChoices });
+    press("Client statement", "onBack");
+    expectScreen("Client detail", "clients");
   });
 });
 

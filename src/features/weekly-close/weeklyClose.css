@@ -5,7 +5,7 @@
 }
 
 /* ---------- Period: one step back or forward, other dates behind a button, one client ---------- */
-.weekly-close-preview .weekly-close-period {
+.period-page .weekly-close-period {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
@@ -450,6 +450,10 @@
   list-style: none;
 }
 
+.weekly-close-client__statement.button {
+  margin: 0 14px 14px;
+}
+
 /* A service reads like a line of the receipt: what it is, then its amount on the right. */
 .weekly-close-job {
   position: relative;
@@ -573,7 +577,7 @@
 
 /* ---------- From a tablet on, the period fits one row ---------- */
 @media (min-width: 720px) {
-  .weekly-close-preview .weekly-close-period {
+  .period-page .weekly-close-period {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0 14px;
     padding: 10px 16px;
@@ -608,7 +612,7 @@
 
 /* ---------- Laptop on: the account stays beside the clients ---------- */
 @media (min-width: 1100px) {
-  .weekly-close-preview .weekly-close-period {
+  .period-page .weekly-close-period {
     grid-template-columns: auto auto auto minmax(0, 1fr);
   }
 

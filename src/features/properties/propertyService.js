@@ -51,6 +51,15 @@ export async function getPropertySummariesById(ids) {
   });
 }
 
+/** Where the houses of a client statement are: one document-ID batch, without access details. */
+export async function getPropertyAddressesById(ids) {
+  const records = await getServerRecordsById(organizationId, "properties", ids);
+  return records.map((row) => {
+    const { name, clientId, address } = row.data();
+    return { id: row.id, name, clientId, address };
+  });
+}
+
 export async function getPropertiesForClient(clientId, { includeArchived = false } = {}) {
   const snapshot = await withReadDeadline(getServerDocs(serverQuery(
     serverCollection(serverFirestore(), "organizations", organizationId, "properties"),
