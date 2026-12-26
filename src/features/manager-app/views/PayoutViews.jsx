@@ -1,9 +1,10 @@
+import { ClientStatementPage } from "../../billing/ClientStatementPage.jsx";
 import { PayoutDirectory, PayoutReview } from "../../payouts/PayoutViews.jsx";
 import { WeeklyClosePreview } from "../../weekly-close/WeeklyClosePreview.jsx";
 import { formatCreatedAt, formatDate, formatPrice } from "../../../lib/presentation.js";
 import { PullToRefresh } from "../PullToRefresh.jsx";
 
-/** The payout screens of the manager application: weekly close, list and review. */
+/** The money screens of the manager application: weekly close, a client's statement, payout list and review. */
 export function PayoutViews({
   view,
   showPayouts,
@@ -19,6 +20,10 @@ export function PayoutViews({
   showWeeklyClose,
   weeklyCloseSelection,
   openWeeklyCloseJob,
+  openWeeklyCloseStatement,
+  clientStatement,
+  leaveClientStatement,
+  openStatementJob,
   openPayoutJob,
   openPayoutReview,
   attachProof,
@@ -32,7 +37,12 @@ export function PayoutViews({
   return (
     <>
       {view === "weekly-close-preview" && (
-        <WeeklyClosePreview onBack={showPayouts} initialSelection={weeklyCloseSelection} onOpenJob={openWeeklyCloseJob} />
+        <WeeklyClosePreview onBack={showPayouts} initialSelection={weeklyCloseSelection} onOpenJob={openWeeklyCloseJob}
+          onOpenStatement={openWeeklyCloseStatement} />
+      )}
+
+      {view === "client-statement" && clientStatement && (
+        <ClientStatementPage statement={clientStatement} onBack={leaveClientStatement} onOpenJob={openStatementJob} />
       )}
 
       {view === "payout-list" && <PullToRefresh onRefresh={refreshPayouts} isRefreshing={isLoadingPayouts || isRefreshingPayouts} />}

@@ -55,7 +55,7 @@ function ServiceRow({ job, money, language, translate }) {
 }
 
 /** One card per client: the amount to charge first, then the services behind it. */
-export function WeeklyCloseClients({ clients, money, language, translate }) {
+export function WeeklyCloseClients({ clients, money, language, translate, onOpenStatement }) {
   return (
     <section className="weekly-close-clients" aria-labelledby="weekly-close-clients-title">
       <div className="weekly-close-clients__head">
@@ -82,6 +82,11 @@ export function WeeklyCloseClients({ clients, money, language, translate }) {
               </span>
             ))}
           </summary>
+          {client.clientId && (
+            <button className="button button--secondary weekly-close-client__statement" type="button" onClick={() => onOpenStatement(client)}>
+              {translate("clientStatement.open")}
+            </button>
+          )}
           <ul className="weekly-close-services">
             {client.jobs.map((job) => <ServiceRow key={job.id} job={job} money={money} language={language} translate={translate} />)}
           </ul>

@@ -23,6 +23,7 @@ const screenLevels = {
   "cleaner-edit": 2,
   "client-create": 2,
   "client-edit": 2,
+  "client-statement": 2,
   "job-detail": 3,
   "offer-cleaners": 4,
   "checklist-run": 4,

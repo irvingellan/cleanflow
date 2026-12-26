@@ -13,6 +13,7 @@ import { usePayoutsController } from "../payouts/usePayoutsController.js";
 import { startManagerFunctionWarmup } from "../../services/firebase/managerFunctionWarmup.js";
 import { useCleanersController } from "../cleaners/useCleanersController.js";
 import { useClientsController } from "../clients/useClientsController.js";
+import { previousServiceWeek } from "../weekly-close/weeklyCloseModel.js";
 import { useDashboardController } from "../dashboard/useDashboardController.js";
 import { useDevCenterController } from "../dev-center/useDevCenterController.js";
 import { canShowEnvironmentNavigation } from "../../environment.js";
@@ -76,6 +77,8 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const [checklistReview, setChecklistReview] = useState(null);
   const inboxPosition = useRef(null);
   const [weeklyCloseSelection, setWeeklyCloseSelection] = useState(null);
+  // The statement on screen: `{ clientId, clientName, period, origin }` and what was typed in it.
+  const [clientStatement, setClientStatement] = useState(null);
   const devCenterController = useDevCenterController({ view });
   const canManageExcludedRecords = devCenterController.access.authorized;
   const includeArchived = canManageExcludedRecords && showExcludedRecords;
@@ -476,6 +479,35 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("job-detail");
   }
 
+  function openWeeklyCloseStatement(statement, selection) {
+    setWeeklyCloseSelection(selection);
+    setClientStatement({ ...statement, origin: "weekly-close" });
+    setView("client-statement");
+  }
+
+  function openClientStatement() {
+    setClientStatement({ clientId: selectedClient.id, clientName: selectedClient.name, period: previousServiceWeek(), origin: "client" });
+    setView("client-statement");
+  }
+
+  function leaveClientStatement() {
+    if (clientStatement.origin === "client") returnToClientDetail();
+    else setView("weekly-close-preview");
+  }
+
+  function openStatementJob(job, choices) {
+    setClientStatement((statement) => ({ ...statement, ...choices }));
+    setJobDetailInitialFocus(null);
+    setJobDetailOrigin("client-statement");
+    openJobDetail(job);
+    setView("job-detail");
+  }
+
+  function returnToClientStatement() {
+    closeJobDetail();
+    setView("client-statement");
+  }
+
   function openPayoutJob(job) {
     setJobDetailInitialFocus(null);
     setActiveSection("payouts");
@@ -763,7 +795,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   const shellWidth = view === "dashboard" ? "dashboard"
     : view === "job-detail" && jobDetailOrigin === "jobs" ? "workspace"
       : ["job-list", "property-list", "cleaner-list", "client-list", "payout-list", "notification-inbox", "dev-center",
-        "load-time-diagnostics", "weekly-close-preview", "cleaner-agenda", "payout-review", "job-detail", "checklist-run",
+        "load-time-diagnostics", "weekly-close-preview", "client-statement", "cleaner-agenda", "payout-review", "job-detail", "checklist-run",
         "property-detail", "client-detail", "cleaner-detail",
         "property-create", "property-edit", "create-cleaning", "paste-schedule"].includes(view) ? "wide"
         : "standard";
@@ -872,6 +904,10 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           showWeeklyClose={showWeeklyClose}
           weeklyCloseSelection={weeklyCloseSelection}
           openWeeklyCloseJob={openWeeklyCloseJob}
+          openWeeklyCloseStatement={openWeeklyCloseStatement}
+          clientStatement={clientStatement}
+          leaveClientStatement={leaveClientStatement}
+          openStatementJob={openStatementJob}
           openPayoutJob={openPayoutJob}
           openPayoutReview={openPayoutReview}
           attachProof={attachProof}
@@ -1011,6 +1047,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           returnToCleanerDetail={returnToCleanerDetail}
           returnToCleanerAgenda={returnToCleanerAgenda}
           returnToWeeklyClose={returnToWeeklyClose}
+          returnToClientStatement={returnToClientStatement}
           showPayouts={showPayouts}
           showOfferCleaners={showOfferCleaners}
           refreshJobOffers={refreshJobOffers}
@@ -1111,6 +1148,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           openClientProperty={openClientProperty}
           showNewPropertyForClient={showNewPropertyForClient}
           showEditClient={showEditClient}
+          openClientStatement={openClientStatement}
           openClientJob={openClientJob}
           saveClientDataProvenance={saveClientDataProvenance}
           archiveClientRecord={archiveClientRecord}

@@ -92,6 +92,17 @@ describe("ClientDetail upcoming services", () => {
     expect(onViewAllUpcoming).toHaveBeenCalledTimes(1);
   });
 
+  it("prepares the client's statement from the top of the page", () => {
+    const onOpenStatement = vi.fn();
+    render(
+      <TranslationProvider>
+        <ClientDetail client={{ id: "client-1", name: "Client One", active: true }} properties={[]} onBack={vi.fn()} onOpenStatement={onOpenStatement} />
+      </TranslationProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Prepare statement" }));
+    expect(onOpenStatement).toHaveBeenCalledOnce();
+  });
+
   it("does not show View all when the three-item summary is complete", () => {
     renderDetail({ upcomingJobs: upcomingJobs.slice(0, 3), hasMoreUpcoming: false, recentJobs: [] });
 

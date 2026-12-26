@@ -28,6 +28,7 @@ export function ClientViews({
   openClientProperty,
   showNewPropertyForClient,
   showEditClient,
+  openClientStatement,
   openClientJob,
   saveClientDataProvenance,
   archiveClientRecord,
@@ -69,6 +70,7 @@ export function ClientViews({
           onOpenProperty={openClientProperty}
           onCreateProperty={showNewPropertyForClient}
           onEdit={showEditClient}
+          onOpenStatement={openClientStatement}
           onOpenJob={openClientJob}
           onSaveDataProvenance={(dataProvenance) =>
             saveClientDataProvenance(selectedClient, dataProvenance)

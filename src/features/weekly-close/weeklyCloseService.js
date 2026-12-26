@@ -1,5 +1,5 @@
 import { enrichPayoutAgreements } from "../payouts/payoutAgreements.js";
-import { getJobById, getServicePeriodJobs } from "../jobs/jobService.js";
+import { getServerJobById, getServicePeriodJobs } from "../jobs/jobService.js";
 import { getAssignedCleanerIds } from "../jobs/jobCompatibility.js";
 import { getPayoutEvidenceForJobs, isEligibleForLegacyPayout } from "../payouts/payoutService.js";
 import { getClientSummariesById } from "../clients/clientService.js";
@@ -38,7 +38,7 @@ async function readContext(values, read, signal) {
 
 // Job Detail requires the current manager record, not the reconciliation projection.
 export function loadWeeklyCloseJob(id) {
-  return withReadDeadline(getJobById(id, { serverOnly: true }));
+  return getServerJobById(id);
 }
 
 /** Read-only adapter; existing manager rules protect every source collection. */

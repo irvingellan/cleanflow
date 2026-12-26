@@ -1,8 +1,41 @@
 # Billing Statement V0 — design
 
-Status: design + pure model (`src/features/billing/billingStatementModel.js`).
-Nothing is stored, sent or published by this change. Implements the open
-questions of DEC-020, DEC-026 and DEC-028 only as a proposal for the manager.
+Status: the first screen exists (step 2 of the build plan). It is built from the
+records each time it opens: nothing is stored, numbered, sent or marked as paid.
+Everything about issuing, payments and corrections below is still a proposal,
+and answers DEC-020, DEC-026 and DEC-028 only as such.
+
+## What the first screen does
+
+- **Opens** from a client in the Weekly Close, on the dates being closed, and
+  from the client's page, on the last closed week. Back returns to where it was
+  opened.
+- **Shows the sheet the client will read**: the services of each house, a
+  subtotal when a house has more than one, and the total. The amounts follow the
+  Weekly Close rules, and a test keeps the two totals equal. An hourly line uses
+  the rate saved on the Job and the hours the manager approved.
+- **Says what it leaves out.** A completed service with a missing amount, or one
+  already due that nobody completed, is listed with what it misses and opens
+  with one tap. Until then the ways to send are off, unless the manager chooses
+  to continue without them.
+- **A missing address does not hold it.** The house appears by name, and the
+  screen says which ones have no address.
+- **Leaves by the manager's hand**: a WhatsApp message with the text ready, a
+  PDF (the phone's share sheet, or a download on a computer), or copied text.
+  The three and the screen come from one document (`statementDocument.js`), so
+  they cannot disagree. The PDF is written in the browser, without a library.
+- **Language** of the statement is chosen apart from the manager's own. The
+  company's name is remembered on that device only; the note is for that
+  statement only.
+- The client never sees codes, notes, cleaners or what they are paid.
+
+| File in `src/features/billing/` | What it holds |
+| --- | --- |
+| `billingStatementModel.js` | Which services enter, their amounts, and why one stays out |
+| `statementDocument.js` | The words and numbers the client reads, and the message |
+| `statementPdf.js`, `deliverPdf.js` | The PDF, and how it leaves the device |
+| `clientStatementService.js` | The reads, and the company's name on the device |
+| `ClientStatementPage.jsx`, `StatementSheet.jsx` | The screen and the sheet |
 
 ## What the manager does today
 
@@ -31,11 +64,11 @@ the same week as the Weekly Close). It is built from data the app already has.
 | Statement field | Source today | Gap |
 | --- | --- | --- |
 | Services | completed, non-archived Jobs of the client in the period whose Property still belongs to the client | none |
-| Address | `Property.address` | some Properties may have none → "needs review" |
+| Address | `Property.address` | some Properties may have none → only the name is shown |
 | Date | `Job.scheduledDate` | none |
 | Fixed price | `Job.clientPrice` (defaults from `Property.defaultClientPrice`) | missing price → "needs review" |
-| Hourly rate | new `Property.defaultHourlyRate`, copied to `Job.billing.hourlyRateCents` | new field |
-| Hours | new `Job.billing.hours` = start, end, break, **approved by the manager** | new; never inferred from checklist timestamps (DEC-027) |
+| Hourly rate | `Job.billing.hourlyRateCents` | none |
+| Hours | the hours **approved by the manager** on the Job | none; never inferred from checklist timestamps (DEC-027) |
 | Additional fee | new `Job.billing.additionalFees[]` = amount + reason (+ optional report photos) | new |
 
 ### Lifecycle
@@ -43,9 +76,9 @@ the same week as the Weekly Close). It is built from data the app already has.
 `DRAFT → ISSUED → SENT → PAID / PARTIALLY_PAID`, with delivery and payment as
 separate dimensions (DEC-020):
 
-1. **Draft** — built live for a client and period. Lines with a missing price,
-   address, rate or unapproved hours are listed under "Needs review" and block
-   issuing. Nothing missing is shown as zero.
+1. **Draft** (exists) — built live for a client and period. Lines with a missing
+   price, rate or unapproved hours are listed apart and hold the sending.
+   Nothing missing is shown as zero.
 2. **Issued** — the manager reviews and issues. The lines and totals are frozen
    with a number (`CF-2026-0001`). Later price or Property edits never change
    it. Each Job can be on only one issued statement.
@@ -83,8 +116,8 @@ replaces the weekly side spreadsheet without connecting to the platform.
 
 1. Billing fields on Job and Property, editable in Job detail (fee + reason,
    hours approval). Server-validated; only managers write.
-2. Statement draft screen per client and period, reusing the Weekly Close
-   reads (#103) and this model.
+2. Statement draft screen per client and period. **Done**, with the message and
+   the PDF, before any of the server work.
 3. Issue + number + snapshot, in one transaction that also marks each Job as
    billed (no double billing).
 4. Private statement link and print view, reusing the client report link.

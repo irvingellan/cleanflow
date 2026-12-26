@@ -16,7 +16,7 @@ import "./weeklyClose.css";
 const loadDeadlineMs = 15_000;
 
 /** Manager-only reconciliation; no invoice, payment or record-editing controls. */
-export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
+export function WeeklyClosePreview({ onBack, onOpenJob, onOpenStatement, initialSelection }) {
   const { language, translate } = useTranslation();
   const [period, setPeriod] = useState(() => initialSelection?.period || previousServiceWeek());
   const [selectedClient, setSelectedClient] = useState(initialSelection?.selectedClient || "");
@@ -113,7 +113,8 @@ export function WeeklyClosePreview({ onBack, onOpenJob, initialSelection }) {
             {model.clients.length === 0
               ? <StateCard message={t(isPartial ? "emptyPartial" : "empty")} status="status" />
               : <WeeklyCloseClients clients={activeClient ? [activeClient] : model.clients}
-                money={money} language={language} translate={translate} />}
+                money={money} language={language} translate={translate}
+                onOpenStatement={({ clientId, clientName }) => onOpenStatement({ clientId, clientName, period }, { period, selectedClient })} />}
           </div>
         </div>
       </>}

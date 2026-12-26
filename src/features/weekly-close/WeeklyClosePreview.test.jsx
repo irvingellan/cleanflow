@@ -315,6 +315,19 @@ describe("Weekly Close manager preview", () => {
     expect(loadWeeklyClose).toHaveBeenCalledTimes(1);
   });
 
+  it("prepares a client's statement for the dates on screen, only for a client that has a record", async () => {
+    const onOpenStatement = vi.fn();
+    const row = { dataProvenance: "REAL", operationalStatus: "COMPLETED", scheduledDate: "2026-09-22", clientPrice: 100, cleanerPayout: 60, assignedCleanerId: "cleaner", legacyPayoutEligible: true };
+    loadWeeklyClose.mockResolvedValueOnce(buildWeeklyClose({ period: originalPeriod, jobs: [
+      { ...row, id: "a", clientId: "client-a", clientName: "Client A" }, { ...row, id: "b", clientName: "Only a name" },
+    ] }));
+    render(<TranslationProvider><WeeklyClosePreview onBack={vi.fn()} onOpenStatement={onOpenStatement} /></TranslationProvider>);
+    await screen.findByText("Only a name", { selector: "strong" });
+    fireEvent.click(screen.getByRole("button", { name: "Prepare statement", hidden: true }));
+    expect(onOpenStatement).toHaveBeenCalledExactlyOnceWith(
+      { clientId: "client-a", clientName: "Client A", period: originalPeriod }, { period: originalPeriod, selectedClient: "" });
+  });
+
   it("does not call an empty truncated range empty of services", async () => {
     loadWeeklyClose.mockResolvedValueOnce(buildWeeklyClose({
       period: originalPeriod, coverage: { limit: 200, scanned: 200, truncated: true },
