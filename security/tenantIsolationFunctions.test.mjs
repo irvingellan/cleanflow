@@ -30,7 +30,7 @@ const functionsRequire = createRequire(new URL("../functions/src/index.js", impo
 const { getFirestore, Timestamp } = functionsRequire("firebase-admin/firestore");
 const { getStorage } = functionsRequire("firebase-admin/storage");
 const { recordCleanerJobInboxEvents, recordCleanerOfferInboxEvent } = await import("../functions/src/cleanerNotificationEvents.js");
-const { localDateKey } = await import("../functions/src/managerReminders.js");
+const { addCalendarDays, localDateKey } = await import("../functions/src/managerReminders.js");
 const { cleanerInstallationKey } = await import("../functions/src/cleanerPushDelivery.js");
 const admin = getFirestore();
 
@@ -44,11 +44,9 @@ const state = {};
 const covered = new Set();
 function covers(...names) { for (const name of names) covered.add(name); }
 
+/** A day counted from the company's own today. A CI machine runs on UTC, already on the next day in the Pacific evening. */
 function dateKey(days) {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + days);
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+  return addCalendarDays(localDateKey(new Date()), days);
 }
 
 /** Every identifier of one organization. Nothing is shared between organizations. */
