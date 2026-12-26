@@ -88,7 +88,9 @@ export function recordCleanerJobInboxEvents(database, { organizationId, jobId, b
       contextRevision: notificationRevision(current?.checklistContextRevision),
       scheduleRevision: notificationRevision(current?.scheduleRevision),
       ...(automaticAssignmentId ? { automaticAssignmentId } : {}),
-      createdAt: after?.updateTime || before?.readTime,
+      // A deleted record has no update time, and an event's "before" record has no read time:
+      // the inbox then stamps the server's own time.
+      createdAt: after?.updateTime,
       ...(removedService ? { removedService } : {}),
     };
   });

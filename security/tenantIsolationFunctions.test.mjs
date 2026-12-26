@@ -772,8 +772,7 @@ test("scheduled reminders give each organization its own reminder, and a preview
   }
 });
 
-covers("getDevCenterAccess", "getManagerNotificationDiagnostics", "sendDeveloperTestNotification",
-  "reportManagerNotificationHealth", "sendCurrentManagerTestNotification");
+covers("getDevCenterAccess", "getManagerNotificationDiagnostics", "sendDeveloperTestNotification");
 test("developer tools stay pinned to the default organization, whatever the caller's claim says", async () => {
   const developer = (claim, data = {}) => ({
     auth: { uid: "developer", token: { firebase: { sign_in_provider: "password" }, organizationId: claim } }, data,
@@ -790,30 +789,35 @@ test("developer tools stay pinned to the default organization, whatever the call
     // The developer is not a manager of the default organization, so no test notice is sent.
     await expectEnding("sendDeveloperTestNotification", developer(org, { confirm: true, targetRegistrationId: "synthetic" }),
       "permission-denied", `developer with a ${org} claim`);
-
-    // The two manager callables that live with the developer tools: only the default organization's managers.
-    const x = ids(org);
-    const health = {
-      deviceId: x.managerDevice.deviceId, notificationPermission: "granted", serviceWorker: "active", fcmRegistration: "registered",
-      platform: "desktop", browserClass: "chrome", standalone: false,
-    };
-    for (const claim of [org, null, organizations.find((candidate) => candidate !== org)]) {
-      await expectEnding("reportManagerNotificationHealth", managerRequest(org, health, { claim }), "permission-denied", `${org} manager, claim ${claim}`);
-      await expectEnding("sendCurrentManagerTestNotification", managerRequest(org, { deviceId: x.managerDevice.deviceId, confirm: true }, { claim }),
-        "permission-denied", `${org} manager, claim ${claim}`);
-    }
   }
   assert.deepEqual(await everything(), before, "developer tools change nothing for another caller");
+});
 
-  // The default organization's own manager is recognized by both.
-  const d = ids(defaultOrganization);
-  for (const [name, data] of [
-    ["reportManagerNotificationHealth", { deviceId: d.managerDevice.deviceId, notificationPermission: "granted", serviceWorker: "active",
-      fcmRegistration: "registered", platform: "desktop", browserClass: "chrome", standalone: false }],
-    ["sendCurrentManagerTestNotification", { deviceId: d.managerDevice.deviceId, confirm: true }],
-  ]) {
-    const result = await outcome(name, managerRequest(defaultOrganization, data));
-    assert.notEqual(result.code, "permission-denied", `${name} for the default organization's manager: ${describeOutcome(result)}`);
+covers("reportManagerNotificationHealth", "sendCurrentManagerTestNotification");
+test("a manager checks and tests her own phone in her own company, and in no other", async () => {
+  const healthOf = (org) => ({
+    deviceId: ids(org).managerDevice.deviceId, notificationPermission: "granted", serviceWorker: "ready", fcmRegistration: "registered",
+    platform: "macos", browserClass: "chrome", standalone: false,
+  });
+  // Never a registered phone, so no real notice is attempted.
+  const unregistered = { deviceId: "99999999-9999-4999-8999-999999999999", confirm: true };
+
+  const before = await everything();
+  for (const org of organizations) {
+    for (const claim of [null, organizations.find((candidate) => candidate !== org)]) {
+      await expectEnding("reportManagerNotificationHealth", managerRequest(org, healthOf(org), { claim }), "permission-denied", `${org} manager, claim ${claim}`);
+      await expectEnding("sendCurrentManagerTestNotification", managerRequest(org, unregistered, { claim }), "permission-denied", `${org} manager, claim ${claim}`);
+    }
+  }
+  assert.deepEqual(await everything(), before, "a refused call changes nothing");
+
+  for (const org of [defaultOrganization, ...organizations]) {
+    const outside = await everything({ except: org });
+    await expectEnding("sendCurrentManagerTestNotification", managerRequest(org, unregistered), "failed-precondition", `${org} manager, a phone never registered`);
+    assert.deepEqual(await functionsIndex.reportManagerNotificationHealth.run(managerRequest(org, healthOf(org))), { recorded: true });
+    const reports = await admin.collection(`organizations/${org}/managerNotificationDeviceHealth`).get();
+    assert.deepEqual(reports.docs.map((report) => report.data().userId), [ids(org).manager], `${org}: her report is stored in her company`);
+    assert.deepEqual(await everything({ except: org }), outside, `${org}: nothing changes in another company`);
   }
 });
 

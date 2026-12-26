@@ -13,7 +13,7 @@ export function JobPriceFields({ values, onChange, disabled, clientOnly = false,
   function changeMode(event, amountKey) {
     onChange(event);
     if (event.target.value === PRICING_HOURLY && values[event.target.name] !== PRICING_HOURLY) {
-      const value = defaultHourlyRates[amountKey === "clientPrice" ? "client" : "cleaner"];
+      const value = defaultHourlyRates()[amountKey === "clientPrice" ? "client" : "cleaner"];
       onChange({ target: { name: amountKey, value } });
     }
   }
