@@ -26,9 +26,10 @@ import uiRefinement from "./25-ui-refinement.js";
 import calmerScreens from "./26-calmer-screens.js";
 import clientStatement from "./27-client-statement.js";
 import demo from "./28-demo.js";
+import firstSteps from "./29-first-steps.js";
 
 // Order matters: a later part may override a key from an earlier one.
-const parts = [core, checklistsGallery, checklistsEvidence, checklistPreview, checklistPreviewCleaner, common, checklistsNotes, jobsFinancial, jobsEdit, publicOffer, jobsNewService, jobsAssignment, devCenter, notifications, weeklyClose, lifecycle, checklistsDraft, shell, home, offersSpots, accessPhotos, jobArchive, dashboardEarnings, dashboardRound2, uiRefinement, calmerScreens, clientStatement, demo];
+const parts = [core, checklistsGallery, checklistsEvidence, checklistPreview, checklistPreviewCleaner, common, checklistsNotes, jobsFinancial, jobsEdit, publicOffer, jobsNewService, jobsAssignment, devCenter, notifications, weeklyClose, lifecycle, checklistsDraft, shell, home, offersSpots, accessPhotos, jobArchive, dashboardEarnings, dashboardRound2, uiRefinement, calmerScreens, clientStatement, demo, firstSteps];
 
 export const messages = { en: {}, pt: {}, es: {} };
 for (const part of parts) {

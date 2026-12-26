@@ -84,7 +84,6 @@ Below 1400 px wide (where the manager screen would get too narrow) the phone bec
   registered with another company cannot register for a demo cleaner.
 - **Scheduled reminders** (`onSchedule`) do not fire by themselves on the emulators. In a real
   project they would also run for the demo company.
-- **Notification health reporting** is limited to the original company.
 - **Feedback** from the demo company is stored in the demo company and never reaches GitHub.
 - **Phones and installation.** The local app points at `127.0.0.1`, so it opens only on this
   computer. Use a phone-sized browser window or the iOS Simulator.

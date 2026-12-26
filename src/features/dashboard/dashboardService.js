@@ -127,6 +127,21 @@ async function readDashboardPhase(phase, read, { isActive, onPhase }) {
   }
 }
 
+/**
+ * What a company without any job still has to set up; null once it has one.
+ * Only asked when the Home's own reads found no job, so a working company pays nothing.
+ */
+async function firstStepsOf(properties, read, observation) {
+  const { hasJob, hasClient, hasCleaner } = await readDashboardPhase("first_steps",
+    () => reads.getFirstStepRecords(read), observation);
+  if (hasJob) return null;
+  return {
+    client: hasClient,
+    property: properties.some((property) => !property.archivedAt && property.active !== false),
+    cleaner: hasCleaner,
+  };
+}
+
 export async function getOperationalDashboard(observation = {}) {
   const read = reads.createDashboardRead(observation.isActive);
   const now = new Date();
@@ -161,6 +176,9 @@ export async function getOperationalDashboard(observation = {}) {
     property.id,
     property.data(),
   ]));
+  const hasNoJobInView = [openJobsSnapshot, inProgressSnapshot, next48HoursSnapshot, recentlyCompletedSnapshot,
+    weeklyScheduledSnapshot, weeklyCompletedSnapshot].every((snapshot) => snapshot.docs.length === 0);
+  const firstSteps = hasNoJobInView ? await firstStepsOf(Object.values(propertiesById), read, observation) : null;
   const visibleJobs = (snapshot) => filterVisibleActiveJobs(
     snapshot.docs.map(jobFromSnapshot),
     propertiesById,
@@ -228,6 +246,7 @@ export async function getOperationalDashboard(observation = {}) {
   ], read), observation);
 
   return {
+    firstSteps,
     counts: {
       ...visibleDashboardCounts({
         todayJobs,

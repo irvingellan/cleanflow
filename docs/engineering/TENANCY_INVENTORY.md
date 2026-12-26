@@ -133,7 +133,7 @@ They must stay on the default organization. None of them takes an organization f
 | --- | --- |
 | `functions/src/handlers/devCenter.js`: scenario generation, cleanup, diagnostics, developer test notification | pinned; made explicit in P4-S12 |
 | `functions/src/devCenterData.js` | pinned; made explicit in P4-S12 |
-| `functions/src/handlers/devCenter.js`: `reportManagerNotificationHealth`, `sendCurrentManagerTestNotification` | these two are **manager** callables that live in the developer module. Pinned, they refuse a manager of any other company | needs decision (D-2) |
+| `functions/src/handlers/devCenter.js`: `reportManagerNotificationHealth`, `sendCurrentManagerTestNotification` | these two are **manager** callables that live in the developer module. They use the caller's own company | done (D-2) |
 | `functions/src/handlers/managerNotifications.js`: `previewManagerReminder` | developer-only preview; takes the organization from the caller in P4-S12 |
 | `functions/scripts/seedPublicOfferEmulator.js`, `scripts/seed*.js`, `scripts/serviceLifecycleFixtures.mjs` | emulator and seed tooling for the default organization | safe |
 | `scripts/inventoryData.mjs`, `scripts/pilotScorecard.mjs`, `scripts/cleanerPushPilot.mjs`, `scripts/approveCleanerPushPilot.mjs`, `scripts/refactorBaseline.mjs` | operator tooling for the default organization. A second company is not covered by these reports | needs decision (D-3) |
@@ -164,9 +164,8 @@ They must stay on the default organization. None of them takes an organization f
 - **D-1 Reminder time.** Every company gets its reminders at 07:00 and 19:00 in the first
   company's timezone until per-company settings exist. Accept for now, or hold the
   reminder loop until settings exist?
-- **D-2 Two manager callables in the developer module.** Device health reports and the
-  "test this device" notification stay pinned to the default organization under the
-  plan, so a second company's managers are refused there. Nothing leaks, but the feature
-  is missing for them. Move the two to the caller's organization in a follow-up?
+- **D-2 Two manager callables in the developer module.** Done on 2026-12-25: device health
+  reports and the "test this device" notification act in the caller's own company, after
+  the same membership check. The developer tools themselves stay pinned.
 - **D-3 Operator reports.** Inventory, scorecard and push-pilot scripts read the default
   organization only. Add an organization option when a second company starts?

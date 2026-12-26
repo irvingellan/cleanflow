@@ -15,6 +15,15 @@ node scripts/provisionOrganization.mjs create --project "$PROJECT_ID" --org exam
 4. Check the printed project, action and organization. After owner approval, repeat that command with `--apply`. It registers the company name and creation time, merges the selection into the account's custom claims, and grants active manager membership.
 5. Ask the manager to sign out and sign in, then open the intended workspace. A fresh ID token carries the organization selection. The member record authorizes access. An existing manager of the default organization keeps the existing login behavior.
 
+## The company's first day
+
+Until the first job exists, Home shows four steps in the order the app needs them: client,
+property, cleaner and job. A step opens only when it can be finished, because a property belongs
+to a client and a job happens at a property. Creating the first job brings the normal Home back.
+
+The hourly amounts and the service types billed by the hour that the app suggests belong to the
+first company (`src/features/pricing/hourlyDefaults.js`). Another company starts with empty fields.
+
 ## Add, revoke or restore a manager
 
 Preview each command first. Add `--apply` to the same command when authorized.

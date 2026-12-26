@@ -104,6 +104,14 @@ export function getDashboardCore({ today, endDate, weekStartDate, weekEndDate, w
   ]);
 }
 
+/** One record of each kind is enough to know whether a new company already has it. */
+export async function getFirstStepRecords(read) {
+  const [jobs, clients, cleaners] = await Promise.all(["jobs", "clients", "cleaners"].map((name) => (
+    read(query(collection(serverFirestore(), "organizations", currentOrganizationId(), name), limit(1)))
+  )));
+  return { hasJob: jobs.docs.length > 0, hasClient: clients.docs.length > 0, hasCleaner: cleaners.docs.length > 0 };
+}
+
 async function readJobRecords(jobId, subcollection, status, max, read) {
   const records = collection(serverFirestore(), "organizations", currentOrganizationId(), "jobs", jobId, subcollection);
   const snapshot = await read(query(records, where("status", "==", status), limit(max)));
