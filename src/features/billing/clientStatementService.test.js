@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getClientContact } from "../clients/clientService.js";
 import { getClientPeriodJobs } from "../jobs/jobService.js";
 import { getPropertyAddressesById } from "../properties/propertyService.js";
+import { resetCurrentOrganizationId, setCurrentOrganizationId } from "../../services/organization/currentOrganization.js";
 import { loadClientStatement, readStatementCompany, saveStatementCompany } from "./clientStatementService.js";
 
 vi.mock("../clients/clientService.js", () => ({ getClientContact: vi.fn() }));
@@ -70,4 +71,22 @@ it("remembers the company's name on this device, even when the browser refuses t
   const refused = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
   expect(() => saveStatementCompany("Other")).not.toThrow();
   refused.mockRestore();
+});
+
+describe("the name at the top with more than one company on this device", () => {
+  afterEach(resetCurrentOrganizationId);
+
+  it("never shows one company's name on another company's statement", () => {
+    saveStatementCompany("Example Cleaning");
+    setCurrentOrganizationId("second-company");
+    expect(readStatementCompany()).toBe("");
+    saveStatementCompany("Second Cleaning");
+    resetCurrentOrganizationId();
+    expect(readStatementCompany()).toBe("Example Cleaning");
+  });
+
+  it("keeps the name saved before companies were separate", () => {
+    window.localStorage.setItem("cleanflow-statement-company:cleanflow-demo", "Example Cleaning");
+    expect(readStatementCompany()).toBe("Example Cleaning");
+  });
 });

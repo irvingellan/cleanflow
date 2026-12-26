@@ -974,6 +974,22 @@ body {
   }
 }
 
+/* ---------- Demo entry on the sign-in ---------- */
+.cf-demo-login {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  border: 1px solid var(--cf-info-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--cf-info-bg);
+  color: var(--cf-info-text);
+}
+
+.cf-demo-login__title { margin: 0; font-size: var(--cf-text-md, 1rem); }
+.cf-demo-login__intro { margin: 0; }
+.cf-demo-login .button { justify-self: start; }
+
 .cf-nav-item--inbox .cf-nav-item__icon {
   margin-right: 6px;
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { managerOrganizationId } from "../src/services/firebase/config.js";
+import { defaultOrganizationId as managerOrganizationId } from "../src/services/organization/currentOrganization.js";
 import { getE2eFirestore } from "./globalSetup.js";
 import { loginManager } from "./scenarios/support.js";
 

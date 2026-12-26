@@ -3,6 +3,7 @@ node_modules/
 
 # Production builds
 dist/
+dist-demo/
 
 # Environment variables and local overrides
 .env

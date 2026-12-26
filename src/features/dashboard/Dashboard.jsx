@@ -27,6 +27,7 @@ import {
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
+import { FirstSteps } from "./FirstSteps.jsx";
 
 export function Dashboard({
   dashboardData,
@@ -42,6 +43,7 @@ export function Dashboard({
   onShowInbox,
   earnings,
   onOpenEarnings,
+  onFirstStep,
 }) {
   const { language } = useTranslation();
 
@@ -197,23 +199,37 @@ export function Dashboard({
       : item.type === "awaiting" ? "info"
         : item.isUrgent ? "warning" : "neutral";
 
+  const pageHeader = (
+    <header className="cf-page-header">
+      <div className="cf-page-header__text">
+        <h2 id="dashboard-title" className="cf-page-title">
+          {translate("dashboard.title")}
+        </h2>
+        <p className="cf-page-context">
+          <span className="cf-page-context__date">{capitalize(todayLabel)}</span>
+          <span>{translate("dashboard.subtitle")}</span>
+        </p>
+      </div>
+      <button className="button button--small" type="button" aria-busy={isLoading || undefined} onClick={onRefresh}>
+        <Icon name="refresh" size={16} />
+        <span>{translate("dashboard.refresh")}</span>
+      </button>
+    </header>
+  );
+
+  if (dashboardData?.firstSteps) {
+    return (
+      <section className="dashboard cf-home" aria-labelledby="dashboard-title">
+        {pageHeader}
+        {hasError && <LoadError hasLoaded />}
+        <FirstSteps done={dashboardData.firstSteps} onOpen={onFirstStep} />
+      </section>
+    );
+  }
+
   return (
     <section className="dashboard cf-home" aria-labelledby="dashboard-title">
-      <header className="cf-page-header">
-        <div className="cf-page-header__text">
-          <h2 id="dashboard-title" className="cf-page-title">
-            {translate("dashboard.title")}
-          </h2>
-          <p className="cf-page-context">
-            <span className="cf-page-context__date">{capitalize(todayLabel)}</span>
-            <span>{translate("dashboard.subtitle")}</span>
-          </p>
-        </div>
-        <button className="button button--small" type="button" aria-busy={isLoading || undefined} onClick={onRefresh}>
-          <Icon name="refresh" size={16} />
-          <span>{translate("dashboard.refresh")}</span>
-        </button>
-      </header>
+      {pageHeader}
 
       {hasError && <LoadError hasLoaded />}
 

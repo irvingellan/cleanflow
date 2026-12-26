@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
+import { resetCurrentOrganizationId, setCurrentOrganizationId } from "../../services/organization/currentOrganization.js";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
 import { clearDashboardEarningsCache, useDashboardEarnings } from "./useDashboardEarnings.js";
 
@@ -17,6 +18,8 @@ beforeEach(() => {
   localStorage.setItem("cleanflow-language", "en");
   clearDashboardEarningsCache();
 });
+
+afterEach(resetCurrentOrganizationId);
 
 describe("DashboardEarnings", () => {
   it("shows week and month totals; a service without an amount yields the known amount, a partial tag and one note", () => {
@@ -82,6 +85,26 @@ describe("useDashboardEarnings", () => {
 
     await act(async () => { await second.result.current.reload(); });
     expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it("never shows one company's recent earnings to the next company opened in the same tab", async () => {
+    setCurrentOrganizationId("company-one");
+    const loadOne = vi.fn(async (period) => ({ period, overall: overall({ clientCharges: 111 }) }));
+    const first = renderHook(() => useDashboardEarnings({ enabled: true, clock, load: loadOne }));
+    await waitFor(() => expect(first.result.current.status).toBe("ready"));
+    first.unmount();
+
+    setCurrentOrganizationId("company-two");
+    const seen = [];
+    const load = vi.fn(async (period) => ({ period, overall: overall({ clientCharges: 222 }) }));
+    const second = renderHook(() => {
+      const earnings = useDashboardEarnings({ enabled: true, clock, load });
+      if (earnings.week) seen.push(earnings.week.overall.clientCharges);
+      return earnings;
+    });
+    await waitFor(() => expect(second.result.current.status).toBe("ready"));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(new Set(seen)).toEqual(new Set([222]));
   });
 
   it("does not read while Home is closed and reports a failed read", async () => {

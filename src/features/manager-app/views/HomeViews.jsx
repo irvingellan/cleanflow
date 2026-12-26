@@ -26,6 +26,7 @@ export function HomeViews({
   openInboxItemFromHome,
   setView,
   showWeeklyCloseFor,
+  openFirstStep,
 }) {
   const isHome = view === "dashboard";
   // Earnings read only after the dashboard's own read has landed, so the queue
@@ -75,6 +76,7 @@ export function HomeViews({
           onShowInbox={notificationInboxEnabled() ? () => setView("notification-inbox") : null}
           earnings={earnings}
           onOpenEarnings={showWeeklyCloseFor}
+          onFirstStep={openFirstStep}
         />
       )}
     </>

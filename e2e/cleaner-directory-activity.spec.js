@@ -1,6 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { expect, test } from "@playwright/test";
-import { managerOrganizationId } from "../src/services/firebase/config.js";
+import { defaultOrganizationId as managerOrganizationId } from "../src/services/organization/currentOrganization.js";
 import { serviceToday } from "../src/features/weekly-close/weeklyCloseModel.js";
 import { addServiceDays } from "../src/features/cleaners/cleanerDirectoryActivity.js";
 import { getE2eFirestore } from "./globalSetup.js";

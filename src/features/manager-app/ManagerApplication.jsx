@@ -564,6 +564,21 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("client-create");
   }
 
+  /** A new company's Home opens the form of the step it still has to do. */
+  function openFirstStep(step) {
+    if (step === "job") {
+      showNewJob();
+      return;
+    }
+    const [section, showForm] = {
+      client: ["clients", showNewClient],
+      property: ["properties", showNewProperty],
+      cleaner: ["cleaners", showNewCleaner],
+    }[step];
+    setActiveSection(section);
+    showForm();
+  }
+
   function openClient(client) {
     setActiveSection("clients");
     clearProperty();
@@ -937,6 +952,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           openInboxItemFromHome={openInboxItemFromHome}
           setView={setView}
           showWeeklyCloseFor={showWeeklyCloseFor}
+          openFirstStep={openFirstStep}
         />
 
         <PropertyViews

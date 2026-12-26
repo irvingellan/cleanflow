@@ -6,8 +6,8 @@ import { servicePeriod } from "../weekly-close/weeklyCloseModel.js";
 import { payoutTimestamp, recordedShareCents } from "../payouts/payoutReceipt.js";
 import { isAssignmentAwareJob } from "../jobs/jobCompatibility.js";
 import { agendaScheduleKey, buildCleanerAgenda } from "./cleanerAgendaModel.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 
-const organizationId = "cleanflow-demo";
 const batchSize = 30;
 
 async function readByIds(collectionName, values, pick, signal) {
@@ -15,7 +15,7 @@ async function readByIds(collectionName, values, pick, signal) {
   const rows = [];
   for (let offset = 0; offset < ids.length; offset += batchSize) {
     signal?.throwIfAborted();
-    const docs = await getServerRecordsById(organizationId, collectionName, ids.slice(offset, offset + batchSize));
+    const docs = await getServerRecordsById(currentOrganizationId(), collectionName, ids.slice(offset, offset + batchSize));
     rows.push(...docs.map((doc) => ({ id: doc.id, ...pick(doc.data()) })));
   }
   return rows;
@@ -30,6 +30,7 @@ async function readReceiptAmounts(jobs, signal) {
     ({ organizationId, cleanerId, paidAt, status, amount, jobAmountsCents, jobIds }) =>
       ({ organizationId, cleanerId, paidAt, status, amount, jobAmountsCents, jobIds }), signal);
   const byId = new Map(receipts.map(receipt => [receipt.id, receipt]));
+  const organizationId = currentOrganizationId();
   const amounts = new Map();
   for (const { jobId, cleanerId, payoutId, team } of references) {
     const receipt = byId.get(payoutId);
@@ -44,6 +45,7 @@ async function readReceiptAmounts(jobs, signal) {
 /** Read-only. Payment amounts come from linked receipts or the completed service's fixed agreement. */
 export async function loadCleanerAgenda(period, { signal } = {}) {
   const dates = servicePeriod(period);
+  const organizationId = currentOrganizationId();
   const { jobs: original, coverage } = await getServicePeriodJobs(dates, { signal });
   signal?.throwIfAborted();
   const completed = original.filter(job => job.operationalStatus === "COMPLETED" && !job.archivedAt);

@@ -182,7 +182,7 @@ describe("Dashboard cleaner names across Job schemas", () => {
     const { limit } = await import("firebase/firestore/lite");
     const { recentlyCompletedReadLimit } = await import("./dashboardReads.js");
     limit.mockClear();
-    await loadDashboard({ upcoming: [], names: {} });
+    await loadDashboard({ upcoming: [{ id: "job-a" }], names: {} });
     expect(recentlyCompletedReadLimit).toBe(25);
     expect(limit).toHaveBeenCalledTimes(1);
     expect(limit).toHaveBeenCalledWith(25);
@@ -240,5 +240,42 @@ describe("Dashboard cleaner names across Job schemas", () => {
       services.getDocs.mockReset();
       services.readServer.mockReset();
     }
+  });
+});
+
+describe("The first steps of a company without any job", () => {
+  const records = (...items) => ({ docs: items.map(({ id, ...data }) => ({ id, data: () => data })) });
+  const none = records();
+
+  async function load({ properties = none, core = Array(6).fill(none), jobs = none, clients = none, cleaners = none }) {
+    vi.clearAllMocks();
+    services.readServer.mockReset();
+    services.getCleanerNamesById.mockResolvedValue({});
+    services.getOpenJobIssues.mockResolvedValue([]);
+    for (const snapshot of [properties, ...core, jobs, clients, cleaners]) services.readServer.mockResolvedValueOnce(snapshot);
+    return (await getOperationalDashboard()).firstSteps;
+  }
+
+  it("says what is already done", async () => {
+    expect(await load({})).toEqual({ client: false, property: false, cleaner: false });
+    expect(await load({
+      clients: records({ id: "client" }), properties: records({ id: "house" }), cleaners: records({ id: "cleaner" }),
+    })).toEqual({ client: true, property: true, cleaner: true });
+    expect(services.readServer).toHaveBeenCalledTimes(10);
+  });
+
+  it("does not count a property that was archived or turned off", async () => {
+    expect(await load({ properties: records({ id: "old", archivedAt: {} }, { id: "off", active: false }) }))
+      .toMatchObject({ property: false });
+  });
+
+  it("ends with the first job, even one the Home does not show yet", async () => {
+    expect(await load({ jobs: records({ id: "next-month" }) })).toBeNull();
+  });
+
+  it("costs a working company no extra read", async () => {
+    const completed = records({ id: "done", propertyId: "house", operationalStatus: "COMPLETED" });
+    expect(await load({ properties: records({ id: "house" }), core: [none, none, none, completed, none, none] })).toBeNull();
+    expect(services.readServer).toHaveBeenCalledTimes(7);
   });
 });

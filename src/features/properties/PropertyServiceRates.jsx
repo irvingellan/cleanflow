@@ -98,7 +98,7 @@ function RateEditor({ draft, msg, onChange }) {
           <label>{msg("mode")}
             <select value={draft[side].mode} onChange={(event) => update(side, {
               mode: event.target.value,
-              ...(event.target.value === "HOURLY" && draft[side].mode !== "HOURLY" ? { amount: defaultHourlyRates[side] } : {}),
+              ...(event.target.value === "HOURLY" && draft[side].mode !== "HOURLY" ? { amount: defaultHourlyRates()[side] } : {}),
             })}>
               <option value="FIXED">{msg("fixed")}</option><option value="HOURLY">{msg("hourly")}</option>
             </select>

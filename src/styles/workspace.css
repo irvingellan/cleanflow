@@ -400,6 +400,73 @@ button.summary-card {
   color: var(--cf-success-text);
 }
 
+/* ---------- First steps: Home of a company without any job ---------- */
+.first-steps { max-width: 640px; }
+
+.first-steps__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.first-steps__item { border-top: 1px solid var(--cf-divider); }
+
+.first-steps__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  border: 0;
+  padding: 12px 18px;
+  background: transparent;
+  color: var(--cf-text);
+  font: inherit;
+  text-align: left;
+}
+
+button.first-steps__row { cursor: pointer; }
+
+@media (hover: hover) {
+  button.first-steps__row:hover { background: var(--cf-surface-subtle); }
+}
+
+button.first-steps__row:focus-visible { outline-offset: -3px; }
+
+.first-steps__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--cf-border);
+  border-radius: 50%;
+  color: var(--cf-text-secondary);
+  font-weight: 700;
+}
+
+.first-steps__item.is-next .first-steps__mark {
+  border-color: var(--cf-brand);
+  background: var(--cf-brand);
+  color: var(--cf-on-brand);
+}
+
+.first-steps__item.is-done .first-steps__mark { color: var(--cf-success-text); }
+
+.first-steps__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.first-steps__text > span {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.first-steps__item.is-waiting strong { color: var(--cf-text-secondary); }
+
 /* ---------- Decision queue rows ---------- */
 .cf-queue,
 .cf-compact-list {

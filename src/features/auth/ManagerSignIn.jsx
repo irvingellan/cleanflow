@@ -5,6 +5,9 @@ import { keepAboveKeyboard } from "../../components/bringIntoView.js";
 import { LanguageSelector } from "../../components/LanguageSelector.jsx";
 import { ThemeToggle } from "../../components/ThemeToggle.jsx";
 import { requestPasswordReset, signInWithEmail } from "./authService.js";
+import { DemoEntry } from "../demo/DemoAccess.jsx";
+import { demoAccess, isDemoEntryPath } from "../demo/demoAccess.js";
+import { signInAsDemoVisitor } from "../demo/demoVisit.js";
 import { recordManagerAccessDiagnostic } from "./managerAccessDiagnostics.js";
 import { greetingKey, resetErrorKey, signInErrorKey } from "./signInMessages.js";
 import { SignInScene } from "./SignInScene.jsx";
@@ -27,7 +30,7 @@ export function AuthenticationLoading({ status, onRetry }) {
   );
 }
 
-export function ManagerLogin() {
+export function ManagerLogin({ demo = isDemoEntryPath() ? demoAccess() : null }) {
   const { language, setLanguage, translate } = useTranslation();
   const emailField = useRef(null);
   const passwordField = useRef(null);
@@ -135,6 +138,8 @@ export function ManagerLogin() {
         <section className="cf-signin__card" aria-labelledby="login-title">
           <h2 id="login-title">{translate("auth.signIn")}</h2>
           <p className="cf-signin__inside">{translate(greetingKey())} {translate("auth.inside")}</p>
+
+          <DemoEntry access={demo} onEnter={signInAsDemoVisitor} />
 
           <form className="cf-signin__form" noValidate onSubmit={handleSubmit}>
             <div className="cf-signin__field">

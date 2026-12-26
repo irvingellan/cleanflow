@@ -12,6 +12,7 @@ import { collection as serverCollection, getDocs as getServerDocs } from "fireba
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../services/firebase/client.js";
 import { serverFirestore, withReadDeadline } from "../../services/firebase/serverReads.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 import { automaticOfferDisplayStatus, isAutomaticOfferJob } from "./automaticOffers.js";
 import { managerDecisionOf, offerManagerDecisions, requiredCleanerCount, rosterCleanerIds } from "./offerSlots.js";
 import {
@@ -20,7 +21,6 @@ import {
   normalizeJobRecord,
 } from "./jobCompatibility.js";
 
-const organizationId = "cleanflow-demo";
 const publicOfferTokenLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000;
 
 function createPublicOfferToken() {
@@ -39,7 +39,8 @@ async function hashPublicOfferToken(token) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function offerDocument(jobId, cleanerId) {
+// Callers that span an await pass the organization captured when the operation started.
+function offerDocument(jobId, cleanerId, organizationId = currentOrganizationId()) {
   return doc(
     db,
     "organizations",
@@ -51,7 +52,7 @@ function offerDocument(jobId, cleanerId) {
   );
 }
 
-function jobDocument(jobId) {
+function jobDocument(jobId, organizationId = currentOrganizationId()) {
   return doc(db, "organizations", organizationId, "jobs", jobId);
 }
 
@@ -73,7 +74,7 @@ function canCreatePublicOfferLinkForJob(job) {
 // channel (seen on iPhone Safari) could hold the screen for 30 s or more.
 export async function getJobOffers(jobId) {
   const snapshot = await withReadDeadline(getServerDocs(
-    serverCollection(serverFirestore(), "organizations", organizationId, "jobs", jobId, "offers"),
+    serverCollection(serverFirestore(), "organizations", currentOrganizationId(), "jobs", jobId, "offers"),
   ));
 
   return snapshot.docs.map((offerDocumentSnapshot) => ({
@@ -104,7 +105,8 @@ export async function respondToJobOffer({ jobId, cleanerId, status }) {
 export async function createJobOffers({
   jobId, cleaners, automatic = false, offeredCompensation, offeredFirstSlotExtraCents, offeredPay,
 }) {
-  const reference = jobDocument(jobId);
+  const organizationId = currentOrganizationId();
+  const reference = jobDocument(jobId, organizationId);
 
   if (automatic) {
     const createAutomaticOffers = httpsCallable(functions, "createAutomaticJobOffers");
@@ -143,7 +145,7 @@ export async function createJobOffers({
     const price = quote.offeredCompensation === null && !job.pay ? {} : quote;
     // A second manager or a retry must never replace a recipient's existing offer.
     const teamInvitation = isAssignmentAwareJob(job) && (cleaners.length > 1 || requiredCleanerCount(job) > 1);
-    const recipients = cleaners.map(cleaner => ({ cleaner, ref: offerDocument(jobId, cleaner.id) }));
+    const recipients = cleaners.map(cleaner => ({ cleaner, ref: offerDocument(jobId, cleaner.id, organizationId) }));
     const priorOffers = await Promise.all(recipients.map(({ ref }) => transaction.get(ref)));
     if (priorOffers.some(offer => offer.exists())) {
       throw new Error("A selected cleaner already has an offer. Refresh the Job before sending.");
@@ -185,11 +187,17 @@ export async function createPublicOfferLink({ jobId, cleanerId, offeredCompensat
     throw error;
   }
 
+  // A sign-out and sign-in in the same tab can select another company while this awaits.
+  const organizationId = currentOrganizationId();
+  const assertOriginalCompany = () => {
+    if (currentOrganizationId() !== organizationId) throw offerDecisionError("organization-changed", "The active company changed.");
+  };
+  const jobReference = jobDocument(jobId, organizationId);
+  const offerReference = offerDocument(jobId, cleanerId, organizationId);
   const token = createPublicOfferToken();
   const tokenHash = await hashPublicOfferToken(token);
+  assertOriginalCompany();
   const legacyExpiresAtMs = Date.now() + publicOfferTokenLifetimeMilliseconds;
-  const jobReference = jobDocument(jobId);
-  const offerReference = offerDocument(jobId, cleanerId);
 
   const result = await runTransaction(db, async (transaction) => {
     const [jobSnapshot, offerSnapshot] = await Promise.all([
@@ -218,6 +226,7 @@ export async function createPublicOfferLink({ jobId, cleanerId, offeredCompensat
     const firstPrice = !automatic && !offer.offeredPay && !Object.hasOwn(offer, "offeredCompensation")
       ? { offeredCompensation } : {};
     const terms = storedOfferPay({ ...offer, ...firstPrice });
+    assertOriginalCompany();
     const expiresAtMs = automatic ? offer.publicOfferExpiresAt.toMillis() : legacyExpiresAtMs;
     transaction.update(offerReference, {
       publicOfferTokenHash: tokenHash,
@@ -229,6 +238,7 @@ export async function createPublicOfferLink({ jobId, cleanerId, offeredCompensat
     return { expiresAtMs, ...terms };
   });
 
+  assertOriginalCompany();
   return {
     url: new URL(`/offer/${token}`, window.location.origin).toString(),
     ...result,

@@ -116,6 +116,8 @@ test("candidate declarations produce explicit20 in actual CLI JSON and update ma
     "setJobCleanerSpots",
     "setMyUnavailability",
     "setReportPhotoVisibility",
+    "startDemoCleanerSession",
+    "startDemoVisit",
     "submitChecklistRunForReview",
     "submitFeedback",
     "syncCleanerAgendaOnAssignmentWrite",

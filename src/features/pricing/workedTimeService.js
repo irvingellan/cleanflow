@@ -1,7 +1,7 @@
 import { collection, onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../services/firebase/client.js";
-import { managerOrganizationId } from "../../services/firebase/config.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 
 export async function approveWorkedTime(jobId, assignmentId, minutes) {
   const { data } = await httpsCallable(functions, "approveWorkedTime", { timeout: 15_000 })({ jobId, assignmentId, minutes });
@@ -24,7 +24,7 @@ export async function removeWorkedTimeApproval(jobId, assignmentId) {
  * the hours the cleaner reported.
  */
 export function subscribeToJobWorkActivity(jobId, onChange, onError) {
-  const reference = collection(db, "organizations", managerOrganizationId, "jobs", jobId, "workActivity");
+  const reference = collection(db, "organizations", currentOrganizationId(), "jobs", jobId, "workActivity");
   // Only server answers: an offline, empty cache must not read as "no activity".
   return onSnapshot(reference, { includeMetadataChanges: true }, snapshot => {
     if (!snapshot.metadata.fromCache) onChange(Object.fromEntries(snapshot.docs.map(record => [record.id, record.data()])));

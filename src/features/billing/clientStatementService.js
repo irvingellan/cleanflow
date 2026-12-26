@@ -1,4 +1,5 @@
 import { withReadDeadline } from "../../services/firebase/serverReads.js";
+import { currentOrganizationId } from "../../services/organization/currentOrganization.js";
 import { getClientContact } from "../clients/clientService.js";
 import { getClientPeriodJobs } from "../jobs/jobService.js";
 import { getPropertyAddressesById } from "../properties/propertyService.js";
@@ -6,7 +7,7 @@ import { serviceToday } from "../weekly-close/weeklyCloseModel.js";
 import { buildStatementDraft } from "./billingStatementModel.js";
 
 const propertiesPerRead = 30;
-const companyKey = "cleanflow-statement-company:cleanflow-demo";
+const companyKey = () => `cleanflow-statement-company:${currentOrganizationId()}`;
 
 async function propertiesOf(jobs) {
   const ids = [...new Set(jobs.map((job) => job.propertyId).filter((id) => typeof id === "string" && id && !id.includes("/")))];
@@ -37,11 +38,11 @@ async function readStatement({ clientId, clientName }, period) {
 
 /** The company's name at the top of the statement, kept only on this device. */
 export function readStatementCompany() {
-  try { return window.localStorage.getItem(companyKey) ?? ""; }
+  try { return window.localStorage.getItem(companyKey()) ?? ""; }
   catch { return ""; }
 }
 
 export function saveStatementCompany(name) {
-  try { window.localStorage.setItem(companyKey, name); }
+  try { window.localStorage.setItem(companyKey(), name); }
   catch { /* A private window: the name lasts while the screen is open. */ }
 }

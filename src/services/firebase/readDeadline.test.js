@@ -41,6 +41,8 @@ import { getAllCleaners, getCleanerContactsById, getCleaners } from "../../featu
 import { getCleanerHubAccess } from "../../features/cleaners/cleanerHubAccessService.js";
 import { getRecentPayouts, getUnpaidCompletedJobs } from "../../features/payouts/payoutService.js";
 import { getManagerOperationEvents, getManagerPageLoadEvents } from "../../features/telemetry/managerPageLoadDiagnosticsService.js";
+import { getPropertyAddressesById } from "../../features/properties/propertyService.js";
+import { resetCurrentOrganizationId, setCurrentOrganizationId } from "../organization/currentOrganization.js";
 import { withReadDeadline } from "./serverReads.js";
 
 const reads = [
@@ -67,6 +69,28 @@ const reads = [
   ["page load diagnostics", () => getManagerPageLoadEvents()],
   ["operation diagnostics", () => getManagerOperationEvents()],
 ];
+
+const pathOf = (request) => request.path ?? pathOf(request.target);
+
+describe("manager screen reads stay inside the company in use", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    setCurrentOrganizationId("second-company");
+  });
+  afterEach(() => {
+    resetCurrentOrganizationId();
+    vi.useRealTimers();
+  });
+
+  it.each([...reads, ["houses of the client statement", () => getPropertyAddressesById(["property-1"])]])("%s", async (_screen, read) => {
+    read().catch(() => {});
+    await vi.advanceTimersByTimeAsync(15_000);
+    const paths = [...lite.getDocs.mock.calls, ...lite.getDoc.mock.calls].map(([request]) => pathOf(request));
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.filter((path) => !path.startsWith("organizations/second-company/"))).toEqual([]);
+  });
+});
 
 describe("manager screen reads have a deadline", () => {
   beforeEach(() => vi.useFakeTimers());
