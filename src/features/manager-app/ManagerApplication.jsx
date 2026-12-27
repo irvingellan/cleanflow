@@ -339,6 +339,13 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
     setView("property-create");
   }
 
+  function showPasteProperties() {
+    setPropertyDetailOrigin("properties");
+    clearProperty();
+    clearClient();
+    setView("paste-properties");
+  }
+
   function showDashboard() {
     setActiveSection("dashboard");
     clearProperty();
@@ -797,7 +804,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       : ["job-list", "property-list", "cleaner-list", "client-list", "payout-list", "notification-inbox", "dev-center",
         "load-time-diagnostics", "weekly-close-preview", "client-statement", "cleaner-agenda", "payout-review", "job-detail", "checklist-run",
         "property-detail", "client-detail", "cleaner-detail",
-        "property-create", "property-edit", "create-cleaning", "paste-schedule"].includes(view) ? "wide"
+        "property-create", "property-edit", "paste-properties", "create-cleaning", "paste-schedule"].includes(view) ? "wide"
         : "standard";
   const level = screenLevel(view);
   const openRecord = level === 0 ? null
@@ -949,6 +956,9 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           recordServices={recordServices}
           openProperty={openProperty}
           showNewProperty={showNewProperty}
+          showPasteProperties={showPasteProperties}
+          saveClient={saveClient}
+          archiveClientRecord={archiveClientRecord}
           canManageExcludedRecords={canManageExcludedRecords}
           showExcludedRecords={showExcludedRecords}
           setShowExcludedRecords={setShowExcludedRecords}

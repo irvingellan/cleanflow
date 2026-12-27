@@ -41,6 +41,16 @@ describe("PropertyDirectory search", () => {
     expect(onSelect).toHaveBeenCalledWith(properties[1]);
   });
 
+  it("leads to a pasted list, also before the first property", async () => {
+    const onPasteList = vi.fn();
+    const directory = (list) => <TranslationProvider><PropertyDirectory properties={list} isLoading={false} hasError={false} onSelect={vi.fn()} onCreate={vi.fn()} onPasteList={onPasteList} /></TranslationProvider>;
+    const { rerender } = render(directory([]));
+    await userEvent.click(screen.getByRole("button", { name: "Paste list" }));
+    rerender(directory(properties));
+    await userEvent.click(screen.getByRole("button", { name: "Paste list" }));
+    expect(onPasteList).toHaveBeenCalledTimes(2);
+  });
+
   it("shows a local no-results message without mutating Properties", async () => {
     render(
       <TranslationProvider>

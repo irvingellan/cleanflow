@@ -1,5 +1,15 @@
 # CleanFlow — Current State
 
+## 2026-12-26 — Paste a list of properties · review candidate
+
+A manager can paste a list and register its Properties and new Clients together, after
+reviewing them. Behavior: [Pasting a list of properties](WORKFLOWS.md#pasting-a-list-of-properties).
+Code: `src/features/property-paste/`; the card with the pasted text is shared with
+`src/features/schedule-paste/`. Frontend only: no Function, Rule, index or stored field changed,
+and the records are saved by the existing `createClient` and `createProperty`. Verified with unit
+tests and the synthetic harness (`e2e/pilot-feedback/paste-properties.spec.js`) in Chromium and
+Playwright WebKit. Not verified on a physical device or with a company's real list.
+
 ## 2026-12-23 — Paste schedule · review candidate
 
 A manager can paste a message, a copied table or notes and create the services found in it,

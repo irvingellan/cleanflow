@@ -1,0 +1,137 @@
+/* The pasted list of properties shares the cards of the pasted schedule. Here are the columns and the question about the client. */
+
+.paste-row__address {
+  color: var(--cf-text-secondary);
+}
+
+.paste-row__client {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px;
+  align-items: start;
+}
+
+.paste-row__client .cf-icon {
+  margin-top: 3px;
+  color: var(--cf-text-secondary);
+}
+
+.paste-row__new {
+  color: var(--cf-brand-text);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.property-columns summary {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-right: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.property-columns summary::-webkit-details-marker {
+  display: none;
+}
+
+.property-columns summary span {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.property-columns summary .cf-icon {
+  position: absolute;
+  top: calc(50% - 9px);
+  right: 0;
+  color: var(--cf-text-secondary);
+}
+
+.property-columns[open] summary .cf-icon {
+  transform: rotate(180deg);
+}
+
+.property-columns > p {
+  margin-top: 12px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.property-columns ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The choice goes under the title of the column when both do not fit. */
+.property-columns li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  border-top: 1px solid var(--cf-divider);
+  padding: 10px 0;
+}
+
+.property-columns li:last-child {
+  padding-bottom: 0;
+}
+
+.property-columns__name {
+  flex: 1 1 100px;
+  display: grid;
+  min-width: 0;
+}
+
+.property-columns li select {
+  flex: 0 1 220px;
+}
+
+.property-columns__name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-columns__name span {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.property-owner {
+  display: grid;
+  gap: 12px;
+}
+
+.property-owner label {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.property-columns select,
+.property-owner :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.property-owner .button {
+  justify-self: start;
+}
+
+.property-owner--set {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+@media (max-width: 719px) {
+  .property-owner:not(.property-owner--set) > .button {
+    justify-self: stretch;
+  }
+}

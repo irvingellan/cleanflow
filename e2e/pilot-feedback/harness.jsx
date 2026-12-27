@@ -10,8 +10,11 @@ import { ChecklistRunDetail } from "../../src/features/checklists/ChecklistRunDe
 import { JobsPage, createJobListFilters } from "../../src/features/jobs/JobsPage.jsx";
 import { PasteSchedulePage } from "../../src/features/schedule-paste/PasteSchedulePage.jsx";
 import { houses } from "../../src/features/schedule-paste/scheduleFixtures.js";
+import { PastePropertiesPage } from "../../src/features/property-paste/PastePropertiesPage.jsx";
+import { usePastedProperties } from "../../src/features/property-paste/usePastedProperties.js";
 import { TranslationProvider } from "../../src/i18n/translations.js";
 import { hubEntries, managerCleaners, managerScenarios, submittedEntry } from "./fixtures.js";
+import { addClient, addProperty, archiveClient, archiveProperty } from "./syntheticDirectoryApi.js";
 import "../../src/index.css";
 import "../../src/styles/formPage.css";
 
@@ -144,7 +147,19 @@ function PasteSchedule() {
     : <PasteSchedulePage properties={houses} actorUid="synthetic-manager" draft={draft} onBack={noop} onOpenJob={setOpenJob} />}</section></main>;
 }
 
+const registered = [{ id: "loft", name: "Harbor Loft", address: "123 Main St, San Diego", clientId: "harbor", clientName: "Harbor Rentals" }];
+function PasteProperties() {
+  const [properties, setProperties] = useState(registered);
+  const list = usePastedProperties({
+    isOpen: true, properties, onSaveClient: addClient, onArchiveClient: archiveClient,
+    onSaveProperty: async (input) => { const property = await addProperty(input); setProperties((current) => [...current, property]); return property; },
+    onArchiveProperty: async (property) => { await archiveProperty(property); setProperties((current) => current.filter(({ id }) => id !== property.id)); },
+  });
+  return <main className="app-shell"><section className="foundation"><PastePropertiesPage list={list} hasProperties onBack={noop} /></section></main>;
+}
+
 function App() {
+  if (screen === "paste-properties") return <><Strip /><PasteProperties /></>;
   if (screen === "paste") return <><Strip /><PasteSchedule /></>;
   if (screen === "checklist-manager") return <><Strip /><ChecklistManager /></>;
   if (screen === "services") return <><Strip /><Services /></>;
