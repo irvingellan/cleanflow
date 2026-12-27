@@ -251,7 +251,7 @@ export function hubMoney(amount, lang, withHoursNote = false) {
     return withHoursNote ? `${rate}\n${hubTranslate(lang, "hb.offer.reportHours")}` : rate;
   }
   if (typeof amount !== "number" || !Number.isFinite(amount)) return null;
-  return formatPrice(amount).replace(".00", "");
+  return formatPrice(amount);
 }
 
 export function detectHubLanguage(preferred) {
