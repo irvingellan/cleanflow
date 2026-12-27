@@ -48,6 +48,31 @@ The reading rules are code, not an AI model: the same text always gives the same
 and nothing leaves the device. They can misread a message, so the review is the control.
 It does not assign cleaners, move or cancel existing Jobs, or create houses.
 
+## Services that repeat
+
+**CURRENT** — a manager can create every service of a client that comes back each week,
+every two, three or four weeks, or once a month, up to 60 services at a time.
+
+1. In the new-service form she chooses how often and until when. The days are listed, and
+   a tap takes one out. A day on which the house already has a service starts out. All of
+   them are created in one transaction, or none is. The guest name goes only on the first.
+2. Each one is an ordinary Job: moving, changing or deleting one leaves the others alone.
+   "Every four weeks" is 13 services a year and "once a month" is 12 ("the 1st Friday"),
+   so both exist.
+3. The page of any of its services has a "Repeats" section. There she can put the same
+   cleaner on the next ones, create more dates, or stop. A service that does not repeat
+   can start a repetition there, and serves as the model for the new ones.
+4. The same cleaner joins the next services through `assignCleanerToRepeat`, all or none.
+   Her days off start out, and a day on which she has another service says so. She gets
+   one notice ("7 services confirmed"), not seven, and one when they are cancelled together.
+5. Stopping archives the next services, with one reason, except the ones the manager
+   takes out. It can also just end, and leave its services as they are.
+6. A repetition that ends within two weeks, or ended up to two weeks ago, shows on Home
+   and in that section, so a client is not forgotten when the dates run out.
+
+It does not create services by itself, change the time or the price of the next ones, or
+replace a cleaner across the repetition.
+
 ## Offer → interest → Assignment
 
 **CURRENT:** a manager creates a Job, selects multiple cleaners, and creates

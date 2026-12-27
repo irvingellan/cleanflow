@@ -127,6 +127,14 @@ Conceptual fields include:
   Checklist Run when created. See [Service types V1](SERVICE_TYPES_V1.md);
 - scheduled date/time, timezone, monotonic `scheduleRevision`, and Job-scoped
   schedule audit history;
+- optional `repeat`: which repetition the Job belongs to (`seriesId`, the id of its first
+  Job) and the rule (`frequency`, `weekdays`, and `weekOfMonth` when monthly). The last
+  Job created also holds `endsOn`, which is how the manager is reminded in time. There
+  is no parent record: each Job stays independent. See
+  [Services that repeat](WORKFLOWS.md#services-that-repeat);
+- optional `noticeGroup`: written with every Job that one manager action changes, so a
+  cleaner gets one Inbox notice for all of them (`counts.{cleanerId}` is how many Jobs
+  the notice is about, and 0 where another Job tells her);
 - `checklistContextRevision`: a monotonic cleaner-capability invalidation value;
 - overall operational status;
 - Job-effective instructions, checklist/evidence references, and notes;
