@@ -18,6 +18,7 @@ import { useRepeatSeries } from "./useRepeatSeries.js";
 import "./repeatingServices.css";
 
 const nextShown = 3;
+const startHere = (node) => node?.closest("details").scrollIntoView?.({ block: "start" });
 
 function NextServices({ jobs, onOpenJob }) {
   const { language } = useTranslation();
@@ -42,8 +43,9 @@ function NextServices({ jobs, onOpenJob }) {
 /**
  * The repetition of a service, on its page: how far it goes, what comes next, and what can be done with the next ones.
  * It opens by itself only to ask something: a cleaner for the next ones, or more dates near the end.
+ * `isRequested`: Home sent her here for more dates.
  */
-export function JobRepeatSection({ job, cleaners, currentUid, onOpenJob, onChange }) {
+export function JobRepeatSection({ job, cleaners, currentUid, isRequested = false, onOpenJob, onChange }) {
   const { language, translate } = useTranslation();
   const t = (key, values) => repeatMessage(language, key, values);
   const [panel, setPanel] = useState(null); // "more", "stop" or a cleaner's id
@@ -76,8 +78,8 @@ export function JobRepeatSection({ job, cleaners, currentUid, onOpenJob, onChang
 
   return (
     <JobDetailSection jobId={job.id} title={t("title")} detail={rule ? repeatLabel(rule, language) : t("never")}
-      isOpen={Boolean(ending || lacking.length || isUsed)}>
-      <div className="repeat-section">
+      isOpen={Boolean(ending || lacking.length || isUsed || isRequested)}>
+      <div className="repeat-section" ref={isRequested && series ? startHere : undefined}>
         {notice && <p className="form-success" role="status">{notice}</p>}
         {!rule && !notice && <RepeatMore job={job} onDone={finish} onStale={reload} />}
         {rule && !series && !hasError && <p role="status">{t("loading")}</p>}

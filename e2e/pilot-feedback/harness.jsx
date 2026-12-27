@@ -11,7 +11,9 @@ import { JobsPage, createJobListFilters } from "../../src/features/jobs/JobsPage
 import { PasteSchedulePage } from "../../src/features/schedule-paste/PasteSchedulePage.jsx";
 import { houses } from "../../src/features/schedule-paste/scheduleFixtures.js";
 import { CreateCleaningForm } from "../../src/features/jobs/JobForm.jsx";
-import { TranslationProvider } from "../../src/i18n/translations.js";
+import { Dashboard } from "../../src/features/dashboard/Dashboard.jsx";
+import { useEndingRepeats } from "../../src/features/repeating-services/useEndingRepeats.js";
+import { TranslationProvider, useTranslation } from "../../src/i18n/translations.js";
 import { repeatCleaners, repeatHouse } from "./repeatFixtures.js";
 import { hubEntries, managerCleaners, managerScenarios, submittedEntry } from "./fixtures.js";
 import "../../src/index.css";
@@ -19,8 +21,8 @@ import "../../src/styles/formPage.css";
 
 const params = new URLSearchParams(location.search);
 const screen = params.get("screen") || "manager";
-if (["new-service", "repeating-service"].includes(screen)) (await import("./appStyles.js")).lazyStylesLast();
 const scenario = params.get("scenario") || "one";
+if (["new-service", "repeating-service", "repeating-home"].includes(screen) || scenario === "several") (await import("./appStyles.js")).lazyStylesLast();
 const lang = params.get("lang") || "pt";
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 try {
@@ -79,7 +81,8 @@ function hubService() {
   };
 }
 const inboxItems = [
-  { id: "synthetic-job-notice", type: "ASSIGNED", read: false, openable: true, serviceLabel: "Casa Jasmim (exemplo)", createdAtMs: Date.now() },
+  { id: "synthetic-job-notice", type: "ASSIGNED", read: false, openable: true, serviceLabel: "Casa Jasmim (exemplo)", createdAtMs: Date.now(),
+    ...(scenario === "several" && { serviceCount: 7 }) },
   { id: "synthetic-offer-notice", type: "NEW_OFFER", read: false, openable: true, serviceLabel: "Casa Bromélia (exemplo)", createdAtMs: Date.now() - 60_000 },
 ];
 const inboxService = {
@@ -155,9 +158,9 @@ function NewService() {
 }
 
 /** The page of one service of the in-memory schedule: `scenario` is the service it opens. */
-function RepeatingService() {
+function RepeatingService({ first = scenario, initialFocus = null, onBack = noop }) {
   const find = (id) => ({ ...globalThis.__syntheticRepeat.find((job) => job.id === id) });
-  const [job, setJob] = useState(() => find(scenario));
+  const [job, setJob] = useState(() => find(first));
   const [isBack, setIsBack] = useState(false);
   const assignments = job.assignedCleanerIds.map((cleanerId) => ({ id: `on-${job.id}-${cleanerId}`, cleanerId, isActive: true, source: "MANAGER_DIRECT" }));
   const assign = async (cleanerId) => {
@@ -170,14 +173,25 @@ function RepeatingService() {
   if (isBack) return <main className="app-shell"><section className="foundation"><h2>Lista de serviços</h2></section></main>;
   return <main className="app-shell"><section className="foundation"><JobDetail job={job} property={repeatHouse} knownCleaners={repeatCleaners} availableCleaners={repeatCleaners}
     offers={[]} assignments={assignments} issues={[]} checklistRun={null} checklistCapability={{ state: "NONE" }} currentUid="synthetic-manager"
-    onBack={noop} onOfferToCleaners={noop} onRefreshOffers={noop} onRefreshIssues={noop} onRefreshChecklistRun={noop} onCreateChecklistRun={noop} onOpenChecklistRun={noop}
+    initialFocus={initialFocus} onBack={onBack} onOfferToCleaners={noop} onRefreshOffers={noop} onRefreshIssues={noop} onRefreshChecklistRun={noop} onCreateChecklistRun={noop} onOpenChecklistRun={noop}
     onRefreshChecklistCapability={noop} onIssueChecklistCapability={noop} onRevokeChecklistCapability={noop} onCreatePublicOfferLink={noop}
     onAssignCleaner={noop} onAssignCleanerDirectly={assign} onRemoveAssignment={noop} onReplaceAssignment={noop} onStartCleaning={noop} onCompleteCleaning={noop}
     onUpdatePrices={noop} onUpdateDetails={noop} onUpdateSchedule={noop} onSaveDataProvenance={noop} onArchive={noop} onRestore={noop}
     onOpenJob={({ id }) => setJob(find(id))} onRepeatChange={follow} /></section></main>;
 }
 
+/** Home with the repetitions of the same schedule that run out of dates. */
+function RepeatingHome() {
+  const { translate } = useTranslation();
+  const [open, setOpen] = useState(null);
+  const { services } = useEndingRepeats({ enabled: !open });
+  if (open) return <RepeatingService first={open.id} initialFocus={open.focus} onBack={() => setOpen(null)} />;
+  return <main className="app-shell"><section className="foundation"><Dashboard dashboardData={{ counts: {}, attentionJobs: [] }} isLoading={false} hasError={false} translate={translate}
+    endingRepeats={services} onOpenJob={({ id }, focus) => setOpen({ id, focus })} onRefresh={noop} onShowJobs={noop} onShowJobsWithFilter={noop} /></section></main>;
+}
+
 function App() {
+  if (screen === "repeating-home") return <><Strip /><RepeatingHome /></>;
   if (screen === "repeating-service") return <><Strip /><RepeatingService /></>;
   if (screen === "new-service") return <><Strip /><NewService /></>;
   if (screen === "paste") return <><Strip /><PasteSchedule /></>;

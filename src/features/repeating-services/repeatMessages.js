@@ -1,3 +1,5 @@
+import { normalizeRepeat } from "./repeatDates.js";
+
 const messages = {
   en: {
     repeat: "Repeat", never: "Does not repeat",
@@ -53,6 +55,9 @@ const messages = {
     stopDone: "Repetition stopped. {count} jobs deleted.", stopDoneOne: "Repetition stopped. 1 job deleted.", stopDoneNone: "Repetition stopped. No job was deleted.",
     stopChanged: "One of these jobs changed meanwhile. Nothing was deleted. Check the days and try again.",
     stopError: "It could not be confirmed. Check the jobs and try again.",
+    houseRepeats: "Repeats: {rule}",
+    homeTitle: "Repetitions ending", homeHint: "Create more dates so no client is left out.",
+    homeEnds: "Ends on {date}", homeEnded: "Ended on {date}",
     deleteOnlyThis: "This job repeats and only this one will be deleted. To delete the next ones too, use “Stop repeating” under Repeats.",
   },
   pt: {
@@ -109,6 +114,9 @@ const messages = {
     stopDone: "Repetição encerrada. {count} serviços excluídos.", stopDoneOne: "Repetição encerrada. 1 serviço excluído.", stopDoneNone: "Repetição encerrada. Nenhum serviço foi excluído.",
     stopChanged: "Um destes serviços mudou enquanto isso. Nada foi excluído. Confira os dias e tente de novo.",
     stopError: "Não deu para confirmar. Confira os serviços e tente de novo.",
+    houseRepeats: "Repetição: {rule}",
+    homeTitle: "Repetições terminando", homeHint: "Crie mais datas para nenhum cliente ficar de fora.",
+    homeEnds: "Termina em {date}", homeEnded: "Terminou em {date}",
     deleteOnlyThis: "Este serviço se repete e só ele será excluído. Para excluir também os próximos, use “Parar de repetir”, em Repetição.",
   },
   es: {
@@ -165,6 +173,9 @@ const messages = {
     stopDone: "Repetición terminada. {count} servicios eliminados.", stopDoneOne: "Repetición terminada. 1 servicio eliminado.", stopDoneNone: "Repetición terminada. No se eliminó ningún servicio.",
     stopChanged: "Uno de estos servicios cambió mientras tanto. No se eliminó nada. Revisa los días e inténtalo de nuevo.",
     stopError: "No se pudo confirmar. Revisa los servicios e inténtalo de nuevo.",
+    houseRepeats: "Repetición: {rule}",
+    homeTitle: "Repeticiones por terminar", homeHint: "Crea más fechas para que ningún cliente quede fuera.",
+    homeEnds: "Termina el {date}", homeEnded: "Terminó el {date}",
     deleteOnlyThis: "Este servicio se repite y solo este se eliminará. Para eliminar también los próximos, usa “Dejar de repetir”, en Repetición.",
   },
 };
@@ -227,4 +238,13 @@ export function monthTitle(date, today, language) {
     month: "long", timeZone: "UTC", ...(date.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }),
   }).format(new Date(`${date}T00:00:00Z`));
   return title.charAt(0).toLocaleUpperCase(localeOf(language)) + title.slice(1);
+}
+
+/** One line for each repetition among these services: "Repetição: toda terça-feira". */
+export function repeatLines(jobs, language) {
+  const rules = new Map(jobs.map((job) => normalizeRepeat(job.repeat)).filter(Boolean).map((rule) => [rule.seriesId, rule]));
+  return [...rules.values()].map((rule) => {
+    const label = repeatLabel(rule, language);
+    return repeatMessage(language, "houseRepeats", { rule: label.charAt(0).toLocaleLowerCase(localeOf(language)) + label.slice(1) });
+  });
 }

@@ -753,7 +753,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
   }
 
   function openDashboardJob(job, initialFocus = null) {
-    setJobDetailInitialFocus(initialFocus === "interest" ? "interest" : null);
+    setJobDetailInitialFocus(["interest", "repeat"].includes(initialFocus) ? initialFocus : null);
     setActiveSection("dashboard");
     setJobDetailOrigin("dashboard");
     openJobDetail(job);

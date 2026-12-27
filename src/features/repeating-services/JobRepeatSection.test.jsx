@@ -105,6 +105,19 @@ describe("a service of a repetition", () => {
     expect(screen.getByRole("group", { name: "" })).toHaveAttribute("open");
   });
 
+  it("comes into view when Home sent her here, and only then", async () => {
+    const scrolled = Element.prototype.scrollIntoView = vi.fn(); // jsdom has none
+    show();
+    await settle();
+    expect(scrolled).not.toHaveBeenCalled();
+    cleanup();
+    show(house[0], { isRequested: true });
+    await settle();
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "start" });
+    expect(screen.getByRole("group", { name: "" })).toHaveAttribute("open");
+    delete Element.prototype.scrollIntoView;
+  });
+
   it("continues where it stops, with the last service as the model", async () => {
     house[4] = { ...house[4], scheduledStart: "09:00", clientPrice: 200 };
     const { onChange } = await open();

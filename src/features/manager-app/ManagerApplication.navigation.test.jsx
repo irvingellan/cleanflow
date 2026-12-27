@@ -790,6 +790,13 @@ describe("views with their own address", () => {
 });
 
 describe("a repetition changed on the page of one of its services", () => {
+  it("opens on the repetition when Home asked for more dates", () => {
+    open();
+    act(() => fixtures.callbacks.Dashboard.onOpenJob(fixtures.job, "repeat"));
+    expectScreen("Job detail", "dashboard");
+    expect(fixtures.callbacks["Job detail"].initialFocus).toBe("repeat");
+  });
+
   it.each([
     ["stays on this one and reads it again when only the next ones changed", ["job-2"], "Job detail", ["services", "service"]],
     ["returns to the list when this one was deleted too", ["job-1", "job-2"], "Jobs list", ["services"]],

@@ -304,9 +304,10 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
                     {!item.read && <span className="cf-notice__state">{t("inbox.unread")}</span>}
                     {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{formatCreatedAt(item.createdAtMs, language, { timeZone: "America/Los_Angeles" })}</time>}
                   </div>
-                  <h3>{t(`inbox.event.${item.type}`)}</h3>
-                  {removedLabel && <RemovedServiceLines t={t} service={item.removedService} language={language} />}
+                  <h3>{item.serviceCount ? t(`inbox.event.${item.type}.several`, { count: item.serviceCount }) : t(`inbox.event.${item.type}`)}</h3>
+                  {removedLabel && <RemovedServiceLines t={t} service={item.removedService} isFirst={Boolean(item.serviceCount)} language={language} />}
                   {item.serviceLabel && <p className="cf-notice__service">{item.serviceLabel}</p>}
+                  {item.serviceCount && item.type === "ASSIGNED" && <p>{t("inbox.several.onSchedule")}</p>}
                   {linkConfirmation ? <p>{linkConfirmation.cleanerLabel
                     ? t("inbox.linkConfirmation.cleaner", { cleaner: linkConfirmation.cleanerLabel })
                     : t("inbox.linkConfirmation.generic")}</p>
@@ -356,11 +357,12 @@ function noticeLook(type) {
   return noticeLooks[type] || { icon: "bell", tone: "neutral", action: "inbox.open" };
 }
 
-function RemovedServiceLines({ t, service, language }) {
+/** `isFirst`: the notice speaks for several services, and this is the earliest. */
+function RemovedServiceLines({ t, service, isFirst, language }) {
   const { when, where } = removedServiceParts(service, language);
   return (
     <>
-      {when && <p className="cf-notice__when">{t("inbox.removedService.when", { when })}</p>}
+      {when && <p className="cf-notice__when">{t(isFirst ? "inbox.several.from" : "inbox.removedService.when", { when })}</p>}
       {where && <p className="cf-notice__service cf-notice__service--full">{where}</p>}
     </>
   );

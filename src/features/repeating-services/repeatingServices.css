@@ -146,6 +146,10 @@
 }
 
 /* ---------- On the page of a service ---------- */
+.job-detail-section:has(> .job-detail-section__content > .repeat-section) {
+  scroll-margin-top: calc(var(--cf-topbar, 0px) + 12px);
+}
+
 .job-detail-section__detail {
   flex: 1;
   min-width: 0;

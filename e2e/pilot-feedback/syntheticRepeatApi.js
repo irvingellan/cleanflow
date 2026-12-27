@@ -23,6 +23,12 @@ export async function getCleanerDaysFrom(cleanerId, from) {
   return { blocks: repeatDaysOff, jobs: inOrder(jobs), isPartial: false };
 }
 
+/** The open services of one day, for the notice that this house already has one. */
+export async function getJobs({ date }) {
+  await answer();
+  return { jobs: schedule.filter((job) => job.scheduledDate === date && !job.archivedAt), hasMore: false };
+}
+
 /** The real hook reads the names of the cleaners in these services. */
 export function useCleanerNames() {
   return Object.fromEntries(repeatCleaners.map(({ id, name }) => [id, name]));

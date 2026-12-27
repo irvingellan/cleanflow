@@ -133,6 +133,15 @@ describe("PropertyDetail upcoming services", () => {
     return region;
   };
 
+  it("says once how the house repeats, whichever of its services come next", async () => {
+    const weekly = { seriesId: "a", frequency: "WEEKLY", weekdays: [2] };
+    const monthly = { seriesId: "b", frequency: "MONTHLY", weekdays: [5], weekOfMonth: 1 };
+    await showHistory({ recentJobs: visited, upcomingJobs: [weekly, weekly, monthly, null].map((repeat, index) => ({ ...upcomingJobs[index], repeat })) });
+    const upcoming = screen.getByRole("region", { name: "Upcoming jobs" });
+    expect([...upcoming.querySelectorAll(".property-history-state")].map(({ textContent }) => textContent))
+      .toEqual(["Repeats: every Tuesday", "Repeats: once a month · 1st Friday"]);
+  });
+
   it("names who cleaned the house, without repeating that a past service is completed", async () => {
     getCleanerNamesById.mockResolvedValueOnce({ ana: "Ana Souza", bia: "Beatriz Lima" });
     const region = await showHistory({ recentJobs: visited });

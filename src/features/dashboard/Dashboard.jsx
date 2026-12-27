@@ -26,6 +26,7 @@ import {
   formatTimeOfDay,
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
+import { EndingRepeats } from "../repeating-services/EndingRepeats.jsx";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
 
 export function Dashboard({
@@ -40,6 +41,7 @@ export function Dashboard({
   notices,
   onOpenNotice,
   onShowInbox,
+  endingRepeats = [],
   earnings,
   onOpenEarnings,
 }) {
@@ -319,6 +321,8 @@ export function Dashboard({
               </button>
             )}
           </section>
+
+          <EndingRepeats services={endingRepeats} onOpen={onOpenJob} />
 
           {reviewNotices.length > 0 && (
             <section className="cf-block" aria-labelledby="home-notices-title">
