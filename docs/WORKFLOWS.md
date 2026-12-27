@@ -101,7 +101,8 @@ first day of a company, and for a Client who hands over several houses.
    and Client, saved as their own forms save them. Nothing is added while the registered
    Properties or Clients cannot be read. Adding goes on if the manager opens another
    screen, and coming back shows its progress.
-6. Undo archives the Properties just added and then the Clients added with them.
+6. Undo archives the Properties just added and then the Clients added with them. If one
+   could not be archived, the screen names it.
 
 As with the schedule, the reading rules are code, not an AI model. It does not change a
 registered Property or Client, and it does not create Jobs.

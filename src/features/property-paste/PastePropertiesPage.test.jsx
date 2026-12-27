@@ -191,6 +191,16 @@ describe("adding", () => {
     expect(row("Harbor Loft")).toBeVisible();
   });
 
+  it("says which new client stayed when it could not be undone", async () => {
+    save.onArchiveClient.mockRejectedValueOnce(new Error("offline"));
+    await open();
+    type(sheet);
+    fireEvent.click(button("Add 2 properties"));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The properties left, but a new client is still in your list: Ana Costa. Open it to delete it.");
+    expect(screen.queryByText(/^Undone\./)).not.toBeInTheDocument();
+  });
+
   it("waits for the clients, and says when they could not be read", async () => {
     service.getClients.mockRejectedValue(new Error("offline"));
     await open();

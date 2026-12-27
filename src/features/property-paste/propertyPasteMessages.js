@@ -46,6 +46,8 @@ const messages = {
     remaining: "{count} others in the list were not added.", remainingOne: "1 other in the list was not added.",
     seeProperties: "See the properties", pasteAnother: "Paste another list",
     undone: "Undone. They left your properties and clients.",
+    undoneClients: "The properties left, but {count} new clients are still in your list: {names}. Open each one to delete it.",
+    undoneClientsOne: "The properties left, but a new client is still in your list: {names}. Open it to delete it.",
     undoFailed: "These could not be undone. Open each one to delete it.",
   },
   pt: {
@@ -94,6 +96,8 @@ const messages = {
     remaining: "Outras {count} da lista não foram cadastradas.", remainingOne: "Outra propriedade da lista não foi cadastrada.",
     seeProperties: "Ver as propriedades", pasteAnother: "Colar outra lista",
     undone: "Desfeito. Elas saíram das suas propriedades e dos seus clientes.",
+    undoneClients: "As propriedades saíram, mas {count} clientes novos continuam na sua lista: {names}. Abra cada um para excluir.",
+    undoneClientsOne: "As propriedades saíram, mas um cliente novo continua na sua lista: {names}. Abra o cadastro para excluir.",
     undoFailed: "Não deu para desfazer estas. Abra cada uma para excluir.",
   },
   es: {
@@ -142,6 +146,8 @@ const messages = {
     remaining: "Otras {count} de la lista no se agregaron.", remainingOne: "Otra propiedad de la lista no se agregó.",
     seeProperties: "Ver las propiedades", pasteAnother: "Pegar otra lista",
     undone: "Deshecho. Salieron de tus propiedades y de tus clientes.",
+    undoneClients: "Las propiedades salieron, pero {count} clientes nuevos siguen en tu lista: {names}. Abre cada uno para eliminarlo.",
+    undoneClientsOne: "Las propiedades salieron, pero un cliente nuevo sigue en tu lista: {names}. Ábrelo para eliminarlo.",
     undoFailed: "No se pudieron deshacer estas. Abre cada una para eliminarla.",
   },
 };
@@ -153,4 +159,4 @@ export function propertyPasteMessage(language, key, replacements = {}) {
 }
 
 /** "1 propriedade cadastrada" or "6 propriedades cadastradas". */
-export const propertyPasteCount = (language, key, count) => propertyPasteMessage(language, count === 1 ? `${key}One` : key, { count });
+export const propertyPasteCount = (language, key, count, more) => propertyPasteMessage(language, count === 1 ? `${key}One` : key, { ...more, count });

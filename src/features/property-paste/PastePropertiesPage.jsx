@@ -183,7 +183,9 @@ export function PastePropertiesPage({ list, hasProperties, isLoadingProperties =
             isBusy={isBusy} onChange={list.setText} onClear={startOver} />
 
           <div className="paste-results" ref={paste.resultsRef} tabIndex={-1} aria-label={t("title")} role="region">
-            {run.status === "undone" && <Banner>{t("undone")}</Banner>}
+            {run.status === "undone" && (run.clients.length > 0
+              ? <Banner tone="risk">{propertyPasteCount(language, "undoneClients", run.clients.length, { names: run.clients.map(({ name }) => name).join(", ") })}</Banner>
+              : <Banner>{t("undone")}</Banner>)}
             {run.status === "done" && run.failedCount > 0 && <Banner tone="risk">{propertyPasteCount(language, "failed", run.failedCount)}</Banner>}
 
             {!hasText ? (

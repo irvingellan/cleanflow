@@ -129,6 +129,17 @@ describe("undoing", () => {
     expect(view.result.current.run).toMatchObject({ status: "done", undoFailed: true });
     expect(view.result.current.run.properties.map(({ name }) => name)).toEqual(["Loft"]);
   });
+
+  it("says which client stayed when only that could not be taken away", async () => {
+    service.getClients.mockResolvedValue([]);
+    save.onArchiveClient.mockRejectedValueOnce(new Error("offline"));
+    const view = await open();
+    paste(view, list);
+    await act(() => view.result.current.create());
+    await act(() => view.result.current.undo());
+    expect(view.result.current.run).toMatchObject({ status: "undone", properties: [] });
+    expect(view.result.current.run.clients.map(({ name }) => name)).toEqual(["Harbor Rentals"]);
+  });
 });
 
 describe("the text", () => {

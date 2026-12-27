@@ -117,7 +117,7 @@ export function usePastedProperties({ isOpen, properties, onSaveProperty, onSave
         else await onArchiveClient(client).catch(() => keptClients.push(client));
       }
       setClients((current) => current.filter((client) => !run.clients.some(({ id }) => id === client.id) || keptClients.includes(client)));
-      setRun(kept.length ? { ...idleRun, status: "done", properties: kept, clients: keptClients, undoFailed: true } : { ...idleRun, status: "undone" });
+      setRun(kept.length ? { ...idleRun, status: "done", properties: kept, clients: keptClients, undoFailed: true } : { ...idleRun, status: "undone", clients: keptClients });
     } finally {
       isBusy.current = false;
     }
