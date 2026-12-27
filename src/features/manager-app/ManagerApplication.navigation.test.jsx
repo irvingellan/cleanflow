@@ -94,6 +94,7 @@ vi.mock("../jobs/useJobDetailController.js", async () => {
       job, detail: {
         checklistRun: fixtures.checklistRun, isLoadingChecklistRun: !fixtures.checklistRun, offers: [], assignments: [],
         refreshChecklistRun: (of, how) => fixtures.read("checklist", of.id, how),
+        refreshWorkedTime: async () => fixtures.read("service"),
       },
       offerFlow: { availableCleaners: [], clearOffersCreatedCount: () => {}, recordOffersCreated: () => Boolean(openJob.current) },
       actions: {
@@ -785,5 +786,20 @@ describe("views with their own address", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dashboard", exact: true }));
     expectScreen("Dashboard", "dashboard");
     expect(window.location.pathname).toBe("/");
+  });
+});
+
+describe("a repetition changed on the page of one of its services", () => {
+  it.each([
+    ["stays on this one and reads it again when only the next ones changed", ["job-2"], "Job detail", ["services", "service"]],
+    ["returns to the list when this one was deleted too", ["job-1", "job-2"], "Jobs list", ["services"]],
+  ])("%s", (_what, deletedIds, shown, reads) => {
+    open();
+    press("jobs");
+    press("Jobs list", "onSelect");
+    fixtures.read.mockClear();
+    act(() => fixtures.callbacks["Job detail"].onRepeatChange({ deletedIds }));
+    expectScreen(shown, "jobs");
+    expect(fixtures.read.mock.calls.map(([what]) => what)).toEqual(reads);
   });
 });

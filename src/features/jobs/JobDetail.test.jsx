@@ -5,12 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { JobDetail } from "./JobDetail.jsx";
 import * as jobService from "./jobService.js";
+import { getPropertyJobsFrom } from "../repeating-services/repeatService.js";
 
 const cleanerService = vi.hoisted(() => ({ getCleanerContactsById: vi.fn().mockResolvedValue({}) }));
 
 vi.mock("../cleaners/cleanerService.js", () => ({
   getCleanerContactsById: cleanerService.getCleanerContactsById,
+  getCleanerNamesById: async () => ({}),
 }));
+vi.mock("../repeating-services/repeatService.js", () => ({ getPropertyJobsFrom: vi.fn() }));
 
 // These legacy tests exercise the unchanged controls after revealing them.
 // Default-collapsed presentation is tested separately in JobDetailDisclosure.
@@ -95,6 +98,7 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         onSimulateAssignedCleaner={noOp}
         onResolveIssue={noOp}
         onArchive={callbacks.onArchive || noOp}
+        onRepeatChange={callbacks.onRepeatChange}
       />
     </TranslationProvider>
   );
@@ -103,6 +107,25 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
 function renderJobDetail(...args) {
   return renderExpanded(jobDetail(...args));
 }
+
+describe("JobDetail of a service that repeats", () => {
+  const repeat = { seriesId: "job-1", frequency: "WEEKLY", weekdays: [2] };
+  const job = { schemaVersion: 2, assignedCleanerIds: ["ana"], propertyId: "house", scheduledDate: "2099-01-06", repeat };
+  const next = { ...job, id: "job-2", scheduledDate: "2099-01-13", operationalStatus: "UNASSIGNED", assignedCleanerIds: [] };
+  const team = { knownCleaners: [{ id: "ana", name: "Ana Demo", active: true }], assignments: [{ id: "a", cleanerId: "ana", isActive: true }] };
+
+  it("offers the cleaner of this service for the next ones, by name", async () => {
+    getPropertyJobsFrom.mockResolvedValue({ jobs: [{ ...job, id: "job-1", operationalStatus: "ASSIGNED" }, next], isPartial: false });
+    renderJobDetail("ASSIGNED", job, { onRepeatChange: vi.fn() }, team);
+    expect(await screen.findByRole("button", { name: "Put Ana Demo on it too" })).toBeInTheDocument();
+    expect(screen.getByText("Every Tuesday")).toBeInTheDocument();
+  });
+
+  it("says nothing about it where the screen around it cannot follow a change", () => {
+    renderJobDetail("ASSIGNED", job, {}, team);
+    expect(screen.queryByText("Repeats")).not.toBeInTheDocument();
+  });
+});
 
 describe("JobDetail lifecycle actions", () => {
   const pickerCleaners = [

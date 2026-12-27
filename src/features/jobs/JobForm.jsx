@@ -13,6 +13,10 @@ import { serviceTypeMessage } from "./serviceTypeMessages.js";
 import { createJob } from "./jobService.js";
 import { SameHouseNotice } from "./SameHouseNotice.jsx";
 import { schedulePasteMessage } from "../schedule-paste/schedulePasteMessages.js";
+import { RepeatFields } from "../repeating-services/RepeatFields.jsx";
+import { repeatMessage } from "../repeating-services/repeatMessages.js";
+import { createRepeatedJobs } from "../repeating-services/repeatService.js";
+import { useRepeatDraft } from "../repeating-services/useRepeatDraft.js";
 import { JobServiceTypeSelect } from "./JobServiceTypeSelect.jsx";
 
 export function CreateCleaningForm({
@@ -38,6 +42,8 @@ export function CreateCleaningForm({
   }));
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const repeat = useRepeatDraft({ propertyId: selectedProperty?.id, start: formValues.scheduledDate });
+  const repeatCount = repeat.selectedDates.length;
   const clientName = selectedProperty?.clientName ?? "";
   const availableProperties = properties.filter(
     (candidate) => candidate.active !== false && !candidate.archivedAt,
@@ -100,6 +106,18 @@ export function CreateCleaningForm({
     });
   }
 
+  /** Reads the house's schedule right before, so a second try never repeats what the first one created. */
+  async function createEveryJob(input) {
+    const agenda = await repeat.check();
+    if (agenda === "ready") {
+      const [firstJob] = await createRepeatedJobs(input, { rule: repeat.rule, dates: repeat.selectedDates });
+      onCreated(firstJob);
+      return;
+    }
+    setSaveError(repeatMessage(language, agenda));
+    setIsSaving(false);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setSaveError("");
@@ -123,13 +141,17 @@ export function CreateCleaningForm({
       return;
     }
 
+    if (repeat.frequency && !repeatCount) {
+      setSaveError(repeatMessage(language, "noDays"));
+      return;
+    }
+
     setIsSaving(true);
     try {
-      const job = await createJob(input);
-
-      onCreated(job);
+      if (repeat.frequency) await createEveryJob(input);
+      else onCreated(await createJob(input));
     } catch {
-      setSaveError(translate("jobs.createError"));
+      setSaveError(repeat.frequency ? repeatMessage(language, "createError") : translate("jobs.createError"));
       setIsSaving(false);
     }
   }
@@ -239,10 +261,11 @@ export function CreateCleaningForm({
                 />
               </label>
 
-              {!isSaving && (
+              {!isSaving && !repeat.frequency && (
                 <SameHouseNotice propertyId={selectedProperty?.id} scheduledDate={formValues.scheduledDate} />
               )}
 
+              <RepeatFields draft={repeat} start={formValues.scheduledDate} disabled={isSaving} />
             </FormGroup>
           </div>
 
@@ -266,7 +289,9 @@ export function CreateCleaningForm({
                   value={formValues.guestName}
                   maxLength={maximumGuestNameLength}
                   onChange={updateField}
+                  aria-describedby={repeat.frequency ? "new-service-guest-hint" : undefined}
                 />
+                {repeat.frequency && <small id="new-service-guest-hint" className="form-helper">{repeatMessage(language, "guestHint")}</small>}
               </label>
 
               <label className="form-page__wide">
@@ -294,7 +319,8 @@ export function CreateCleaningForm({
             type="submit"
             disabled={isSaving || (!selectedProperty && (isLoadingProperties || hasPropertyError))}
           >
-            {isSaving ? translate("jobs.creating") : translate("jobs.create")}
+            {repeatCount ? repeatMessage(language, isSaving ? "creating" : "create", { count: repeatCount })
+              : translate(isSaving ? "jobs.creating" : "jobs.create")}
           </button>
         </div>
       </form>

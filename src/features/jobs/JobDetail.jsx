@@ -36,6 +36,7 @@ import { getCleanerContactsById } from "../cleaners/cleanerService.js";
 import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
 import { sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 import { normalizeCleanerPreferredLanguage } from "../cleaners/cleanerProfile.js";
+import { JobRepeatSection } from "../repeating-services/JobRepeatSection.jsx";
 import { getAssignmentAcknowledgmentState } from "./assignmentPresentation.js";
 import { canExtendAutomaticOfferJob, isAutomaticOfferJob } from "./automaticOffers.js";
 import { canAssignCleanerDirectly, canDirectlyFillJob, canEditCleanerSpots } from "./assignmentService.js";
@@ -129,6 +130,7 @@ export function JobDetail({
   canRestore,
   currentUid,
   onOpenJob,
+  onRepeatChange,
   // Optional entry point, e.g. a manager notice about a cleaner's interest:
   // "interest" focuses the decision panel (or Offers when none is pending).
   initialFocus = null,
@@ -1046,6 +1048,9 @@ export function JobDetail({
       />
 
       </JobDetailSection>
+
+      {onRepeatChange && <JobRepeatSection key={job.id} job={job} currentUid={currentUid} onOpenJob={onOpenJob} onChange={onRepeatChange}
+        cleaners={isAssignmentAware ? assignedCleanerIds.map((id, index) => ({ id, name: summaryCleanerNames[index] })) : []} />}
 
       <JobChecklistSection
         language={language}

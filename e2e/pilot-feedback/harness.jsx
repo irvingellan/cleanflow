@@ -10,13 +10,16 @@ import { ChecklistRunDetail } from "../../src/features/checklists/ChecklistRunDe
 import { JobsPage, createJobListFilters } from "../../src/features/jobs/JobsPage.jsx";
 import { PasteSchedulePage } from "../../src/features/schedule-paste/PasteSchedulePage.jsx";
 import { houses } from "../../src/features/schedule-paste/scheduleFixtures.js";
+import { CreateCleaningForm } from "../../src/features/jobs/JobForm.jsx";
 import { TranslationProvider } from "../../src/i18n/translations.js";
+import { repeatCleaners, repeatHouse } from "./repeatFixtures.js";
 import { hubEntries, managerCleaners, managerScenarios, submittedEntry } from "./fixtures.js";
 import "../../src/index.css";
 import "../../src/styles/formPage.css";
 
 const params = new URLSearchParams(location.search);
 const screen = params.get("screen") || "manager";
+if (["new-service", "repeating-service"].includes(screen)) (await import("./appStyles.js")).lazyStylesLast();
 const scenario = params.get("scenario") || "one";
 const lang = params.get("lang") || "pt";
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -144,7 +147,39 @@ function PasteSchedule() {
     : <PasteSchedulePage properties={houses} actorUid="synthetic-manager" draft={draft} onBack={noop} onOpenJob={setOpenJob} />}</section></main>;
 }
 
+function NewService() {
+  const [created, setCreated] = useState(null);
+  return <main className="app-shell"><section className="foundation">{created
+    ? <h2>{created.propertyName} · {created.scheduledDate}</h2>
+    : <CreateCleaningForm properties={[repeatHouse]} property={repeatHouse} onBack={noop} onCreated={setCreated} />}</section></main>;
+}
+
+/** The page of one service of the in-memory schedule: `scenario` is the service it opens. */
+function RepeatingService() {
+  const find = (id) => ({ ...globalThis.__syntheticRepeat.find((job) => job.id === id) });
+  const [job, setJob] = useState(() => find(scenario));
+  const [isBack, setIsBack] = useState(false);
+  const assignments = job.assignedCleanerIds.map((cleanerId) => ({ id: `on-${job.id}-${cleanerId}`, cleanerId, isActive: true, source: "MANAGER_DIRECT" }));
+  const assign = async (cleanerId) => {
+    await wait(100);
+    const saved = globalThis.__syntheticRepeat.find(({ id }) => id === job.id);
+    Object.assign(saved, { operationalStatus: "ASSIGNED", assignedCleanerIds: [...saved.assignedCleanerIds, cleanerId] });
+    setJob(find(job.id));
+  };
+  const follow = ({ deletedIds }) => (deletedIds.includes(job.id) ? setIsBack(true) : setJob(find(job.id)));
+  if (isBack) return <main className="app-shell"><section className="foundation"><h2>Lista de serviços</h2></section></main>;
+  return <main className="app-shell"><section className="foundation"><JobDetail job={job} property={repeatHouse} knownCleaners={repeatCleaners} availableCleaners={repeatCleaners}
+    offers={[]} assignments={assignments} issues={[]} checklistRun={null} checklistCapability={{ state: "NONE" }} currentUid="synthetic-manager"
+    onBack={noop} onOfferToCleaners={noop} onRefreshOffers={noop} onRefreshIssues={noop} onRefreshChecklistRun={noop} onCreateChecklistRun={noop} onOpenChecklistRun={noop}
+    onRefreshChecklistCapability={noop} onIssueChecklistCapability={noop} onRevokeChecklistCapability={noop} onCreatePublicOfferLink={noop}
+    onAssignCleaner={noop} onAssignCleanerDirectly={assign} onRemoveAssignment={noop} onReplaceAssignment={noop} onStartCleaning={noop} onCompleteCleaning={noop}
+    onUpdatePrices={noop} onUpdateDetails={noop} onUpdateSchedule={noop} onSaveDataProvenance={noop} onArchive={noop} onRestore={noop}
+    onOpenJob={({ id }) => setJob(find(id))} onRepeatChange={follow} /></section></main>;
+}
+
 function App() {
+  if (screen === "repeating-service") return <><Strip /><RepeatingService /></>;
+  if (screen === "new-service") return <><Strip /><NewService /></>;
   if (screen === "paste") return <><Strip /><PasteSchedule /></>;
   if (screen === "checklist-manager") return <><Strip /><ChecklistManager /></>;
   if (screen === "services") return <><Strip /><Services /></>;

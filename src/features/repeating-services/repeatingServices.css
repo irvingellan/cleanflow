@@ -1,0 +1,226 @@
+/* A service that repeats: the rule, its days as buttons, and what to check before creating. */
+
+.repeat-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.repeat-fields p,
+.repeat-days :is(h4, h5, p, ul) {
+  margin: 0;
+}
+
+/* ---------- Day buttons ---------- */
+.repeat-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid var(--cf-border-selected);
+  border-radius: var(--cf-radius-md);
+  padding: 0 2px;
+  color: var(--cf-brand-text);
+  background: var(--cf-surface-selected);
+  font: inherit;
+  font-size: var(--cf-text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms var(--cf-ease), border-color 140ms var(--cf-ease), var(--cf-press);
+}
+
+.repeat-chip strong {
+  font-size: var(--cf-text-md);
+  font-weight: 750;
+}
+
+.repeat-chip:active:not(:disabled) {
+  scale: var(--cf-press-control);
+}
+
+/* Left out: an empty place, not a colour alone. */
+.repeat-chip[aria-pressed="false"] {
+  border-color: var(--cf-border-strong);
+  border-style: dashed;
+  color: var(--cf-text-muted);
+  background: transparent;
+}
+
+.repeat-days .repeat-chip[aria-pressed="false"] strong {
+  font-weight: 600;
+  text-decoration: line-through;
+}
+
+.repeat-chip--warning,
+.repeat-chip--warning[aria-pressed="false"] {
+  border-color: var(--cf-attention-border);
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+}
+
+@media (hover: hover) {
+  .repeat-chip:hover:not(:disabled) {
+    border-color: var(--cf-brand);
+  }
+}
+
+/* ---------- Days of the week ---------- */
+.repeat-weekdays {
+  display: grid;
+  gap: 6px;
+}
+
+/* Reads like the labels of the fields around it. */
+.repeat-weekdays > p {
+  color: var(--cf-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.repeat-weekdays > div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+/* The day of the first service does not leave the repetition. */
+.repeat-weekdays .repeat-chip:disabled[aria-pressed="true"] {
+  border-color: var(--cf-brand);
+  color: var(--cf-on-brand);
+  background: var(--cf-brand);
+  opacity: 1;
+  cursor: default;
+}
+
+/* ---------- Days by month ---------- */
+.repeat-days {
+  display: grid;
+  gap: 12px;
+  color: var(--cf-text-secondary);
+}
+
+.repeat-days__summary {
+  color: var(--cf-text);
+  font-weight: 700;
+}
+
+.repeat-days__month {
+  display: grid;
+  gap: 6px;
+}
+
+.repeat-days__month h5 {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.repeat-days ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- What she should know ---------- */
+.repeat-notes {
+  display: grid;
+  gap: 8px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.repeat-notes__check {
+  border: 1px solid var(--cf-attention-border);
+  border-radius: var(--cf-radius-md);
+  padding: 10px 12px;
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- On the page of a service ---------- */
+.job-detail-section__detail {
+  flex: 1;
+  min-width: 0;
+  margin: 0 12px;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 500;
+  text-align: right;
+}
+
+.repeat-section,
+.repeat-panel,
+.repeat-section .cleaning-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.repeat-section :is(h3, p, .button-row) {
+  margin: 0;
+}
+
+.repeat-section__ask {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--cf-attention-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 14px;
+  color: var(--cf-attention-text);
+  background: var(--cf-attention-bg);
+}
+
+/* A long name wraps inside its button. */
+.repeat-section .button {
+  padding-block: 8px;
+  text-wrap: balance;
+}
+
+.repeat-section__error {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.repeat-next {
+  display: grid;
+  gap: 8px;
+}
+
+/* Only the date matters here, so a service without a cleaner is one line high. */
+.repeat-next .record-service {
+  align-content: center;
+  min-height: 52px;
+}
+
+.repeat-next .record-service__detail {
+  min-height: 0;
+}
+
+.repeat-next > .button {
+  justify-self: start;
+}
+
+.repeat-panel__this {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.repeat-panel__this input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+}

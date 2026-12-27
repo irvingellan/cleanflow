@@ -309,6 +309,12 @@ export function JobViews({
           onSaveDataProvenance={saveJobDataProvenance}
           currentUid={currentUid}
           onOpenJob={openRelatedJob}
+          onRepeatChange={({ deletedIds }) => {
+            deletedIds.forEach(removeJobFromWorklist);
+            refreshJobs();
+            if (!deletedIds.includes(selectedJob.id)) refreshWorkedTime().catch(() => {});
+            else if (isStillOpen()) returnToJobs();
+          }}
           canRestore={canManageExcludedRecords}
           onArchive={async (archiveReason) => { await archiveJobRecord(archiveReason); removeJobFromWorklist(selectedJob.id); if (isStillOpen()) returnToJobs(); }}
           onRestore={restoreJobRecord}
