@@ -73,6 +73,36 @@ every two, three or four weeks, or once a month, up to 60 services at a time.
 It does not create services by itself, change the time or the price of the next ones, or
 replace a cleaner across the repetition.
 
+## Pasting a list of properties
+
+**CURRENT** — a manager can register many Properties and their Clients at once with
+"Paste list", from the Properties list or the new-property form. It is meant for the
+first day of a company, and for a Client who hands over several houses.
+
+1. The list is read on the device: rows copied from a spreadsheet, a file exported by
+   another app, "label: value" text, or one property per line with or without the
+   Client's name above. The titles say what each column is, in English, Portuguese or
+   Spanish; without titles, its content does. "Columns" shows what was understood, and
+   the manager changes it there. The text is never stored or sent.
+2. Every property is compared with the registered ones. The same name at the same
+   address, or for the same Client, is already registered and is not offered again.
+   The same address under another name, the same name elsewhere and a repeated row are
+   shown unmarked, to be checked.
+3. A Client is matched by name. A name that is not registered yet becomes a new Client,
+   once, with the phone and e-mail of the list. Properties without a Client ask one
+   question for all of them. A registered Client keeps the contacts saved before.
+4. Amounts come only from a column that says so. An hourly rate or an amount that is
+   not clear is left out, and the row says it. Codes and keys go to the manager-only
+   field of the Property; the review says they will be saved and does not show them.
+5. The manager corrects any row and adds the marked ones. Each is an ordinary Property
+   and Client, saved as their own forms save them. Nothing is added while the registered
+   Properties or Clients cannot be read. Adding goes on if the manager opens another
+   screen, and coming back shows its progress.
+6. Undo archives the Properties just added and then the Clients added with them.
+
+As with the schedule, the reading rules are code, not an AI model. It does not change a
+registered Property or Client, and it does not create Jobs.
+
 ## Offer → interest → Assignment
 
 **CURRENT:** a manager creates a Job, selects multiple cleaners, and creates

@@ -106,6 +106,10 @@ vi.mock("../jobs/useJobDetailController.js", async () => {
   } };
 });
 vi.mock("../properties/PropertyDirectory.jsx", () => ({ PropertyDirectory: stub("Properties list", { onSelect: fixtures.property }) }));
+vi.mock("../property-paste/PastePropertiesPage.jsx", () => ({ PastePropertiesPage: stub("Paste properties") }));
+vi.mock("../property-paste/usePastedProperties.js", () => ({
+  usePastedProperties: ({ isOpen }) => { fixtures.isPasteOpen = isOpen; return {}; },
+}));
 vi.mock("../properties/PropertyDetail.jsx", () => ({ PropertyDetail: stub("Property detail", { onOpenJob: fixtures.job }) }));
 vi.mock("../properties/PropertyForm.jsx", () => ({
   PropertyForm: stub("New property"),
@@ -199,7 +203,7 @@ import { ManagerApplication } from "./ManagerApplication.jsx";
 
 const screens = [
   "Dashboard", "Jobs list", "New job", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
-  "Checklist", "Properties list", "Property detail", "New property", "Edit property", "Link property to client",
+  "Checklist", "Properties list", "Paste properties", "Property detail", "New property", "Edit property", "Link property to client",
   "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner saved", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
   "Client form", "Payouts list", "Payout review", "Weekly close", "Client statement", "Developer center", "Load time diagnostics", "Inbox",
 ];
@@ -332,6 +336,22 @@ describe("list, detail and back", () => {
     expectScreen("New job", "properties");
     press("New job", "onBack");
     expectScreen("Property detail", "properties");
+  });
+
+  it("properties: a pasted list opens from the list and from the new property form, and leads back to the list", () => {
+    open();
+    press("properties");
+    expect(fixtures.isPasteOpen).toBe(false);
+    press("Properties list", "onPasteList");
+    expectScreen("Paste properties", "properties");
+    expect(fixtures.isPasteOpen).toBe(true);
+    press("Paste properties", "onBack");
+    expectScreen("Properties list", "properties");
+    press("Properties list", "onCreate");
+    press("New property", "onPasteList");
+    expectScreen("Paste properties", "properties");
+    press("Paste properties", "onSeeProperties");
+    expectScreen("Properties list", "properties");
   });
 
   it("cleaners: list, detail, edit and back to each", () => {

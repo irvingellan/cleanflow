@@ -15,7 +15,7 @@ const maximumOptions = 6;
 const isNumber = (word) => /^\d+$/.test(word);
 const isSignificant = (word) => (isNumber(word) ? word.length >= 3 : word.length >= 3 && !genericWords.has(word));
 
-function wordsOf(folded) {
+export function wordsOf(folded) {
   return [...folded.matchAll(/[a-z]+|\d+/g)].map((match) => ({
     word: sameWord.get(match[0]) ?? match[0], index: match.index, end: match.index + match[0].length,
   }));

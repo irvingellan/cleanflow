@@ -55,6 +55,7 @@ export default defineConfig({
         if (source.endsWith("/jobs/jobService.js") && importer?.includes("/schedule-paste/")) return path.join(here, "syntheticScheduleApi.js");
         if (source.endsWith("/repeatService.js") || source.endsWith("/useCleanerNames.js")) return path.join(here, "syntheticRepeatApi.js");
         if (source.endsWith("/jobService.js") && importer?.includes("/SameHouseNotice.jsx")) return path.join(here, "syntheticRepeatApi.js");
+        if (source.endsWith("/clients/clientService.js") && importer?.includes("/property-paste/")) return path.join(here, "syntheticDirectoryApi.js");
         if (source.endsWith("/clientReportService.js")) return path.join(here, "syntheticClientReportApi.js");
         return null;
       },

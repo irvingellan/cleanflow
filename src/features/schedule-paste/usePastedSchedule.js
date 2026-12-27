@@ -4,12 +4,12 @@ import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { archiveJob, createJob, getServicePeriodJobs } from "../jobs/jobService.js";
 import { agendaPeriods, chooseHouse, reviewSchedule, rowToJobInput } from "./scheduleReview.js";
 import { readScheduleText } from "./scheduleTextParser.js";
+import { useSlowAnswer } from "./useSlowAnswer.js";
 
 const emptyInput = { text: "", days: [], edits: {}, answers: {}, dateOrder: null };
 const idleRun = { status: "idle", done: 0, total: 0, created: [], failedCount: 0, undoFailed: false };
 const emptyAgenda = { key: "", jobs: [], isPartial: false, hasError: false };
 const typingPause = 300;
-const slowAnswer = 8_000;
 
 /** The days she wrote on this text. "Tomorrow" counts from there, not from the day she comes back to it. */
 const writtenDays = ({ text, days }) => [...new Set([...(text.trim() ? days : []), localDateKey()])];
@@ -37,7 +37,7 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
   const [attempt, setAttempt] = useState(0);
   const [run, setRun] = useState(kept?.run ?? idleRun);
   const [undoneIds, setUndoneIds] = useState([]);
-  const [isSlow, setIsSlow] = useState(false);
+  const isSlow = useSlowAnswer(run.status === "creating" || run.status === "undoing", run.done);
   const isBusy = useRef(false);
   const today = localDateKey();
 
@@ -76,13 +76,6 @@ export function usePastedSchedule({ properties, actorUid, draft = null }) {
     }, typingPause);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [periodsKey, attempt]);
-
-  // Firestore keeps waiting without a connection instead of failing, so say it.
-  useEffect(() => {
-    if (run.status !== "creating" && run.status !== "undoing") return undefined;
-    const timer = setTimeout(() => setIsSlow(true), slowAnswer);
-    return () => { clearTimeout(timer); setIsSlow(false); };
-  }, [run.status, run.done]);
 
   function setText(text) {
     setInput((current) => ({ ...current, text, days: writtenDays(current) }));
