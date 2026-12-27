@@ -1,6 +1,7 @@
 import { assertUnapprovedAssignment, clearApprovedAssignmentBilling } from "./approvedAssignmentBilling.js";
 import { newOfferPay } from "./offerPay.js";
-import { requiredCleanerCount } from "./offerSlots.js";
+import { openSpots, requiredCleanerCount } from "./offerSlots.js";
+import { maxRepeatServices } from "./repeatServices.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { hasMission2JobState, requireMission2Writes } from "./mission2WriteControl.js";
@@ -17,6 +18,36 @@ const eligibleStatuses = new Set(["UNASSIGNED", "OFFERED", "ASSIGNED"]);
 
 function precondition(message, reason) {
   return new HttpsError("failed-precondition", message, { reason });
+}
+
+function assignableCleanerName(snapshot, organizationId) {
+  if (!snapshot.exists) throw new HttpsError("not-found", "Cleaner not found.");
+  const cleaner = snapshot.data();
+  if (cleaner.active !== true || cleaner.archivedAt
+    || (cleaner.organizationId != null && cleaner.organizationId !== organizationId)) {
+    throw precondition("Only active Cleaners can be assigned.", "cleaner-inactive");
+  }
+  const cleanerName = typeof cleaner.name === "string" ? cleaner.name.trim() : "";
+  if (!cleanerName) {
+    throw precondition("Cleaner profile needs a name before assignment.", "cleaner-name-missing");
+  }
+  return cleanerName;
+}
+
+function editableRevision(job) {
+  const revision = checklistContextRevision(job);
+  if (revision === null || revision >= Number.MAX_SAFE_INTEGER) {
+    throw precondition("The Job context revision needs manager review.", "invalid-revision");
+  }
+  return revision;
+}
+
+const needsPropertyPrice = (job) => job.cleanerPayout == null && !job.pay && validRosterId(job.propertyId);
+
+/** What this Cleaner earns, frozen with the assignment. */
+function directPay(job, property, organizationId, cleanerCount) {
+  const paySnapshot = newOfferPay({ ...job, organizationId }, property, Math.max(requiredCleanerCount(job), cleanerCount));
+  return paySnapshot.offeredPay || paySnapshot.offeredCompensation != null ? { paySnapshot } : {};
 }
 
 function assertRosterConsistent(job, activeAssignments, organizationId, jobId) {
@@ -98,16 +129,7 @@ export async function assignCleanerDirectlyForManager(database, {
       || job.schemaVersion !== 2 || job.archivedAt || !eligibleStatuses.has(job.operationalStatus)) {
       throw precondition("This Job cannot receive a Cleaner assignment.", "job-ineligible");
     }
-    if (!cleanerSnapshot.exists) throw new HttpsError("not-found", "Cleaner not found.");
-    const cleaner = cleanerSnapshot.data();
-    if (cleaner.active !== true || cleaner.archivedAt
-      || (cleaner.organizationId != null && cleaner.organizationId !== organizationId)) {
-      throw precondition("Only active Cleaners can be assigned.", "cleaner-inactive");
-    }
-    const cleanerName = typeof cleaner.name === "string" ? cleaner.name.trim() : "";
-    if (!cleanerName) {
-      throw precondition("Cleaner profile needs a name before assignment.", "cleaner-name-missing");
-    }
+    const cleanerName = assignableCleanerName(cleanerSnapshot, organizationId);
 
     const automatic = isAutomaticOfferJob(job);
     const isVersioned = automatic && Object.hasOwn(job, "automaticOfferBatch");
@@ -145,10 +167,7 @@ export async function assignCleanerDirectlyForManager(database, {
       throw precondition(isVersioned ? "The Job has no available automatic offer spots."
         : "The Job's single opening is unavailable.", "job-ineligible");
     }
-    const revision = checklistContextRevision(job);
-    if (revision === null || revision >= Number.MAX_SAFE_INTEGER) {
-      throw precondition("The Job context revision needs manager review.", "invalid-revision");
-    }
+    const revision = editableRevision(job);
 
     if (replacementRef || hasMission2JobState(job)) await requireMission2Writes(transaction, database);
     const assignedCleanerIds = [...job.assignedCleanerIds, cleanerId];
@@ -161,10 +180,9 @@ export async function assignCleanerDirectlyForManager(database, {
         status: "SELECTED", replacementAssignmentId: newAssignmentReference.id, selectedAt: FieldValue.serverTimestamp(),
       });
     } else {
-      const property = job.cleanerPayout == null && !job.pay && validRosterId(job.propertyId)
+      const property = needsPropertyPrice(job)
         ? (await transaction.get(database.doc(`organizations/${organizationId}/properties/${job.propertyId}`))).data() : null;
-      const snapshot = newOfferPay({ ...job, organizationId }, property, Math.max(requiredCleanerCount(job), assignedCleanerIds.length));
-      if (snapshot.offeredPay || snapshot.offeredCompensation != null) nextAssignment.paySnapshot = snapshot;
+      Object.assign(nextAssignment, directPay(job, property, organizationId, assignedCleanerIds.length));
     }
     transaction.create(newAssignmentReference, nextAssignment);
     const replacementRecipient = job.manualReplacementOffer?.cleanerId;
@@ -187,6 +205,76 @@ export async function assignCleanerDirectlyForManager(database, {
       operationalStatus: "ASSIGNED",
       checklistContextRevision: revision + 1,
     };
+  });
+}
+
+/** A service of the repetition that can take this Cleaner without touching any invitation. */
+function takesRepeatCleaner(job, { organizationId, cleanerId, seriesId }) {
+  return job?.organizationId === organizationId && job.schemaVersion === 2 && !job.archivedAt
+    && ["UNASSIGNED", "ASSIGNED"].includes(job.operationalStatus)
+    && Boolean(job.repeat?.seriesId) && job.repeat.seriesId === seriesId
+    && !isAutomaticOfferJob(job) && !job.manualReplacementOffer
+    && Array.isArray(job.assignedCleanerIds) && !job.assignedCleanerIds.includes(cleanerId) && openSpots(job) > 0;
+}
+
+/**
+ * The manager puts one Cleaner on several services of the same repetition: exactly the ones on the screen, all or
+ * none. Every service keeps its own Assignment. The Cleaner hears about them once, through the earliest one.
+ */
+export async function assignCleanerToRepeatForManager(database, { organizationId, jobIds, cleanerId, actorUid }) {
+  if (![organizationId, cleanerId].every(validRosterId) || !Array.isArray(jobIds) || !jobIds.length
+    || jobIds.length > maxRepeatServices || !jobIds.every(validRosterId) || new Set(jobIds).size !== jobIds.length) {
+    throw new HttpsError("invalid-argument", "The services or the Cleaner are invalid.");
+  }
+  if (!validRosterId(actorUid)) {
+    throw new HttpsError("unauthenticated", "An authenticated manager is required.");
+  }
+  const organization = `organizations/${organizationId}`;
+  const jobReferences = jobIds.map((jobId) => database.doc(`${organization}/jobs/${jobId}`));
+
+  return database.runTransaction(async (transaction) => {
+    const [member, cleaner, ...jobSnapshots] = await Promise.all([
+      database.doc(`${organization}/members/${actorUid}`),
+      database.doc(`${organization}/cleaners/${cleanerId}`),
+      ...jobReferences,
+    ].map((reference) => transaction.get(reference)));
+    if (!isActiveManagerMembership(member.data())) {
+      throw new HttpsError("permission-denied", "Active organization manager access is required.");
+    }
+    const cleanerName = assignableCleanerName(cleaner, organizationId);
+    const seriesId = jobSnapshots[0].data()?.repeat?.seriesId;
+    if (!jobSnapshots.every((snapshot) => takesRepeatCleaner(snapshot.data(), { organizationId, cleanerId, seriesId }))) {
+      throw precondition("These services changed. Read them again.", "repeat-changed");
+    }
+    const services = await Promise.all(jobSnapshots.map(async (snapshot, index) => {
+      const job = snapshot.data();
+      const active = await transaction.get(jobReferences[index].collection("assignments").where("isActive", "==", true));
+      assertRosterConsistent(job, active.docs.map((entry) => entry.data()), organizationId, jobIds[index]);
+      return { jobId: jobIds[index], reference: jobReferences[index], job, revision: editableRevision(job) };
+    }));
+    if (services.some(({ job }) => hasMission2JobState(job))) await requireMission2Writes(transaction, database);
+    const propertyIds = [...new Set(services.filter(({ job }) => needsPropertyPrice(job)).map(({ job }) => job.propertyId))];
+    const properties = new Map(await Promise.all(propertyIds.map(async (propertyId) => [
+      propertyId, (await transaction.get(database.doc(`${organization}/properties/${propertyId}`))).data(),
+    ])));
+
+    services.sort((first, second) => String(first.job.scheduledDate).localeCompare(String(second.job.scheduledDate)));
+    const groupId = services[0].reference.collection("assignments").doc().id;
+    services.forEach(({ jobId, reference, job, revision }, index) => {
+      const assignedCleanerIds = [...job.assignedCleanerIds, cleanerId];
+      transaction.create(reference.collection("assignments").doc(), {
+        ...buildManagerDirectAssignmentData(job, { organizationId, jobId, cleanerId, cleanerName, actorUid }),
+        ...directPay(job, properties.get(job.propertyId) ?? null, organizationId, assignedCleanerIds.length),
+      });
+      transaction.update(reference, {
+        ...clearApprovedAssignmentBilling(job),
+        assignedCleanerIds,
+        operationalStatus: "ASSIGNED",
+        checklistContextRevision: revision + 1,
+        noticeGroup: { id: groupId, counts: { [cleanerId]: index === 0 ? services.length : 0 } },
+      });
+    });
+    return { cleanerId, jobIds: services.map(({ jobId }) => jobId) };
   });
 }
 

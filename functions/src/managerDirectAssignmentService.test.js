@@ -2,6 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import {
   assignCleanerDirectlyForManager,
+  assignCleanerToRepeatForManager,
   buildManagerDirectAssignmentData,
   removeAutomaticCleanerAssignmentForManager,
 } from "./managerDirectAssignmentService.js";
@@ -270,6 +271,123 @@ describe("manager direct Assignment", () => {
     expect(assignment).not.toHaveProperty("sourceOfferId");
     expect(assignment).not.toHaveProperty("cleanerAcknowledgedOfferId");
     expect(assignment).not.toHaveProperty("payoutId");
+  });
+});
+
+describe("the same Cleaner on several services of a repetition", () => {
+  const jobsPath = `organizations/${organizationId}/jobs`;
+  const repeat = { seriesId: "week-1", frequency: "WEEKLY", weekdays: [2] };
+  const service = (scheduledDate, overrides = {}) => ({
+    ...baseJob, organizationId, scheduledDate, cleanerPayout: 90, checklistContextRevision: 0, repeat, ...overrides,
+  });
+  const weeks = {
+    [`${jobsPath}/week-1`]: service("2027-01-05", { operationalStatus: "ASSIGNED", assignedCleanerIds: ["cleaner-a"] }),
+    [`${jobsPath}/week-2`]: service("2027-01-12"),
+    [`${jobsPath}/week-3`]: service("2027-01-19"),
+    [`${jobsPath}/week-4`]: service("2027-01-26"),
+  };
+  const all = { organizationId, cleanerId: "cleaner-a", actorUid: "manager-a", jobIds: ["week-3", "week-2", "week-4"] };
+  const world = (extra = {}) => fakeDatabase({ ...fixtures(), ...weeks, ...extra });
+  const assignmentsOf = (records, jobId) => [...records.entries()]
+    .filter(([path]) => path.startsWith(`${jobsPath}/${jobId}/assignments/`)).map(([, data]) => data);
+
+  it("assigns every service in one write, and one notice speaks for all of them", async () => {
+    const { database, records } = world();
+    await expect(assignCleanerToRepeatForManager(database, all)).resolves.toEqual({
+      cleanerId: "cleaner-a", jobIds: ["week-2", "week-3", "week-4"],
+    });
+    for (const jobId of ["week-2", "week-3", "week-4"]) {
+      expect(records.get(`${jobsPath}/${jobId}`)).toMatchObject({
+        operationalStatus: "ASSIGNED", assignedCleanerIds: ["cleaner-a"], checklistContextRevision: 1, repeat,
+      });
+      expect(assignmentsOf(records, jobId)).toEqual([expect.objectContaining({
+        source: "MANAGER_DIRECT", isActive: true, jobId, cleanerId: "cleaner-a", cleanerNameSnapshot: "Sample Cleaner",
+        scheduledDate: weeks[`${jobsPath}/${jobId}`].scheduledDate, assignedByUid: "manager-a",
+        paySnapshot: expect.objectContaining({ offeredCompensation: 90 }),
+      })]);
+    }
+    const groups = ["week-2", "week-3", "week-4"].map((jobId) => records.get(`${jobsPath}/${jobId}`).noticeGroup);
+    expect(new Set(groups.map((group) => group.id)).size).toBe(1);
+    expect(groups.map((group) => group.counts)).toEqual([{ "cleaner-a": 3 }, { "cleaner-a": 0 }, { "cleaner-a": 0 }]);
+    expect(records.get(`${jobsPath}/week-1`)).toEqual(weeks[`${jobsPath}/week-1`]);
+  });
+
+  it("fills a second spot and keeps who is already there", async () => {
+    const pair = { requiredCleanerCount: 2, operationalStatus: "ASSIGNED", assignedCleanerIds: ["cleaner-b"] };
+    const { database, records } = world({
+      [`${jobsPath}/week-2`]: service("2027-01-12", pair),
+      [`${jobsPath}/week-2/assignments/existing`]: { organizationId, jobId: "week-2", cleanerId: "cleaner-b", isActive: true },
+    });
+    await assignCleanerToRepeatForManager(database, { ...all, jobIds: ["week-2"] });
+    expect(records.get(`${jobsPath}/week-2`)).toMatchObject({
+      assignedCleanerIds: ["cleaner-b", "cleaner-a"], noticeGroup: { counts: { "cleaner-a": 1 } },
+    });
+  });
+
+  it("uses the property's price when the services have none, and reads it once", async () => {
+    const propertyPath = `organizations/${organizationId}/properties/property-a`;
+    const { database, records } = world({
+      [`${jobsPath}/week-2`]: service("2027-01-12", { cleanerPayout: null }),
+      [`${jobsPath}/week-3`]: service("2027-01-19", { cleanerPayout: null }),
+      [propertyPath]: { organizationId, defaultCleanerPrice: 75 },
+    });
+    await assignCleanerToRepeatForManager(database, { ...all, jobIds: ["week-2", "week-3"] });
+    for (const jobId of ["week-2", "week-3"]) {
+      expect(assignmentsOf(records, jobId)[0].paySnapshot).toMatchObject({ offeredCompensation: 75 });
+    }
+  });
+
+  it.each([
+    ["was deleted", service("2027-01-19", { archivedAt: "archive" })],
+    ["has invitations out", service("2027-01-19", { operationalStatus: "OFFERED" })],
+    ["started", service("2027-01-19", { operationalStatus: "IN_PROGRESS" })],
+    ["is full", service("2027-01-19", { operationalStatus: "ASSIGNED", assignedCleanerIds: ["cleaner-b"] })],
+    ["already has this Cleaner", service("2027-01-19", { requiredCleanerCount: 2, operationalStatus: "ASSIGNED", assignedCleanerIds: ["cleaner-a"] })],
+    ["belongs to another repetition", service("2027-01-19", { repeat: { ...repeat, seriesId: "other" } })],
+    ["does not repeat", service("2027-01-19", { repeat: undefined })],
+    ["follows the automatic offers", service("2027-01-19", { offerDistributionMode: "FIRST_ACCEPT_WINS" })],
+    ["waits for a replacement", service("2027-01-19", { manualReplacementOffer: { offerId: "x" } })],
+    ["belongs to another company", service("2027-01-19", { organizationId: "other-company" })],
+    ["has an old record format", service("2027-01-19", { schemaVersion: 1 })],
+  ])("changes nothing when one of the services %s", async (_, changed) => {
+    const { database, writes } = world({ [`${jobsPath}/week-3`]: changed });
+    await expect(assignCleanerToRepeatForManager(database, all)).rejects.toMatchObject({
+      code: "failed-precondition", details: { reason: "repeat-changed" },
+    });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("changes nothing when a service disappeared or its team needs review", async () => {
+    const gone = world();
+    gone.records.delete(`${jobsPath}/week-3`);
+    await expect(assignCleanerToRepeatForManager(gone.database, all)).rejects.toMatchObject({ details: { reason: "repeat-changed" } });
+    expect(gone.writes).toHaveLength(0);
+    const odd = world({ [`${jobsPath}/week-3/assignments/stray`]: { organizationId, jobId: "week-3", cleanerId: "cleaner-c", isActive: true } });
+    await expect(assignCleanerToRepeatForManager(odd.database, all)).rejects.toMatchObject({ details: { reason: "assignment-mismatch" } });
+    expect(odd.writes).toHaveLength(0);
+  });
+
+  it("asks for an active manager and an active Cleaner, like a single service", async () => {
+    const outsider = world(fixtures({ member: { role: "MANAGER", active: false } }));
+    await expect(assignCleanerToRepeatForManager(outsider.database, all)).rejects.toMatchObject({ code: "permission-denied" });
+    const inactive = world(fixtures({ cleaner: { name: "Sample Cleaner", active: false } }));
+    await expect(assignCleanerToRepeatForManager(inactive.database, all)).rejects.toMatchObject({ details: { reason: "cleaner-inactive" } });
+    expect([...outsider.writes, ...inactive.writes]).toHaveLength(0);
+  });
+
+  it("refuses a list it cannot trust before reading anything", async () => {
+    const many = Array.from({ length: 61 }, (_, index) => `week-${index}`);
+    for (const jobIds of [undefined, [], "week-2", ["week-2", "week-2"], ["../other"], [null], many]) {
+      const { database, writes } = world();
+      await expect(assignCleanerToRepeatForManager(database, { ...all, jobIds })).rejects.toMatchObject({ code: "invalid-argument" });
+      expect(writes).toHaveLength(0);
+    }
+  });
+
+  it("changes nothing if the write fails", async () => {
+    const { database, records } = fakeDatabase({ ...fixtures(), ...weeks }, { failCommit: true });
+    await expect(assignCleanerToRepeatForManager(database, all)).rejects.toThrow("synthetic transaction commit failure");
+    expect(records.get(`${jobsPath}/week-2`)).toEqual(weeks[`${jobsPath}/week-2`]);
   });
 });
 

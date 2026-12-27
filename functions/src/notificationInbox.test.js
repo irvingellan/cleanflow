@@ -136,3 +136,24 @@ it("tells the manager which services still wait for their approval, whether or n
     [true, true], [false, false], [false, false], [false, undefined], [false, undefined],
   ]);
 });
+
+it("says how many services one notice speaks for, and only a number it can trust", async () => {
+  const root = "organizations/" + organizationId;
+  const feed = { path: root + "/cleanerNotificationInboxes/recipient/items" };
+  const events = [["ASSIGNED", 7], ["CANCELLED", 3], ["ASSIGNED", undefined], ["ASSIGNED", "7"], ["ASSIGNED", 1]];
+  feed.docs = events.map(([type, serviceCount], i) => {
+    const id = String(i).padStart(64, "0");
+    return { id, data: () => ({
+      organizationId, cleanerId, jobId: "owned", type, eventId: id, serviceCount,
+      eventVersion: 1, processingState: "STORED", createdAt: { toMillis: () => 1 },
+    }) };
+  });
+  feed.size = feed.docs.length;
+  const { database } = databaseFixture({
+    [root + "/members/account"]: { organizationId, cleanerId, sessionId, role: "CLEANER", active: true },
+    [root + "/cleaners/recipient"]: { active: true },
+    [root + "/jobs/owned"]: { organizationId, assignedCleanerId: cleanerId, operationalStatus: "ASSIGNED" },
+  }, feed);
+  const { items } = await query(database, {});
+  expect(items.map((item) => item.serviceCount)).toEqual([7, 3, undefined, undefined, undefined]);
+});

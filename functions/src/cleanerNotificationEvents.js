@@ -19,14 +19,31 @@ export function notificationRevision(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
+/**
+ * One action of the manager can change several services of a repetition. Each service written by it carries the
+ * same `noticeGroup.id`, and says per cleaner how many services the notice speaks for: 0 when another one tells her.
+ */
+function groupedServiceCount(before, after, cleanerId) {
+  const group = after?.noticeGroup;
+  if (!validInboxSegment(group?.id) || group.id === before?.noticeGroup?.id) return null;
+  const count = group.counts?.[cleanerId];
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
 export function planCleanerJobInboxEvents(before, after) {
   const previous = new Set(notificationRoster(before));
   const next = new Set(notificationRoster(after));
   const changes = [];
+  const addGrouped = (change) => {
+    const serviceCount = groupedServiceCount(before, after, change.cleanerId);
+    if (serviceCount === 0) return;
+    changes.push(serviceCount > 1 ? { ...change, serviceCount } : change);
+  };
   for (const cleanerId of previous) {
     if (!next.has(cleanerId)) {
       if (before.operationalStatus === "COMPLETED") continue;
-      changes.push({ cleanerId, type: after && !after.archivedAt ? types.unassigned : types.cancelled });
+      if (after && !after.archivedAt) changes.push({ cleanerId, type: types.unassigned });
+      else addGrouped({ cleanerId, type: types.cancelled });
     } else if (after.operationalStatus !== "COMPLETED"
       && (before.scheduledDate !== after.scheduledDate || (before.scheduledStart || null) !== (after.scheduledStart || null))) {
       changes.push({ cleanerId, type: types.rescheduled });
@@ -39,9 +56,13 @@ export function planCleanerJobInboxEvents(before, after) {
     const previousClaim = batch ? before?.lastAutomaticOfferAcceptance : before?.firstAcceptClaim;
     const automatic = isAutomaticOfferJob(after) && claim?.cleanerId === cleanerId
       && validInboxSegment(claim.assignmentId) && claim.assignmentId !== previousClaim?.assignmentId;
+    if (!automatic) {
+      addGrouped({ cleanerId, type: types.assigned });
+      continue;
+    }
     changes.push({
-      cleanerId, type: automatic ? types.automatic : types.assigned,
-      ...(automatic && batch ? { automaticAssignmentId: claim.assignmentId } : {}),
+      cleanerId, type: types.automatic,
+      ...(batch ? { automaticAssignmentId: claim.assignmentId } : {}),
     });
   }
   return changes;
@@ -76,7 +97,7 @@ export function recordCleanerJobInboxEvents(database, { organizationId, jobId, b
   const current = after?.data();
   if ([previous, current].some((job) => job?.organizationId != null && job.organizationId !== organizationId)) return 0;
   const organization = database.collection("organizations").doc(organizationId);
-  const records = planCleanerJobInboxEvents(previous, current).map(({ cleanerId, type, automaticAssignmentId }) => {
+  const records = planCleanerJobInboxEvents(previous, current).map(({ cleanerId, type, automaticAssignmentId, serviceCount }) => {
     const removedService = removedServiceNotice(type, previous);
     return {
       organizationId,
@@ -88,6 +109,7 @@ export function recordCleanerJobInboxEvents(database, { organizationId, jobId, b
       contextRevision: notificationRevision(current?.checklistContextRevision),
       scheduleRevision: notificationRevision(current?.scheduleRevision),
       ...(automaticAssignmentId ? { automaticAssignmentId } : {}),
+      ...(serviceCount ? { serviceCount } : {}),
       createdAt: after?.updateTime || before?.readTime,
       ...(removedService ? { removedService } : {}),
     };
