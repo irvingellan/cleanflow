@@ -45,6 +45,37 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("CleanerHubApp (live data boundary)", () => {
+  it("shows the first services of a new cleaner when they arrive while the app is open", () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    expect(screen.getByRole("button", { name: "Hoje: 0 serviços" })).toHaveAttribute("aria-pressed", "true");
+
+    act(() => handlers.agenda({ entries: [entries[0]], fromCache: false }));
+    expect(screen.getByRole("button", { name: "Agendadas depois de hoje: 1 serviço" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Maple Example House/ })).toBeVisible();
+  });
+
+  it("does not leave the list she chose when her first services arrive", async () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [], fromCache: false }));
+    await userEvent.click(screen.getByRole("button", { name: /^Concluídas/ }));
+
+    act(() => handlers.agenda({ entries: [entries[0]], fromCache: false }));
+    expect(screen.getByRole("button", { name: /^Concluídas/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("stays on Today when the only service of the day leaves it", () => {
+    const { service, handlers } = fakeService();
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [{ ...entries[0], id: "ana__j0", jobId: "j0", scheduledDate: today }, entries[0]], fromCache: false }));
+    expect(screen.getByRole("button", { name: "Hoje: 1 serviço" })).toHaveAttribute("aria-pressed", "true");
+
+    act(() => handlers.agenda({ entries: [entries[0]], fromCache: false }));
+    expect(screen.getByRole("button", { name: "Hoje: 0 serviços" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it.each([
     ["Agendadas", entries[0]],
     ["Ofertas", entries[1]],
