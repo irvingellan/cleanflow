@@ -506,7 +506,9 @@ export function JobDetail({
       return;
     }
     if (intent === "offers") {
-      focusIntentSection(offersSectionRef);
+      // With no reply to read and nothing to retry there, that section only repeats this button.
+      if (canOfferToCleaners && !sortedOffers.length && !hasOffersError) onOfferToCleaners();
+      else focusIntentSection(offersSectionRef);
       return;
     }
     if (intent === "assignment") {

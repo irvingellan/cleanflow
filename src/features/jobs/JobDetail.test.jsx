@@ -1177,6 +1177,24 @@ describe("JobDetail lifecycle actions", () => {
     expect(screen.getByRole("button", { name: "Refresh offers" })).toBeVisible();
   });
 
+  it("the next step of a service nobody was offered yet opens the list of cleaners", () => {
+    const onOfferToCleaners = vi.fn();
+    renderJobDetail("UNASSIGNED", { schemaVersion: 2, assignedCleanerIds: [] }, { onOfferToCleaners });
+    fireEvent.click(screen.getByRole("button", { name: "Next step: Offer cleaning to cleaners" }));
+    expect(onOfferToCleaners).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it.each([
+    ["a cleaner has already answered", { offers: [{ id: "offer-1", cleanerId: "cleaner-1", cleanerName: "Ana", status: "DECLINED" }] }],
+    ["the offers could not be read", { hasOffersError: true }],
+  ])("the next step stays on the offers when %s", async (_why, overrides) => {
+    const onOfferToCleaners = vi.fn();
+    renderJobDetail("UNASSIGNED", { schemaVersion: 2, assignedCleanerIds: [], ...overrides }, { onOfferToCleaners });
+    fireEvent.click(screen.getByRole("button", { name: "Next step: Offer cleaning to cleaners" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Offers" })).toHaveFocus());
+    expect(onOfferToCleaners).not.toHaveBeenCalled();
+  });
+
   it("retains the offer CTA for a legacy unassigned Job", () => {
     renderJobDetail("UNASSIGNED");
 

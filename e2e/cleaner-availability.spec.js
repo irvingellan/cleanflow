@@ -48,7 +48,6 @@ test("a manager can offer a Job to a cleaner whose profile marks the time unavai
   await form.getByRole("textbox", { name: "Notes" }).fill(note);
   await form.getByRole("button", { name: "Create job" }).click();
   await page.getByRole("button", { name: "Next step: Offer cleaning to cleaners", exact: true }).click();
-  await page.locator(".offers-section").getByRole("button", { name: "Offer cleaning to cleaners", exact: true }).click();
 
   const picker = page.locator(".offer-form");
   const options = picker.locator(".cleaner-list").getByRole("checkbox");

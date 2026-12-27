@@ -161,7 +161,6 @@ test("a v2 Job can offer, collect interest, and assign multiple cleaners before 
   expect((await quickOfferAction.boundingBox()).y).toBeLessThan(844);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("button", { name: "Next step: Offer cleaning to cleaners", exact: true }).click();
-  await page.locator(".offers-section").getByRole("button", { name: "Offer cleaning to cleaners", exact: true }).click();
   await page.getByLabel("E2E Team Cleaner A").check();
   await page.getByLabel("E2E Team Cleaner B").check();
   await page.getByRole("button", { name: "Create offers" }).click();

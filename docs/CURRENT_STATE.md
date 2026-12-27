@@ -28,6 +28,13 @@ A cleaner who opened the app before she had any service stayed on an empty "Toda
 first ones arrived. The agenda now chooses its list when they arrive. Her pay is written with
 the cents ("$80.00"), as in the rest of the product. Frontend only.
 
+## 2026-12-26 — Offering a service: one tap less · review candidate
+
+The suggested next step of a service nobody was offered yet opens the list of cleaners. It used to
+scroll to the Offers section, where the same button had to be tapped again. When the history of a
+house is longer than the 40 cleanings the list reads, the list says so instead of warning that a
+search limit was reached. Frontend only.
+
 ## 2026-12-23 — Paste schedule · review candidate
 
 A manager can paste a message, a copied table or notes and create the services found in it,
