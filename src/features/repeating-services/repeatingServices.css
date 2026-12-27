@@ -188,6 +188,13 @@
   text-wrap: balance;
 }
 
+/* On a phone a long name takes the whole line, and so does what is next to it. */
+@media (max-width: 719px) {
+  .repeat-panel .button-row .button {
+    flex: 1 1 auto;
+  }
+}
+
 .repeat-section__error {
   display: grid;
   gap: 10px;
@@ -199,14 +206,19 @@
   gap: 8px;
 }
 
-/* Only the date matters here, so a service without a cleaner is one line high. */
-.repeat-next .record-service {
-  align-content: center;
-  min-height: 52px;
+/* Who does it, or that nobody does yet, stays under the date: every row is as high as the next and no date breaks. */
+.repeat-next .record-service > .status-badge {
+  grid-area: 2 / 1;
+  justify-self: start;
 }
 
-.repeat-next .record-service__detail {
+.repeat-next .record-service > .status-badge + .record-service__detail {
+  grid-area: 3 / 1 / auto / 3;
   min-height: 0;
+}
+
+.repeat-next .record-service > .status-badge ~ .record-service__open {
+  grid-row: 1 / span 3;
 }
 
 .repeat-next > .button {

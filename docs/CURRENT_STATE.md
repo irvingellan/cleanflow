@@ -1,5 +1,17 @@
 # CleanFlow — Current State
 
+## 2026-12-26 — Services that repeat · review candidate
+
+A manager can create a client's weekly, fortnightly or monthly services at once, put the same
+cleaner on them, add dates near the end, and stop. Behavior:
+[Services that repeat](WORKFLOWS.md#services-that-repeat). Code: `src/features/repeating-services/`
+and `functions/src/managerDirectAssignmentService.js`. A new Function, `assignCleanerToRepeat`,
+must be deployed before Hosting; `syncCleanerAgendaOnJobWrite` and `listNotificationInbox` change so
+that several services arrive in one notice. No Rule or index changed, and the new fields (`repeat`
+on a Job, `noticeGroup` and `serviceCount` on a notice) are optional. Verified with unit tests, the
+emulators and the synthetic harness in Chromium and Playwright WebKit. Not verified on a physical
+device or with real push delivery.
+
 ## 2026-12-26 — Paste a list of properties · review candidate
 
 A manager can paste a list and register its Properties and new Clients together, after

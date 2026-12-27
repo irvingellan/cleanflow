@@ -69,6 +69,9 @@ every two, three or four weeks, or once a month, up to 60 services at a time.
    takes out. It can also just end, and leave its services as they are.
 6. A repetition that ends within two weeks, or ended up to two weeks ago, shows on Home
    and in that section, so a client is not forgotten when the dates run out.
+7. While nobody is on it, a repetition is one decision, so Home shows one card for it: its
+   next service, and how many wait for a cleaner. A service of today or tomorrow, one that
+   was already offered and one of a past day keep their own card.
 
 It does not create services by itself, change the time or the price of the next ones, or
 replace a cleaner across the repetition.

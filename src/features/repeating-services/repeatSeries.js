@@ -44,6 +44,24 @@ export function servicesWithoutCleaner(jobs, cleanerId) {
     && !isAutomaticOfferJob(job) && !job.manualReplacementOffer && !isJobFilled(job) && !rosterCleanerIds(job).includes(cleanerId));
 }
 
+/**
+ * On Home, one decision covers a repetition without a cleaner, so its next service speaks for the others.
+ * For each service without a cleaner from today on: which one speaks for it, on what day, and for how many.
+ */
+export function openRepeats(openJobs, today) {
+  const bySeries = new Map();
+  const byJob = new Map();
+  for (const { id, repeat, operationalStatus, scheduledDate } of openJobs) {
+    const seriesId = normalizeRepeat(repeat)?.seriesId;
+    if (!seriesId || operationalStatus !== "UNASSIGNED" || !(scheduledDate >= today)) continue;
+    if (!bySeries.has(seriesId)) bySeries.set(seriesId, { nextId: id, nextDate: scheduledDate, count: 0 });
+    const open = bySeries.get(seriesId);
+    open.count += 1;
+    byJob.set(id, open);
+  }
+  return byJob;
+}
+
 export function isDeletable(job) {
   return !isArchived(job) && ["UNASSIGNED", "OFFERED", "ASSIGNED"].includes(job.operationalStatus);
 }

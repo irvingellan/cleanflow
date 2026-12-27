@@ -131,7 +131,7 @@ describe("Dashboard cleaner names across Job schemas", () => {
     vi.useRealTimers();
   });
 
-  async function loadDashboard({ upcoming = [], completed = [], names = {} }) {
+  async function loadDashboard({ open = [], upcoming = [], completed = [], names = {} }) {
     const snapshot = (records) => ({
       docs: records.map(({ id, ...data }) => ({ id, data: () => data })),
     });
@@ -144,7 +144,7 @@ describe("Dashboard cleaner names across Job schemas", () => {
     }));
     for (const records of [
       [{ id: "property-a" }],
-      [],
+      jobs(open),
       [],
       jobs(upcoming),
       jobs(completed),
@@ -165,6 +165,47 @@ describe("Dashboard cleaner names across Job schemas", () => {
   const summary = (job, dashboard) => assignedCleanerSummary(
     job, dashboard.cleanerNamesById, translate, "Not assigned",
   );
+
+  describe("a repetition without a cleaner", () => {
+    // Today is Wednesday, September 30, 2026, so the assignment horizon ends on October 14.
+    const weekly = (dates, extra = {}) => dates.map((scheduledDate) => ({
+      id: `weekly-${scheduledDate}`, scheduledDate, operationalStatus: "UNASSIGNED",
+      repeat: { seriesId: "weekly", frequency: "WEEKLY", weekdays: [5] }, ...extra,
+    }));
+    const ids = (jobs) => jobs.map(({ id }) => id);
+
+    it("is one decision: its next service speaks for the others", async () => {
+      const dashboard = await loadDashboard({ open: [
+        ...weekly(["2026-10-02", "2026-10-09", "2026-10-16", "2026-10-23"]),
+        { id: "once", scheduledDate: "2026-10-05", operationalStatus: "UNASSIGNED" },
+        { id: "far", scheduledDate: "2026-11-20", operationalStatus: "UNASSIGNED" },
+      ] });
+
+      expect(ids(dashboard.attentionJobs)).toEqual(["weekly-2026-10-02", "once", "far"]);
+      expect(dashboard.openInRepeat).toEqual({ "weekly-2026-10-02": 4 });
+      // The planning line does not count again what that card already says.
+      expect(dashboard.laterAssignment).toEqual({ count: 1, after: "2026-10-14", firstDate: "2026-11-20" });
+      expect(dashboard.counts.needsAssignment).toBe(6);
+    });
+
+    it("counts every service in the planning line while the first one is far", async () => {
+      const dashboard = await loadDashboard({ open: weekly(["2026-10-23", "2026-10-30", "2026-11-06"]) });
+      expect(dashboard.laterAssignment).toEqual({ count: 3, after: "2026-10-14", firstDate: "2026-10-23" });
+    });
+
+    it("leaves out neither a service of a past day nor one that was already offered", async () => {
+      const [offered] = weekly(["2026-10-09"], { operationalStatus: "OFFERED" });
+      const dashboard = await loadDashboard({ open: [...weekly(["2026-09-25", "2026-10-02", "2026-10-16"]), offered] });
+      expect(ids(dashboard.attentionJobs)).toEqual(["weekly-2026-09-25", "weekly-2026-10-02", "weekly-2026-10-09"]);
+      expect(dashboard.openInRepeat).toEqual({ "weekly-2026-10-02": 2 });
+    });
+
+    it("still shows each service of today and tomorrow", async () => {
+      const both = weekly(["2026-09-30", "2026-10-01", "2026-10-07"]);
+      const dashboard = await loadDashboard({ open: both, upcoming: both.slice(0, 2) });
+      expect(ids(dashboard.attentionJobs)).toEqual(["weekly-2026-09-30", "weekly-2026-10-01"]);
+    });
+  });
 
   it("resolves a v2 roster name in one existing batched lookup", async () => {
     const dashboard = await loadDashboard({

@@ -58,6 +58,7 @@ const messages = {
     houseRepeats: "Repeats: {rule}",
     homeTitle: "Repetitions ending", homeHint: "Create more dates so no client is left out.",
     homeEnds: "Ends on {date}", homeEnded: "Ended on {date}",
+    homeOpen: "{rule}: {count} jobs without a cleaner",
     deleteOnlyThis: "This job repeats and only this one will be deleted. To delete the next ones too, use “Stop repeating” under Repeats.",
   },
   pt: {
@@ -117,6 +118,7 @@ const messages = {
     houseRepeats: "Repetição: {rule}",
     homeTitle: "Repetições terminando", homeHint: "Crie mais datas para nenhum cliente ficar de fora.",
     homeEnds: "Termina em {date}", homeEnded: "Terminou em {date}",
+    homeOpen: "{rule}: {count} serviços sem cleaner",
     deleteOnlyThis: "Este serviço se repete e só ele será excluído. Para excluir também os próximos, use “Parar de repetir”, em Repetição.",
   },
   es: {
@@ -176,6 +178,7 @@ const messages = {
     houseRepeats: "Repetición: {rule}",
     homeTitle: "Repeticiones por terminar", homeHint: "Crea más fechas para que ningún cliente quede fuera.",
     homeEnds: "Termina el {date}", homeEnded: "Terminó el {date}",
+    homeOpen: "{rule}: {count} servicios sin cleaner",
     deleteOnlyThis: "Este servicio se repite y solo este se eliminará. Para eliminar también los próximos, usa “Dejar de repetir”, en Repetición.",
   },
 };

@@ -27,6 +27,8 @@ import {
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { EndingRepeats } from "../repeating-services/EndingRepeats.jsx";
+import { normalizeRepeat } from "../repeating-services/repeatDates.js";
+import { repeatLabel, repeatMessage } from "../repeating-services/repeatMessages.js";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
 
 export function Dashboard({
@@ -73,6 +75,7 @@ export function Dashboard({
   const openIssues = dashboardData?.openIssues || [];
   const offersByJob = dashboardData?.offersByJob || {};
   const pendingOffersByJob = dashboardData?.pendingOffersByJob || {};
+  const openInRepeat = dashboardData?.openInRepeat || {};
   const cleanerNamesById = dashboardData?.cleanerNamesById || {};
   const next48HoursJobs = dashboardData?.next48HoursJobs || [];
   const recentlyCompletedJobs = dashboardData?.recentlyCompletedJobs || [];
@@ -114,8 +117,9 @@ export function Dashboard({
     isUrgent,
     job,
     label: assignmentAttentionLabel(job, translate),
-    detail:
-      job.operationalStatus === "UNASSIGNED"
+    detail: openInRepeat[job.id]
+      ? repeatMessage(language, "homeOpen", { rule: repeatLabel(normalizeRepeat(job.repeat), language), count: openInRepeat[job.id] })
+      : job.operationalStatus === "UNASSIGNED"
         ? translate("dashboard.noOffers")
         : translate("dashboard.noInterestedCleaners"),
     status: formatOperationalStatus(job.operationalStatus, translate),
