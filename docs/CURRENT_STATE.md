@@ -22,6 +22,12 @@ and the records are saved by the existing `createClient` and `createProperty`. V
 tests and the synthetic harness (`e2e/pilot-feedback/paste-properties.spec.js`) in Chromium and
 Playwright WebKit. Not verified on a physical device or with a company's real list.
 
+## 2026-12-26 — Cleaner app: first services and pay with cents · review candidate
+
+A cleaner who opened the app before she had any service stayed on an empty "Today" after her
+first ones arrived. The agenda now chooses its list when they arrive. Her pay is written with
+the cents ("$80.00"), as in the rest of the product. Frontend only.
+
 ## 2026-12-23 — Paste schedule · review candidate
 
 A manager can paste a message, a copied table or notes and create the services found in it,
