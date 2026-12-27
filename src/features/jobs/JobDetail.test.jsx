@@ -92,6 +92,7 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         onStartCleaning={noOp}
         onCompleteCleaning={callbacks.onCompleteCleaning || noOp}
         onUpdatePrices={callbacks.onUpdatePrices || noOp}
+        onCorrectPrice={callbacks.onCorrectPrice}
         onUpdateDetails={callbacks.onUpdateDetails || noOp}
         onUpdateSchedule={callbacks.onUpdateSchedule || noOp}
         onOfferManualReplacement={callbacks.onOfferManualReplacement}
@@ -119,6 +120,14 @@ describe("JobDetail of a service that repeats", () => {
     renderJobDetail("ASSIGNED", job, { onRepeatChange: vi.fn() }, team);
     expect(await screen.findByRole("button", { name: "Put Ana Demo on it too" })).toBeInTheDocument();
     expect(screen.getByText("Every Tuesday")).toBeInTheDocument();
+  });
+
+  it("shows the repetition once, however often the page around it changes", async () => {
+    getPropertyJobsFrom.mockResolvedValue({ jobs: [], isPartial: false });
+    const page = (notes) => jobDetail("ASSIGNED", { ...job, notes }, { onRepeatChange: vi.fn(), onCorrectPrice: vi.fn() }, team);
+    const { rerender } = renderExpanded(page("First"));
+    for (const notes of ["Second", "Third", "Fourth"]) rerender(page(notes));
+    expect(await screen.findAllByText("Repeats")).toHaveLength(1);
   });
 
   it("says nothing about it where the screen around it cannot follow a change", () => {

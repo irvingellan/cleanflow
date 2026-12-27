@@ -1049,7 +1049,7 @@ export function JobDetail({
 
       </JobDetailSection>
 
-      {onRepeatChange && <JobRepeatSection key={job.id} job={job} currentUid={currentUid} onOpenJob={onOpenJob} onChange={onRepeatChange}
+      {onRepeatChange && <JobRepeatSection key={`repeat-${job.id}`} job={job} currentUid={currentUid} onOpenJob={onOpenJob} onChange={onRepeatChange}
         isRequested={initialFocus === "repeat"}
         cleaners={isAssignmentAware ? assignedCleanerIds.map((id, index) => ({ id, name: summaryCleanerNames[index] })) : []} />}
 
