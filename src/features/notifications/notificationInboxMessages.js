@@ -55,6 +55,7 @@ const messages = {
   "inbox.event.ASSIGNED.several": ["{count} serviços confirmados", "{count} jobs confirmed", "{count} servicios confirmados"],
   "inbox.event.CANCELLED.several": ["{count} serviços cancelados", "{count} jobs cancelled", "{count} servicios cancelados"],
   "inbox.several.onSchedule": ["Todos já estão na sua agenda.", "All of them are on your schedule.", "Todos ya están en tu agenda."],
+  "inbox.several.stillOnSchedule": ["A sua agenda mostra os que continuam.", "Your schedule shows the ones that remain.", "Tu agenda muestra los que siguen."],
   "inbox.several.from": ["A partir de {when}", "From {when}", "Desde {when}"],
   "inbox.event.RESCHEDULED": ["Data ou horário alterado", "Date or time changed", "Cambió la fecha o la hora"],
   "inbox.event.CANCELLED": ["Serviço cancelado", "Job cancelled", "Servicio cancelado"],

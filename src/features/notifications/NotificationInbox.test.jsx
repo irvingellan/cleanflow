@@ -72,6 +72,18 @@ describe("Notification Inbox", () => {
     expect(single).not.toHaveTextContent("Todos já estão");
   });
 
+  it("sends her to the schedule when the first of several services is no longer hers", async () => {
+    const service = { list: vi.fn().mockResolvedValue({ unreadCount: 0, items: [
+      { id: "taken", type: "ASSIGNED", read: true, openable: false, serviceLabel: null, serviceCount: 7 },
+    ] }) };
+    render(<Example service={service} onOpen={vi.fn()} />);
+    const notice = await screen.findByRole("listitem");
+    expect(within(notice).getByRole("heading", { name: "7 serviços confirmados" })).toBeVisible();
+    expect(notice).toHaveTextContent("A sua agenda mostra os que continuam.");
+    expect(notice).not.toHaveTextContent("Todos já estão");
+    expect(notice).not.toHaveTextContent("Este item não está mais disponível.");
+  });
+
   it("stops asking for a review approved on this device before the server is asked again", async () => {
     const reviews = ["a", "b"].map((id) => ({ ...items[0], id, type: "CHECKLIST_READY_FOR_REVIEW", reviewPending: true }));
     const service = { list: vi.fn().mockResolvedValue({ items: reviews, unreadCount: 2 }) };
