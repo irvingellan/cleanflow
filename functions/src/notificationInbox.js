@@ -74,12 +74,13 @@ function targetOfferReference(jobRef, job, event, organizationId) {
 }
 
 function projectAuthorizedTarget(organization, event, identity, job, offer, { forPush = false, now = new Date() } = {}) {
+  if (event.type === cleanerTypes.visit) return { destination: { kind: "SCHEDULE" }, serviceLabel: null };
   // A pilot test names no Job. It may reach an approved device and then stays
   // in the cleaner's Inbox as a read-only record.
   if (event.type === cleanerTypes.pilotTest) {
     return forPush && identity.role === cleanerRole ? { destination: { kind: "INBOX" }, serviceLabel: null } : null;
   }
-  if (event.type === managerTypes.today || event.type === managerTypes.tomorrow) {
+  if (event.type === managerTypes.reminded || event.type === managerTypes.today || event.type === managerTypes.tomorrow) {
     return { destination: { kind: "DASHBOARD" }, serviceLabel: null };
   }
   if (job?.organizationId != null && job.organizationId !== organization.id) return null;
@@ -127,6 +128,12 @@ function currentCleanerPushEvent(job, event) {
 async function authorizedTarget(transaction, organization, event, identity, options = {}) {
   const normalized = { ...identity, role: options.forPush ? cleanerRole : identity.role };
   if (!validInboxEvent(event, event?.eventId, normalized) || organization.id !== identity.organizationId) return null;
+  if (options.forPush && event.type === cleanerTypes.visit) {
+    if (!Array.isArray(event.jobIds) || !event.jobIds.length || event.jobIds.length > 20 || !event.jobIds.every(validInboxSegment)) return null;
+    const jobs = await transaction.getAll(...event.jobIds.map(id => organization.collection("jobs").doc(id)));
+    if (!jobs.some(doc => validVisitJob(doc.data(), organization.id, identity.cleanerId, event.targetDate))) return null;
+    return projectAuthorizedTarget(organization, event, normalized);
+  }
 
   const jobRef = targetJobReference(organization, event, options.forPush);
   // A deleted Job has no reference data, but may still have a valid cancellation.
@@ -311,6 +318,7 @@ export async function listNotificationInboxForRequest(database, { organizationId
       return {
         id,
         type: event.type,
+        ...(managerCanOpen && event.type === managerTypes.reminded ? event.summary : {}),
         createdAtMs: event.createdAt.toMillis(),
         priority: event.priority,
         read: Boolean(records.get(receiptRefs[index].path)?.readAt),
@@ -358,4 +366,9 @@ export async function changeNotificationInboxItemForRequest(database, { organiza
     }
     return open ? { state: "opened", destination: target.destination } : { state: "read" };
   });
+}
+
+export function validVisitJob(job, organizationId, cleanerId, targetDate) {
+  return job?.operationalStatus === "ASSIGNED" && !job.startedAt && !job.archivedAt && job.scheduledDate === targetDate
+    && (job.organizationId == null || job.organizationId === organizationId) && notificationRoster(job).includes(cleanerId);
 }

@@ -7,6 +7,7 @@ export const inboxItemsCollection = "items";
 export const inboxReadCollection = "notificationInboxReadStates";
 
 export const cleanerInboxTypes = Object.freeze({
+  visit: "VISIT_TOMORROW",
   offer: "NEW_OFFER",
   automatic: "AUTO_ASSIGNED",
   assigned: "ASSIGNED",
@@ -18,6 +19,7 @@ export const cleanerInboxTypes = Object.freeze({
 });
 
 export const managerInboxTypes = Object.freeze({
+  reminded: "CLEANERS_REMINDED",
   interest: "CLEANER_INTERESTED",
   automatic: "AUTO_ASSIGNMENT_CONFIRMED",
   automaticBatchFilled: "AUTO_OFFER_BATCH_FILLED",
@@ -113,7 +115,7 @@ export function linkOfferConfirmationNotice(type, value) {
 }
 
 /** Manager event metadata and push outbox are committed by the same source operation. */
-export function createManagerInboxItem(transaction, organization, { eventId, type, jobId, runId, targetDate, automaticOffer, linkConfirmation }) {
+export function createManagerInboxItem(transaction, organization, { eventId, type, jobId, runId, targetDate, automaticOffer, linkConfirmation, summary }) {
   if (!isInboxId(eventId) || !Object.values(managerInboxTypes).includes(type)) {
     throw new Error("Invalid manager inbox event.");
   }
@@ -121,6 +123,7 @@ export function createManagerInboxItem(transaction, organization, { eventId, typ
   const confirmation = linkOfferConfirmationNotice(type, linkConfirmation);
   transaction.create(organization.collection(managerInboxCollection).doc(eventId), inboxEventRecord({
     eventId, organizationId: organization.id, type, jobId,
+    ...(summary ? { summary } : {}),
     ...(runId ? { runId } : {}),
     ...(targetDate ? { targetDate } : {}),
     ...(notice ? { automaticOffer: notice } : {}),
@@ -129,7 +132,7 @@ export function createManagerInboxItem(transaction, organization, { eventId, typ
 }
 
 export function createManagerReminderInboxItem(transaction, organization, reminder, eventId) {
-  createManagerInboxItem(transaction, organization, { eventId, type: reminder.type, targetDate: reminder.targetDate });
+  createManagerInboxItem(transaction, organization, { eventId, type: reminder.type, targetDate: reminder.targetDate, summary: reminder.summary });
 }
 
 export function offerInboxGeneration(offer) {

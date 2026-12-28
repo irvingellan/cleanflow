@@ -118,6 +118,11 @@ export async function processManagerReminderWindow(type, { now = new Date() } = 
     return { ...reminder, skipped: "no-jobs" };
   }
 
+  return deliverManagerReminder(reminder);
+}
+
+/** One Inbox item and at most one push for each organization, day and reminder type. */
+export async function deliverManagerReminder(reminder) {
   const organization = organizationReference();
   const inboxId = inboxEventId("manager-reminder", reminderDeliveryId(organizationId, reminder));
   await db.runTransaction(async (transaction) => {
@@ -130,7 +135,7 @@ export async function processManagerReminderWindow(type, { now = new Date() } = 
   const claim = await claimManagerReminderDelivery(reminder, provider);
   if (!claim.claimed) {
     logger.info("Manager reminder skipped because the window was already claimed.", {
-      reminderType: type,
+      reminderType: reminder.type,
       targetDate: reminder.targetDate,
     });
     return { ...reminder, skipped: "already-claimed" };

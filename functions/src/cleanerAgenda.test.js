@@ -36,7 +36,7 @@ describe("cleaner agenda projection", () => {
       organizationId: "org", cleanerId: "ana", jobId: "j1", jobStatus: "ASSIGNED",
       scheduledDate: "2026-11-06", scheduledStart: "10:30", propertyName: "Maple Example House",
       address: null, notes: "Synthetic task A\nSynthetic task B",
-      scheduleRevision: 2, reschedule: null, kind: "ASSIGNED", serviceType: "STANDARD", acknowledged: true, offerStatus: null, offeredCompensation: null,
+      scheduleRevision: 2, visitConfirmed: false, reschedule: null, kind: "ASSIGNED", serviceType: "STANDARD", acknowledged: true, offerStatus: null, offeredCompensation: null,
       checklist: { status: "NONE", started: false }, checklistStatus: "NONE", checklistStarted: false,
     });
     expect(JSON.stringify([...entries.values()])).not.toMatch(/250|150|private/);

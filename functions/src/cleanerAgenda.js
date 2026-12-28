@@ -150,6 +150,7 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
     entries.set(cleanerId, {
       ...baseEntry(organizationId, jobId, cleanerId, job),
       kind: agendaKinds.assigned,
+      visitConfirmed: job.visitConfirmations?.[cleanerId]?.scheduleRevision === revision(job.scheduleRevision),
       ...holderDetails,
       acknowledged: Boolean(assignment?.cleanerAcknowledgedAt),
       offerStatus: null,
@@ -214,7 +215,7 @@ export function agendaEntryId(cleanerId, jobId) {
 
 const comparedFields = [
   "organizationId", "cleanerId", "jobId", "kind", "jobStatus", "scheduledDate", "scheduledStart", "completedDate",
-  "propertyName", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "payAdjusted", "offerExpiresAtMs",
+  "propertyName", "visitConfirmed", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "payAdjusted", "offerExpiresAtMs",
   "offerDistributionMode", "confirmationMode", "replacementOfferId", "checklistStatus", "checklistStarted", "serviceType", "address", "notes",
 ];
 

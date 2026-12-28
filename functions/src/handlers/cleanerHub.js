@@ -12,7 +12,7 @@ import {
   revokeCleanerHubAccessForManager,
 } from "../cleanerHubAccess.js";
 import { initialChecklistRunId } from "../checklistRunService.js";
-import { respondToRescheduleForCleaner } from "../jobScheduleResponseService.js";
+import { confirmVisitForCleaner, respondToRescheduleForCleaner } from "../jobScheduleResponseService.js";
 import { db, isWarmupCall, organizationId } from "../runtime/firebase.js";
 import { hashToken, newChecklistCapabilityToken } from "../runtime/publicHttp.js";
 
@@ -69,5 +69,12 @@ export async function respondToMyReschedule(request) {
   return respondToRescheduleForCleaner(db, {
     organizationId, cleanerId, uid, sessionId, eventId: request.data?.eventId, jobId: request.data?.jobId,
     scheduleRevision: request.data?.scheduleRevision, decision: request.data?.decision,
+  });
+}
+
+export async function confirmMyVisit(request) {
+  const { cleanerId, uid, sessionId } = await requireActiveCleaner(db, request, organizationId);
+  return confirmVisitForCleaner(db, {
+    organizationId, cleanerId, uid, sessionId, jobId: request.data?.jobId, scheduleRevision: request.data?.scheduleRevision,
   });
 }

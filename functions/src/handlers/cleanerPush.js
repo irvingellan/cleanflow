@@ -16,7 +16,7 @@ async function cleanerPushIdentity(request) {
   return { organizationId, ...await requireActiveCleaner(db, request, organizationId) };
 }
 
-function cleanerPushMode() {
+export function cleanerPushMode() {
   const options = devCenterEnvironmentOptions();
   const environment = resolveDevCenterEnvironment({
     ...options, functionsEmulator: emulatorPushDisabled() ? "true" : options.functionsEmulator,
@@ -76,7 +76,7 @@ export async function cleanerPushTest(request) {
 }
 
 export async function notifyCleanerInboxEvent(event) {
-  if (!event.data) return;
+  if (!event.data || event.data.data?.()?.type === "VISIT_TOMORROW") return;
   const mode = cleanerPushMode();
   if (mode === "disabled") return;
   const outcome = await processCleanerNotification({
