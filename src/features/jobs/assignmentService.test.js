@@ -6,6 +6,7 @@ import {
   canAssignInterestedOffer,
   canEditAssignmentRoster,
   isActionableOffer,
+  offerDecisionOnRemoval,
   replacementCleanerIds,
 } from "./assignmentService.js";
 
@@ -36,10 +37,22 @@ describe("assignment roster compatibility rules", () => {
     });
   });
 
-  it("recognizes only pending and interested offers as actionable", () => {
+  it("recognizes only pending and interested offers the manager did not close as actionable", () => {
     expect(isActionableOffer({ status: "PENDING" })).toBe(true);
     expect(isActionableOffer({ status: "INTERESTED" })).toBe(true);
     expect(isActionableOffer({ status: "DECLINED" })).toBe(false);
+    expect(isActionableOffer({ status: "INTERESTED", managerDecision: "NOT_SELECTED" })).toBe(false);
+    expect(isActionableOffer({ status: "PENDING", managerDecision: "WITHDRAWN" })).toBe(false);
+  });
+
+  it.each([
+    ["an interested cleaner", { status: "INTERESTED" }, "NOT_SELECTED"],
+    ["an invitation she never answered", { status: "PENDING" }, "WITHDRAWN"],
+    ["an invitation already closed", { status: "INTERESTED", managerDecision: "NOT_SELECTED" }, null],
+    ["an answer of no", { status: "DECLINED" }, null],
+    ["a cleaner assigned without an invitation", null, null],
+  ])("closes the invitation of the cleaner taken off a service: %s", (_case, offer, decision) => {
+    expect(offerDecisionOnRemoval(offer)).toBe(decision);
   });
 
   it("permits roster changes only for pre-start v2 Jobs and interested unassigned cleaners", () => {

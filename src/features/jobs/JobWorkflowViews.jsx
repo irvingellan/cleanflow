@@ -15,7 +15,7 @@ import { useTranslation } from "../../i18n/translations.js";
 import { cleanerSelectionMessage } from "../../i18n/cleanerSelectionMessages.js";
 import { createIssue } from "../issues/issueService.js";
 import { createJobOffers, respondToJobOffer } from "./jobOfferService.js";
-import { automaticOfferOptInLabel, canExtendAutomaticOfferJob, canOptIntoAutomaticOffers } from "./automaticOffers.js";
+import { automaticOfferOptInLabel, canOfferAutomaticJobAgain, canOptIntoAutomaticOffers } from "./automaticOffers.js";
 import { setRequiredCleanerCount } from "./assignmentService.js";
 import { isAssignmentAwareJob } from "./jobCompatibility.js";
 import { maxCleanersPerJob, requiredCleanerCount } from "./offerSlots.js";
@@ -31,6 +31,7 @@ export function OfferCleaners({
   hasError,
   canOfferAutomatically = true,
   existingOfferCleanerIds = [],
+  earlierAnswers = new Map(),
   property = null,
   onBack,
   onOpenJob,
@@ -50,9 +51,9 @@ export function OfferCleaners({
   const currentDistribution = distribution?.jobId === job.id ? distribution.mode : null;
   const automatic = currentDistribution !== "manual" && canOptIn;
   const unavailableAutomatic = currentDistribution === "automatic" && !canOptIn;
-  // "Send to more cleaners" on an open automatic batch keeps it automatic.
-  const extendingAutomatic = canExtendAutomaticOfferJob(job);
-  const isFirstSend = existingOfferCleanerIds.length === 0 && !extendingAutomatic;
+  // An automatic Job stays automatic, both for "Send to more cleaners" and for a spot that is free again.
+  const continuesAutomatic = canOfferAutomaticJobAgain(job);
+  const isFirstSend = existingOfferCleanerIds.length === 0 && !continuesAutomatic;
   const canChooseCleanerCount = isFirstSend && isAssignmentAwareJob(job)
     && ["UNASSIGNED", "OFFERED"].includes(job.operationalStatus) && !(job.assignedCleanerIds?.length);
   const [cleanerCount, setCleanerCount] = useState(requiredCleanerCount(job));
@@ -65,7 +66,11 @@ export function OfferCleaners({
   const blockedIds = new Set(cleaners.filter(cleaner => context.result.byCleanerId[cleaner.id]?.unavailability?.state === "blocked")
     .map(cleaner => cleaner.id));
   const matches = filterCleanersByName(cleaners, cleanerSearch);
-  const visibleCleaners = sortCleanerOptions(showBlocked ? matches : matches.filter(cleaner => !blockedIds.has(cleaner.id)), context.result);
+  const shownCleaners = sortCleanerOptions(showBlocked ? matches : matches.filter(cleaner => !blockedIds.has(cleaner.id)), context.result);
+  // Whoever left or said no can be asked again, after everybody else.
+  const visibleCleaners = [
+    ...shownCleaners.filter(({ id }) => !earlierAnswers.has(id)), ...shownCleaners.filter(({ id }) => earlierAnswers.has(id)),
+  ];
   // A click made before a block was known cannot authorize sending to that cleaner.
   function isSelected(id) {
     if (checkingAvailability || alreadyOfferedOrAssigned.has(id) || !choices.has(id)) return false;
@@ -74,6 +79,11 @@ export function OfferCleaners({
     return override === null || override === scheduleKey;
   }
   const selectedCleaners = cleaners.filter(cleaner => isSelected(cleaner.id));
+
+  function cleanerLabel({ id, name }) {
+    const known = earlierAnswers.get(id) || (alreadyOfferedOrAssigned.has(id) ? "offers.alreadyOffered" : null);
+    return `${name || translate("common.notProvided")}${known ? ` · ${translate(known)}` : ""}`;
+  }
 
   function toggleBlocked() {
     if (showBlocked) {
@@ -116,7 +126,7 @@ export function OfferCleaners({
       const updatedJob = await createJobOffers({
         jobId: job.id,
         cleaners: selectedCleaners,
-        ...((canOptIn && automatic) || extendingAutomatic ? { automatic: true } : manualTerms),
+        ...((canOptIn && automatic) || continuesAutomatic ? { automatic: true } : manualTerms),
       });
       onSent(selectedCleaners.length, updatedJob);
     } catch {
@@ -183,7 +193,8 @@ export function OfferCleaners({
                 </span>
               </div>
             )}
-            {(canOptIn || unavailableAutomatic) && !extendingAutomatic && (
+            {continuesAutomatic && <p className="form-hint">{translate("offers.firstGetsSpot")}</p>}
+            {(canOptIn || unavailableAutomatic) && !continuesAutomatic && (
               <label className="offer-terms__automatic">
                 <input
                   type="checkbox"
@@ -222,9 +233,7 @@ export function OfferCleaners({
             {!checkingAvailability && visibleCleaners.length > 0 && <div className="cleaner-list">
               {visibleCleaners.map((cleaner) => (
                 <CleanerSelectionOption key={cleaner.id} className="cleaner-option"
-                  cleanerId={cleaner.id} name={alreadyOfferedOrAssigned.has(cleaner.id)
-                    ? `${cleaner.name || translate("common.notProvided")} · ${translate("offers.alreadyOffered")}`
-                    : cleaner.name || translate("common.notProvided")}
+                  cleanerId={cleaner.id} name={cleanerLabel(cleaner)}
                   context={context.result} language={language} type="checkbox"
                   checked={isSelected(cleaner.id)}
                   disabled={isSending || alreadyOfferedOrAssigned.has(cleaner.id)}

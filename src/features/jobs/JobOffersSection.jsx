@@ -11,6 +11,7 @@ export function JobOffersSection({
   canOfferToCleaners,
   isLoadingOffers,
   sortedOffers,
+  takenOffIds,
   onOfferToCleaners,
   onRefreshOffers,
   isAssignmentAware,
@@ -114,6 +115,7 @@ export function JobOffersSection({
             <JobOfferRow
               key={offer.id}
               offer={offer}
+              isTakenOff={takenOffIds.has(offer.id)}
               job={job}
               translate={translate}
               language={language}

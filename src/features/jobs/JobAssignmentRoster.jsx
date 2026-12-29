@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef } from "react";
 import { nameSearchProps } from "../../components/nameSearch.js";
 import { LoadError } from "../../components/LoadError.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
@@ -14,6 +15,40 @@ import { FIRST_ACCEPT_WINS } from "./automaticOffers.js";
 import { canAssignCleanerDirectly } from "./assignmentService.js";
 import { formatCreatedAt } from "../../lib/presentation.js";
 import { SameHouseNotice } from "./SameHouseNotice.jsx";
+
+/** What replaced the control under the finger takes the focus, so a screen reader follows. */
+function useFocusOnMount() {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  return ref;
+}
+
+/** Asked first because the cleaner's app changes and notifies at once. */
+function RemovalQuestion({ name, isRemoving, onConfirm, onCancel, translate }) {
+  const titleId = useId();
+  return (
+    <div className="assignment-replacement" role="group" aria-labelledby={titleId} tabIndex={-1} ref={useFocusOnMount()}>
+      <p id={titleId} className="assignment-roster__question">{translate("jobs.removeCleanerQuestion", { name })}</p>
+      <p className="form-hint">{translate("jobs.removeCleanerEffect")}</p>
+      <div className="button-row">
+        <button className="button" type="button" disabled={isRemoving} onClick={onCancel}>{translate("common.cancel")}</button>
+        <button className="button button--primary" type="button" disabled={isRemoving} onClick={onConfirm}>
+          {translate(isRemoving ? "jobs.removingCleaner" : "jobs.removeCleanerConfirm")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Once somebody left, the same place leads on to the next cleaner. */
+function RemovedCleaner({ name, nextStep, translate }) {
+  return (
+    <div className="assignment-roster__removed">
+      <p role="status" tabIndex={-1} ref={useFocusOnMount()}>{translate("jobs.cleanerRemoved", { name })}</p>
+      {nextStep && <button className="button button--primary" type="button" onClick={nextStep.onClick}>{nextStep.label}</button>}
+    </div>
+  );
+}
 
 /** The assignment roster of Job Detail's Cleaner section: assigned cleaners, direct assignment and replacement. */
 export function JobAssignmentRoster({
@@ -48,6 +83,10 @@ export function JobAssignmentRoster({
   openReminderPreview,
   copiedCleanerId,
   canEditRoster,
+  removalTargetId,
+  setRemovalTargetId,
+  removedCleaner,
+  stepAfterRemoval,
   removingAssignmentId,
   replacingAssignmentId,
   removeCleanerAssignment,
@@ -60,6 +99,16 @@ export function JobAssignmentRoster({
   assignmentError,
   onOpenJob,
 }) {
+  // "Cancel" hands the focus back to the button that asked, once.
+  const keptAssignmentId = useRef(null);
+  const returnFocus = (assignmentId) => (button) => {
+    if (!button || keptAssignmentId.current !== assignmentId) return;
+    keptAssignmentId.current = null;
+    button.focus({ preventScroll: true });
+  };
+  // Whoever just left does not come back for a moment while the team is read again.
+  const team = activeAssignments.filter(({ cleanerId }) => cleanerId !== removedCleaner?.id);
+
   return (
     <>
       {isAssignmentAware && (
@@ -144,13 +193,16 @@ export function JobAssignmentRoster({
           {!isLoadingAssignments && hasAssignmentsError && (
             <LoadError message={translate("jobs.rosterError")} onRetry={onRetryTeam} />
           )}
-          {!isLoadingAssignments && !hasAssignmentsError && activeAssignments.length === 0
+          {removedCleaner && !isDirectAssignmentOpen && (
+            <RemovedCleaner key={removedCleaner.id} name={removedCleaner.name} nextStep={stepAfterRemoval} translate={translate} />
+          )}
+          {!isLoadingAssignments && !hasAssignmentsError && team.length === 0 && !removedCleaner
             && !(isDirectAssignmentOpen && directCleanerId) && (
             <StateCard message={translate("jobs.noAssignedCleaners")} />
           )}
-          {!isLoadingAssignments && !hasAssignmentsError && activeAssignments.length > 0 && (
+          {!isLoadingAssignments && !hasAssignmentsError && team.length > 0 && (
             <div className="assignment-roster__list">
-              {activeAssignments.map((assignment) => {
+              {team.map((assignment) => {
                 const assignmentCleanerName = currentCleanerName(
                   assignment.cleanerId,
                   assignment.cleanerNameSnapshot,
@@ -158,6 +210,7 @@ export function JobAssignmentRoster({
                   translate("common.notProvided"),
                 );
                 const isReplacing = replacementTargetId === assignment.id;
+                const isAskingRemoval = removalTargetId === assignment.id;
                 const automaticAssignment = assignment.assignmentMethod === FIRST_ACCEPT_WINS;
                 const acknowledgmentState = getAssignmentAcknowledgmentState(assignment, offers);
                 const methodLabel = automaticAssignment ? "offers.automaticAssignment"
@@ -196,27 +249,34 @@ export function JobAssignmentRoster({
                         </button>
                       </div>
                     )}
-                    {canEditRoster && !isReplacing && (
+                    {canEditRoster && !isReplacing && !isAskingRemoval && (
                       <div className="assignment-roster__actions">
                         <button
                           className="button"
                           type="button"
+                          ref={returnFocus(assignment.id)}
                           disabled={removingAssignmentId !== null || replacingAssignmentId !== null}
-                          onClick={() => removeCleanerAssignment(assignment.id)}
+                          onClick={() => setRemovalTargetId(assignment.id)}
                         >
-                          {removingAssignmentId === assignment.id
-                            ? translate("jobs.removingCleaner")
-                            : translate("jobs.removeCleaner")}
+                          {translate("jobs.removeCleaner")}
                         </button>
-                        <button
-                          className="button"
-                          type="button"
-                          disabled={removingAssignmentId !== null || replacingAssignmentId !== null || eligibleReplacementOffers.length === 0}
-                          onClick={() => setReplacementTargetId(assignment.id)}
-                        >
-                          {translate("jobs.replaceCleaner")}
-                        </button>
+                        {eligibleReplacementOffers.length > 0 && (
+                          <button
+                            className="button"
+                            type="button"
+                            disabled={removingAssignmentId !== null || replacingAssignmentId !== null}
+                            onClick={() => setReplacementTargetId(assignment.id)}
+                          >
+                            {translate("jobs.replaceCleaner")}
+                          </button>
+                        )}
                       </div>
+                    )}
+                    {canEditRoster && isAskingRemoval && (
+                      <RemovalQuestion name={assignmentCleanerName} translate={translate}
+                        isRemoving={removingAssignmentId === assignment.id}
+                        onConfirm={() => removeCleanerAssignment(assignment.id, { id: assignment.cleanerId, name: assignmentCleanerName })}
+                        onCancel={() => { keptAssignmentId.current = assignment.id; setRemovalTargetId(null); }} />
                     )}
                     {canEditRoster && isReplacing && (
                       <div className="assignment-replacement">

@@ -471,7 +471,7 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     );
 
     if (updatedJob) {
-      await refreshAssignments(updatedJob);
+      await Promise.all([refreshAssignments(updatedJob), refreshOffers()]);
       await refreshChecklistCapability(updatedJob);
     }
   }
@@ -482,7 +482,7 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     );
 
     if (updatedJob) {
-      await refreshAssignments(updatedJob);
+      await Promise.all([refreshAssignments(updatedJob), refreshOffers()]);
       await refreshChecklistCapability(updatedJob);
     }
   }

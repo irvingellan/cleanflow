@@ -1185,6 +1185,34 @@
   }
 }
 
+/* Asking before a cleaner leaves, and what comes next in the same place. */
+.assignment-roster__question {
+  margin: 0;
+  color: var(--cf-text);
+  font-weight: 700;
+}
+
+.assignment-roster__question + .form-hint {
+  margin: 0;
+}
+
+.assignment-roster__removed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.assignment-roster__removed p {
+  flex: 1 1 14rem;
+  margin: 0;
+  color: var(--cf-text);
+}
+
+:is(.assignment-roster__removed p, .assignment-replacement[role="group"]):focus {
+  outline: none;
+}
+
 .cf-job__sections h3 {
   color: var(--cf-text);
   font-size: var(--cf-text-md);

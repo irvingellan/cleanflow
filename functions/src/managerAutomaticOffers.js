@@ -3,15 +3,20 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { requireMission2Writes } from "./mission2WriteControl.js";
 import { isActiveManagerMembership } from "./managerAuthorization.js";
+import { currentManualReplacementOffer, isManualReplacementOfferId } from "./managerManualReplacementOfferService.js";
 import {
   FIRST_ACCEPT_WINS,
+  assignmentAllowsAutomaticAcceptance,
   automaticOfferBatchVersion,
   automaticOfferBatch,
   automaticOfferCapacity,
+  canReopenAutomaticOffers,
   checklistContextRevision,
   emptyAutomaticOfferRoster,
   isAutomaticOfferJob,
   isCanonicalRoster,
+  matchesAutomaticOfferBatch,
+  rosterMatchesActiveAssignments,
 } from "./firstAcceptWins.js";
 
 const lifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -36,9 +41,33 @@ export function canExtendAutomaticOfferBatch(job, organizationId) {
     && checklistContextRevision(job) === batch.currentContextRevision;
 }
 
+/** Whoever stayed on the team must still be able to work beside a new cleaner, and no private offer may be out. */
+async function assertFreeSpot(transaction, jobRef, job, batch, now) {
+  const active = (await transaction.get(jobRef.collection("assignments").where("isActive", "==", true).limit(batch.capacity + 1)))
+    .docs.map((snapshot) => snapshot.data());
+  if (!rosterMatchesActiveAssignments(job, active, job.organizationId, jobRef.id)
+    || !active.every((assignment) => assignmentAllowsAutomaticAcceptance(assignment, batch))) {
+    throw new HttpsError("failed-precondition", "The Job roster needs manager review.");
+  }
+  const replacementId = job.manualReplacementOffer?.offerId;
+  if (!isManualReplacementOfferId(replacementId)) return;
+  const replacement = (await transaction.get(jobRef.collection("offers").doc(replacementId))).data();
+  if (currentManualReplacementOffer(job, replacement, replacementId, new Date(now()))) {
+    throw new HttpsError("failed-precondition", "An offer is already open for this vacancy.", { reason: "replacement-pending" });
+  }
+}
+
+/** Her answer to an earlier batch stays on record when she is invited again. */
+function earlierInvitations(offer) {
+  if (!offer) return {};
+  const { status, createdAt = null, respondedAt = null, earlierInvitations: earlier = [] } = offer;
+  return { earlierInvitations: [...earlier, { status, createdAt, respondedAt }] };
+}
+
 /**
- * Opens an automatic distribution batch, or adds cleaners to the open batch
- * of the same Job ("send to more cleaners"). Existing Offers are never changed.
+ * Opens an automatic distribution batch, adds cleaners to the open batch of the
+ * same Job ("send to more cleaners"), or opens a new batch once somebody left a
+ * closed one. Offers of the open batch are never changed.
  */
 export async function createAutomaticJobOffersForManager(database, {
   organizationId, actorUid, jobId, cleanerIds, now = Date.now,
@@ -77,8 +106,14 @@ export async function createAutomaticJobOffersForManager(database, {
     const compensation = newOfferPay(job, property);
     const revision = checklistContextRevision(job);
     const capacity = automaticOfferCapacity(job);
-    const extending = Object.hasOwn(job, "automaticOfferBatch");
-    if (extending) {
+    const reopening = job.organizationId === organizationId && canReopenAutomaticOffers(job);
+    const extending = !reopening && Object.hasOwn(job, "automaticOfferBatch");
+    const batch = extending ? job.automaticOfferBatch : {
+      version: automaticOfferBatchVersion, capacity, openingContextRevision: revision, currentContextRevision: revision,
+      ...(reopening && { reopenedAtContextRevision: revision }),
+    };
+    if (reopening) await assertFreeSpot(transaction, jobRef, job, batch, now);
+    else if (extending) {
       if (!canExtendAutomaticOfferBatch(job, organizationId)) {
         throw new HttpsError("failed-precondition", "This Job has no open spot for more cleaners.");
       }
@@ -91,7 +126,8 @@ export async function createAutomaticJobOffersForManager(database, {
       throw new HttpsError("failed-precondition", "This Job is ineligible for automatic offers.");
     }
 
-    if (extending && cleanerIds.some((id, index) => existingOffers[index].exists || job.assignedCleanerIds.includes(id))) {
+    if ((reopening || extending) && cleanerIds.some((id, index) => job.assignedCleanerIds.includes(id)
+      || (existingOffers[index].exists && matchesAutomaticOfferBatch(existingOffers[index].data(), batch)))) {
       throw new HttpsError("already-exists", "One of these cleaners already has an offer for this Job.");
     }
 
@@ -106,8 +142,8 @@ export async function createAutomaticJobOffersForManager(database, {
 
     await requireMission2Writes(transaction, database);
     const expiresAt = Timestamp.fromMillis(now() + lifetimeMs);
-    for (const cleaner of cleaners) {
-      transaction.create(offers.doc(cleaner.id), {
+    for (const [index, cleaner] of cleaners.entries()) {
+      transaction.set(offers.doc(cleaner.id), {
         organizationId,
         jobId,
         cleanerId: cleaner.id,
@@ -116,22 +152,24 @@ export async function createAutomaticJobOffersForManager(database, {
         offerDistributionMode: FIRST_ACCEPT_WINS,
         automaticOfferBatchVersion,
         ...(extending && cleaner.id === cleanerIds[0] && { syncExtendedBatchAgenda: true }),
-        offeredChecklistContextRevision: extending ? job.automaticOfferBatch.openingContextRevision : revision,
+        offeredChecklistContextRevision: batch.openingContextRevision,
         offeredPropertyName: typeof job.propertyName === "string" ? job.propertyName : null,
         offeredScheduledDate: typeof job.scheduledDate === "string" ? job.scheduledDate : null,
         offeredScheduledStart: typeof job.scheduledStart === "string" ? job.scheduledStart : null,
         ...compensation,
         publicOfferExpiresAt: expiresAt,
         createdAt: FieldValue.serverTimestamp(),
+        ...earlierInvitations(existingOffers[index].data()),
       });
     }
     if (extending) return { jobId, count: cleaners.length };
     transaction.update(jobRef, {
-      operationalStatus: "OFFERED",
+      operationalStatus: job.assignedCleanerIds.length ? "ASSIGNED" : "OFFERED",
       offerDistributionMode: FIRST_ACCEPT_WINS,
-      automaticOfferBatch: { version: automaticOfferBatchVersion, capacity, openingContextRevision: revision, currentContextRevision: revision },
+      automaticOfferBatch: batch,
       offeredAt: FieldValue.serverTimestamp(),
       offerDistributionByUid: actorUid,
+      ...(reopening && { offerDistributionClosedAt: FieldValue.delete(), firstAcceptClaim: FieldValue.delete() }),
     });
     return { jobId, count: cleaners.length };
   });

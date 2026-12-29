@@ -334,6 +334,26 @@ describe("offer amount, cleaner count and send to more (Nov 19 feedback)", () =>
     } finally { read.mockRestore(); }
   });
 
+  it("offers a service again after its cleaner left, to whoever the manager picks now", async () => {
+    vi.stubEnv("VITE_AUTOMATIC_OFFERS_MODE", "enabled");
+    render2({
+      schemaVersion: 2, operationalStatus: "UNASSIGNED", assignedCleanerIds: [], requiredCleanerCount: 1, cleanerPayout: 120,
+      offerDistributionMode: "FIRST_ACCEPT_WINS", checklistContextRevision: 2, offerDistributionClosedAt: "2099-01-02",
+      automaticOfferBatch: { version: 2, capacity: 1, openingContextRevision: 0, currentContextRevision: 1 },
+    }, { existingOfferCleanerIds: [], canOfferAutomatically: false, earlierAnswers: new Map([["ana", "offers.takenOff"]]) });
+    expect(screen.getByText("Whoever accepts first gets the spot.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /first cleaner who accepts/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("offer-cleaner-count")).not.toBeInTheDocument();
+    // Whoever left comes last and is named as such, but the choice is the manager's.
+    const people = screen.getAllByRole("checkbox").map((box) => box.closest("label").textContent);
+    expect(people[0]).toContain("Bia");
+    expect(people[1]).toContain("Ana · No longer on this job");
+    expect(screen.getByRole("checkbox", { name: /Ana/ })).toBeEnabled();
+    await userEvent.click(screen.getByLabelText("Bia"));
+    await userEvent.click(screen.getByRole("button", { name: "Create offers" }));
+    expect(createJobOffers).toHaveBeenCalledExactlyOnceWith({ jobId: "job-1", cleaners: [cleaners[1]], automatic: true });
+  });
+
   it("adds cleaners to an open automatic batch and blocks those already offered", async () => {
     vi.stubEnv("VITE_AUTOMATIC_OFFERS_MODE", "enabled");
     render2({

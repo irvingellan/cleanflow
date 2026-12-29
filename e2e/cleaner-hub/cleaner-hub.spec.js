@@ -323,8 +323,10 @@ test("cleaner sees her own real assignments, live, and nothing else", async ({ p
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Jobs" }).click();
     await page.getByRole("button", { name: new RegExp(fixture.mapleName) }).first().click();
     await page.locator("details.job-detail-section > summary", { hasText: "Cleaner & assignment" }).click();
-    await page.locator(".assignment-roster__item").filter({ hasText: fixture.cleanerAName }).getByRole("button", { name: "Remove" }).click();
-    await expect(page.getByText("No cleaners assigned yet.")).toBeVisible();
+    const assigned = page.locator(".assignment-roster__item").filter({ hasText: fixture.cleanerAName });
+    await assigned.getByRole("button", { name: "Remove" }).click();
+    await assigned.getByRole("button", { name: "Remove from job" }).click();
+    await expect(page.getByText(`${fixture.cleanerAName} is no longer on this job.`)).toBeVisible();
     await expect.poll(async () => (await agendaFor(fixture.cleanerAId)).some((entry) => entry.jobId === mapleRef.id), { timeout: 20000 }).toBe(false);
     const removed = pageA.getByRole("status").filter({ hasText: fixture.mapleName });
     await expect(removed).toContainText("13:00");

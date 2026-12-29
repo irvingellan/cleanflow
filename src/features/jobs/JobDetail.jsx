@@ -40,8 +40,8 @@ import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
 import { sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 import { normalizeCleanerPreferredLanguage } from "../cleaners/cleanerProfile.js";
 import { JobRepeatSection } from "../repeating-services/JobRepeatSection.jsx";
-import { getAssignmentAcknowledgmentState } from "./assignmentPresentation.js";
-import { canExtendAutomaticOfferJob, isAutomaticOfferJob } from "./automaticOffers.js";
+import { getAssignmentAcknowledgmentState, takenOffOfferIds } from "./assignmentPresentation.js";
+import { canExtendAutomaticOfferJob, canOfferAutomaticJobAgain, isAutomaticOfferJob } from "./automaticOffers.js";
 import { canAssignCleanerDirectly, canDirectlyFillJob, canEditCleanerSpots } from "./assignmentService.js";
 import {
   formatCreatedAt,
@@ -151,9 +151,9 @@ export function JobDetail({
   const [reminderLogState, setReminderLogState] = useState(null);
   const {
     isDirectAssignmentOpen, setIsDirectAssignmentOpen, directCleanerSearch, setDirectCleanerSearch, directCleanerId,
-    setDirectCleanerId, isAssigningDirectly, removingAssignmentId, replacementTargetId, setReplacementTargetId,
-    replacingAssignmentId, replacementOfferId, setReplacementOfferId, assignCleanerDirectly, removeCleanerAssignment,
-    replaceCleanerAssignment,
+    setDirectCleanerId, isAssigningDirectly, removalTargetId, setRemovalTargetId, removingAssignmentId, removedCleaner,
+    replacementTargetId, setReplacementTargetId, replacingAssignmentId, replacementOfferId, setReplacementOfferId,
+    assignCleanerDirectly, removeCleanerAssignment, replaceCleanerAssignment,
   } = useJobRosterEdit({
     job, translate, availableCleaners, onAssignCleanerDirectly, onRemoveAssignment, onReplaceAssignment,
     setAssignmentError, currentJobIdRef,
@@ -259,9 +259,6 @@ export function JobDetail({
   const canManageOffers = isAssignmentAware
     ? canManageAssignmentAwareOffers(job)
     : !isCompleted;
-  // An assignment-aware Job can still need additional cleaners before work starts.
-  // An open automatic batch can also receive more cleaners (server-checked).
-  const canOfferToCleaners = canManageOffers && (!automaticOfferJob || canExtendAutomaticOfferJob(job));
   const knownCleanerNames = Object.fromEntries(
     knownCleaners.map((cleaner) => [cleaner.id, cleaner.name]),
   );
@@ -285,6 +282,10 @@ export function JobDetail({
   const replacementOffer = knownReplacementOffer
     && (knownReplacementOffer.status === "DECLINED" || knownReplacementOffer.publicOfferExpiresAt?.toMillis?.() > Date.now())
     ? knownReplacementOffer : null;
+  // An assignment-aware Job can still need additional cleaners before work starts. An automatic one can invite
+  // more while its round is open and again once a spot is free, unless that spot was offered to one cleaner (server-checked).
+  const canOfferToCleaners = canManageOffers && (!automaticOfferJob
+    || (canOfferAutomaticJobAgain(job) && (!replacementOffer || replacementOffer.status === "DECLINED")));
   const canOfferReplacement = Boolean(onOfferManualReplacement && canDirectAssign && !isLoadingOffers && !hasOffersError
     && automaticOfferJob && job.automaticOfferBatch?.version === 2 && job.startedAt == null
     && scheduleResponses.some(({ state }) => state === "DECLINED")
@@ -328,6 +329,7 @@ export function JobDetail({
 
     return secondCreatedAt - firstCreatedAt;
   });
+  const takenOffIds = takenOffOfferIds(job, offers, assignments);
   // FB03: interested cleaners the manager can confirm now, using exactly the
   // same availability as the Offers "Assign" button (see InterestDecisionPanel).
   const pendingInterest = decidableInterestedOffers({
@@ -484,6 +486,13 @@ export function JobDetail({
     : isLoadingChecklistRun
       || (isLoadingOffers && !checklistRun && ["UNASSIGNED", "OFFERED"].includes(job.operationalStatus));
 
+  // Right where a cleaner was taken off: whoever is already interested, or new invitations.
+  const stepAfterRemoval = isLoadingOffers || hasOffersError ? null
+    : pendingInterest.length
+      ? { label: translate(pendingInterest.length === 1 ? "jobs.intentConfirmInterested" : "jobs.intentReviewInterested"),
+        onClick: () => chooseJobIntent("interest") }
+      : canOfferToCleaners ? { label: translate("offers.offerToCleaners"), onClick: onOfferToCleaners } : null;
+
   function focusIntentSection(ref) {
     // Wait for an existing form/preview to render; ignore a switched/unmounted Job.
     const jobId = job.id;
@@ -526,7 +535,7 @@ export function JobDetail({
     }
     if (intent === "offers") {
       // With no reply to read and nothing to retry there, that section only repeats this button.
-      if (canOfferToCleaners && !sortedOffers.length && !hasOffersError) onOfferToCleaners();
+      if (canOfferToCleaners && sortedOffers.every(({ id }) => takenOffIds.has(id)) && !hasOffersError) onOfferToCleaners();
       else focusIntentSection(offersSectionRef);
       return;
     }
@@ -957,7 +966,8 @@ export function JobDetail({
       <JobDetailSection jobId={job.id} title={translate("jobs.section.cleaner")}>
       {canEditCleanerSpots(job) && (
         <div className="offer-spots" data-testid="offer-spots">
-          <span aria-live="polite">{translate(isJobFilled(job) ? "offers.spotsFilled" : automaticOfferJob ? "offers.automaticSpots" : "offers.spotsOpen", {
+          <span aria-live="polite">{translate(isJobFilled(job) ? "offers.spotsFilled"
+            : canExtendAutomaticOfferJob(job) ? "offers.automaticSpots" : "offers.spotsOpen", {
             filled: assignedCleanerIds.length, total: requiredCleanerCount(job),
           })}</span>
           {onSetCleanerSpots && (
@@ -1027,6 +1037,10 @@ export function JobDetail({
         openReminderPreview={openReminderPreview}
         copiedCleanerId={copiedCleanerId}
         canEditRoster={canEditRoster}
+        removalTargetId={removalTargetId}
+        setRemovalTargetId={setRemovalTargetId}
+        removedCleaner={removedCleaner && !isJobFilled(job) && !assignedCleanerIds.includes(removedCleaner.id) ? removedCleaner : null}
+        stepAfterRemoval={stepAfterRemoval}
         removingAssignmentId={removingAssignmentId}
         replacingAssignmentId={replacingAssignmentId}
         removeCleanerAssignment={removeCleanerAssignment}
@@ -1121,6 +1135,7 @@ export function JobDetail({
         canOfferToCleaners={canOfferToCleaners}
         isLoadingOffers={isLoadingOffers}
         sortedOffers={sortedOffers}
+        takenOffIds={takenOffIds}
         onOfferToCleaners={onOfferToCleaners}
         onRefreshOffers={onRefreshOffers}
         isAssignmentAware={isAssignmentAware}

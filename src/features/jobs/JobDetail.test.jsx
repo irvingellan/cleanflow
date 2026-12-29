@@ -87,7 +87,7 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         onCreatePublicOfferLink={callbacks.onCreatePublicOfferLink || noOp}
         onAssignCleaner={noOp}
         onAssignCleanerDirectly={callbacks.onAssignCleanerDirectly || noOp}
-        onRemoveAssignment={noOp}
+        onRemoveAssignment={callbacks.onRemoveAssignment || noOp}
         onReplaceAssignment={callbacks.onReplaceAssignment || noOp}
         onStartCleaning={noOp}
         onCompleteCleaning={callbacks.onCompleteCleaning || noOp}
@@ -192,6 +192,135 @@ describe("the next step once the day of the service has passed", () => {
     fireEvent.click(nextStep());
     expect(await screen.findByText("This job has no checklist. Mark it completed?")).toBeVisible();
     expect(screen.getByText("More actions")).toBeVisible();
+  });
+});
+
+describe("taking a cleaner off a service to offer it to another", () => {
+  const knownCleaners = [{ id: "c1", name: "Ana Demo" }, { id: "c2", name: "Bia Demo" }];
+  const ana = { id: "a1", cleanerId: "c1", sourceOfferId: "c1", isActive: true };
+  const interest = (cleanerId, changes) => ({ id: cleanerId, cleanerId, cleanerName: cleanerId, status: "INTERESTED", ...changes });
+  const job = { schemaVersion: 2, assignedCleanerIds: ["c1"], scheduledDate: "2099-01-06" };
+  // Both timestamps come from the same save.
+  const savedAt = "2099-01-02T18:00:00.000Z";
+  const closed = { managerDecision: "NOT_SELECTED", managerDecisionAt: savedAt };
+  const question = () => screen.queryByRole("group", { name: "Remove Ana Demo from this job?" });
+
+  /** The page as the controller feeds it: the removal answers with the new state of the job. */
+  function Page({ after = {}, onRemoved = () => {}, ...callbacks }) {
+    const [isRemoved, setIsRemoved] = useState(false);
+    const onRemoveAssignment = async (assignmentId) => { await onRemoved(assignmentId); setIsRemoved(true); };
+    return isRemoved
+      ? jobDetail(after.status || "UNASSIGNED", { ...job, assignedCleanerIds: [], offers: [interest("c1", closed)], ...after.job },
+        { ...callbacks, onRemoveAssignment }, { knownCleaners, assignments: [{ ...ana, isActive: false, removedAt: savedAt }] })
+      : jobDetail("ASSIGNED", { ...job, offers: [interest("c1")] }, { ...callbacks, onRemoveAssignment }, { knownCleaners, assignments: [ana] });
+  }
+  const remove = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(within(question()).getByRole("button", { name: "Remove from job" }));
+  };
+
+  it("asks first and says what happens in the cleaner's app", async () => {
+    const onRemoved = vi.fn();
+    renderExpanded(<Page onRemoved={onRemoved} />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(within(question()).getByText(/the job leaves the schedule and a notice arrives/)).toBeVisible();
+    expect(question()).toHaveFocus();
+    fireEvent.click(within(question()).getByRole("button", { name: "Cancel" }));
+    expect(question()).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove" })).toHaveFocus());
+    expect(onRemoved).not.toHaveBeenCalled();
+  });
+
+  it("then offers the job to others in the same place", async () => {
+    const onRemoved = vi.fn();
+    const onOfferToCleaners = vi.fn();
+    renderExpanded(<Page onRemoved={onRemoved} onOfferToCleaners={onOfferToCleaners} />);
+    remove();
+    const message = await screen.findByText("Ana Demo is no longer on this job.");
+    expect(onRemoved).toHaveBeenCalledExactlyOnceWith("a1");
+    expect(message).toHaveFocus();
+    fireEvent.click(within(message.parentElement).getByRole("button", { name: "Offer to cleaners" }));
+    expect(onOfferToCleaners).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /Confirm interested cleaner/ })).toBeNull();
+  });
+
+  it("leads to whoever else is interested", async () => {
+    renderExpanded(<Page after={{ status: "OFFERED", job: { offers: [interest("c1", closed), interest("c2")] } }} />);
+    remove();
+    const message = await screen.findByText("Ana Demo is no longer on this job.");
+    fireEvent.click(within(message.parentElement).getByRole("button", { name: "Confirm interested cleaner" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: /interested/i })).toHaveFocus());
+  });
+
+  it("keeps the question open with the reason when nothing was saved", async () => {
+    renderExpanded(<Page onRemoved={() => Promise.reject(new Error("offline"))} />);
+    remove();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to update");
+    expect(question()).toBeVisible();
+    expect(screen.queryByText("Ana Demo is no longer on this job.")).toBeNull();
+  });
+
+  it("does not call a removal a refused interest", () => {
+    renderJobDetail("OFFERED", { ...job, assignedCleanerIds: [], offers: [interest("c1", closed), interest("c2", closed)] }, {},
+      { knownCleaners, assignments: [{ ...ana, isActive: false, removedAt: savedAt }] });
+    const row = (name) => screen.getByText(name, { selector: ".offer-status-item strong" }).closest("article");
+    expect(row("Ana Demo")).toHaveTextContent("No longer on this job");
+    expect(row("Bia Demo")).toHaveTextContent("Interest declined");
+  });
+
+  it("goes straight to the list of cleaners when there is no other answer to read", () => {
+    const onOfferToCleaners = vi.fn();
+    renderJobDetail("UNASSIGNED", { ...job, assignedCleanerIds: [], offers: [interest("c1", closed)] }, { onOfferToCleaners },
+      { knownCleaners, assignments: [{ ...ana, isActive: false, removedAt: savedAt }] });
+    fireEvent.click(screen.getByRole("button", { name: "Next step: Offer cleaning to cleaners" }));
+    expect(onOfferToCleaners).toHaveBeenCalledOnce();
+  });
+
+  describe("when the first to accept gets the service", () => {
+    const automatic = {
+      ...job, offerDistributionMode: "FIRST_ACCEPT_WINS", requiredCleanerCount: 1, assignedCleanerIds: [],
+      checklistContextRevision: 2, offerDistributionClosedAt: savedAt,
+      automaticOfferBatch: { version: 2, capacity: 1, openingContextRevision: 0, currentContextRevision: 1 },
+      offers: [{ id: "c1", cleanerId: "c1", cleanerName: "Ana Demo", status: "ACCEPTED", offerDistributionMode: "FIRST_ACCEPT_WINS" }],
+    };
+    const left = { knownCleaners, assignments: [{ ...ana, isActive: false, removedAt: savedAt }] };
+
+    it("offers the free spot again", () => {
+      const onOfferToCleaners = vi.fn();
+      renderJobDetail("UNASSIGNED", automatic, { onOfferToCleaners }, left);
+      expect(screen.getByText("No longer on this job")).toBeInTheDocument();
+      // Nobody can accept it until the manager offers it again.
+      expect(screen.getByTestId("offer-spots")).toHaveTextContent("0 of 1 cleaners confirmed");
+      expect(screen.getByTestId("offer-spots")).not.toHaveTextContent("the first to accept");
+      fireEvent.click(screen.getByRole("button", { name: "Next step: Offer cleaning to cleaners" }));
+      expect(onOfferToCleaners).toHaveBeenCalledOnce();
+      expect(screen.getByRole("button", { name: "Offer to more cleaners" })).toBeEnabled();
+    });
+
+    it("waits while the free spot was offered to one cleaner in private", () => {
+      const pointer = { offerId: "replacement-1", cleanerId: "c2", scheduleRevision: 1 };
+      const privateOffer = (status) => ({
+        id: "replacement-1", offerKind: "MANUAL_REPLACEMENT", cleanerId: "c2", cleanerName: "Bia Demo", status,
+        publicOfferExpiresAt: { toMillis: () => Date.now() + 60_000 },
+      });
+      const team = (status) => ({
+        ...automatic, requiredCleanerCount: 2, assignedCleanerIds: ["c3"], scheduleRevision: 1, manualReplacementOffer: pointer,
+        automaticOfferBatch: { ...automatic.automaticOfferBatch, capacity: 2 }, offers: [...automatic.offers, privateOffer(status)],
+      });
+      const { unmount } = renderJobDetail("ASSIGNED", team("PENDING"), {}, left);
+      expect(screen.queryByRole("button", { name: "Offer to more cleaners" })).toBeNull();
+      unmount();
+      renderJobDetail("ASSIGNED", team("DECLINED"), {}, left);
+      expect(screen.getByRole("button", { name: "Offer to more cleaners" })).toBeEnabled();
+    });
+  });
+
+  it("shows the swap only when somebody else is interested", () => {
+    const { unmount } = renderJobDetail("ASSIGNED", { ...job, offers: [interest("c1")] }, {}, { knownCleaners, assignments: [ana] });
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+    unmount();
+    renderJobDetail("ASSIGNED", { ...job, offers: [interest("c1"), interest("c2")] }, {}, { knownCleaners, assignments: [ana] });
+    expect(screen.getByRole("button", { name: "Replace" })).toBeEnabled();
   });
 });
 

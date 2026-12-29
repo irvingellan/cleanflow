@@ -66,8 +66,24 @@ export function rosterMatchesActiveAssignments(job, activeAssignments, organizat
     && new Set(activeAssignments.map(assignment => assignment.cleanerId)).size === activeAssignments.length;
 }
 
-// A direct assignment closes the batch. A later, explicit increase can reopen
-// it while preserving the manager's active reservation.
+/**
+ * True when the manager can offer an automatic Job again: its batch closed and somebody left since, so there is a
+ * free spot that no earlier invitation can take. A private replacement offer ("OFFERED" and closed) has its own path.
+ */
+export function canReopenAutomaticOffers(job) {
+  const capacity = isAutomaticOfferJob(job) ? automaticOfferCapacity(job) : null;
+  const revision = capacity === null ? null : checklistContextRevision(job);
+  return revision !== null && revision <= Number.MAX_SAFE_INTEGER - capacity
+    && job.schemaVersion === 2 && !job.archivedAt && job.startedAt == null && Boolean(job.offerDistributionClosedAt)
+    && ["UNASSIGNED", "ASSIGNED"].includes(job.operationalStatus) && isCanonicalRoster(job)
+    && (job.assignedCleanerId == null || job.assignedCleanerId === "") && job.assignedCleanerIds.length < capacity
+    && !job.payoutId && !job.payoutPaidAt && !Object.keys(job.payoutIdsByCleaner ?? {}).length
+    // Invitations belong to a batch by its opening revision, so a new batch needs a later one.
+    && !(revision <= job.automaticOfferBatch?.openingContextRevision);
+}
+
+// A direct assignment closes the batch. A later, explicit increase or a new
+// round of offers can reopen it while preserving the manager's active reservation.
 export function assignmentAllowsAutomaticAcceptance(assignment, batch) {
   if (assignment.assignmentMethod === FIRST_ACCEPT_WINS) return true;
   return Number.isSafeInteger(batch?.reopenedAtContextRevision) && assignment.assignmentMethod == null

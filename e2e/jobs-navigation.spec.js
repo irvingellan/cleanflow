@@ -117,12 +117,12 @@ test("a v2 Job supports an additive manager roster before work starts", async ({
   await expect(page.getByText("2 cleaners assigned")).toBeVisible();
 
   const roster = page.locator(".assignment-roster");
-  await roster
-    .locator(".assignment-roster__item")
-    .filter({ hasText: "E2E Team Cleaner A" })
-    .getByRole("button", { name: "Remove" })
-    .click();
+  const cleanerA = roster.locator(".assignment-roster__item").filter({ hasText: "E2E Team Cleaner A" });
+  await cleanerA.getByRole("button", { name: "Remove" }).click();
+  await cleanerA.getByRole("button", { name: "Remove from job" }).click();
   await expect(page.getByText("1 cleaner assigned")).toBeVisible();
+  await expect(roster.getByRole("status")).toHaveText("E2E Team Cleaner A is no longer on this job.");
+  await expect(offers.filter({ hasText: "E2E Team Cleaner A" })).toContainText("No longer on this job");
   await expect(roster.locator("strong", { hasText: "E2E Team Cleaner B" })).toBeVisible();
 
   const db = getE2eFirestore();
@@ -147,6 +147,9 @@ test("a v2 Job supports an additive manager roster before work starts", async ({
     isActive: true,
     sourceOfferId: "e2e-team-cleaner-b",
   });
+  // Whoever left is not suggested again as an interested cleaner.
+  expect((await jobSnapshot.ref.collection("offers").doc("e2e-team-cleaner-a").get()).data())
+    .toMatchObject({ status: "INTERESTED", managerDecision: "NOT_SELECTED" });
 });
 
 test("a v2 Job can offer, collect interest, and assign multiple cleaners before work starts", async ({ page }) => {
