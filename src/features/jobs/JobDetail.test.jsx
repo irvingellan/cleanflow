@@ -276,6 +276,8 @@ describe("JobDetail lifecycle actions", () => {
   it.each([
     ["ASSIGNED", {}, { hasLoadError: true }, "Checklist"],
     ["ASSIGNED", { isLoadingOffers: true }, {}, "Prepare reminder"],
+    ["ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1", "c2"], visitConfirmations: { c1: { scheduleRevision: 0 } } }, {}, "Prepare reminder"],
+    ["ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"], visitConfirmations: { c1: { scheduleRevision: 0 } } }, {}, "Checklist"],
   ])("%s names the next step when nothing it depends on is loading: %j %j", (status, job, checklist, label) => {
     renderJobDetail(status, job, {}, checklist);
     expect(screen.getByRole("button", { name: `Next step: ${label}` })).not.toHaveAttribute("aria-disabled");
