@@ -67,6 +67,10 @@ it("reuses, replaces or withdraws the pending question", async () => {
   expect(await ask(db)).toEqual({ state: "PENDING", proposalId: "previous" });
   expect(writes).toHaveLength(0);
   expect((await ask(db, 8000)).proposalId).not.toBe("previous");
+  // The team changed and so did her share: the old question cannot be answered any more.
+  const outdated = setup({ assignment: { payProposal: { ...pending, fromCents: 4000 } } });
+  expect((await ask(outdated.db)).proposalId).not.toBe("previous");
+  expect(outdated.writes[0].changes.payProposal).toMatchObject({ amountCents: 9000, fromCents: 5000, state: "PENDING" });
   for (const payProposal of [pending, null]) {
     const item = setup({ assignment: { payProposal } });
     expect(await ask(item.db, null)).toEqual({ state: "WITHDRAWN" });

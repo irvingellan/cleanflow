@@ -649,7 +649,8 @@ question in `payProposal`, written only by the server:
 - `state`: `PENDING`, `ACCEPTED` or `DECLINED`, and `answeredAt` with the answer.
 
 The cleaner's agenda entry carries the ID and both amounts only while the
-question is pending and the cleaner is unpaid. Accepting writes `payAdjustment`
+question is pending, the cleaner is unpaid and `fromCents` is still what this
+cleaner earns: a new team size can change a shared house price. Accepting writes `payAdjustment`
 and a `PAY_ADJUSTMENT` correction, both with `acceptedByCleaner: true`. From then
 on that is the agreed amount, and the manager can ask again if the job pays another.
 

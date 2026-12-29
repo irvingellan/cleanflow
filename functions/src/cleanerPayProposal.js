@@ -24,7 +24,7 @@ function storeQuestion(transaction, context, byUid, amountCents) {
   if (current.cents === amountCents) {
     throw new HttpsError("failed-precondition", "The pay is already the same.", { reason: "same-amount" });
   }
-  if (pending?.amountCents === amountCents) return { state: "PENDING", proposalId: pending.proposalId };
+  if (pending?.amountCents === amountCents && pending.fromCents === current.cents) return { state: "PENDING", proposalId: pending.proposalId };
   const proposalId = randomUUID();
   const organizationId = organization.id;
   const jobId = jobRef.id;

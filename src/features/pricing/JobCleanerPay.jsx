@@ -23,9 +23,10 @@ function CleanerPayRow({ job, assignment, pay, accepted, differs, name, t, trans
   const terms = ({ mode, cents }) => (mode === "HOURLY" ? pricingMessage(language, "perHour", { value: money(cents) }) : money(cents));
   // A manual adjustment already decides this cleaner's amount, and a paid amount is history.
   const showDiffers = differs && !paid && !job.archivedAt && (pay.adjustedCents === null || accepted);
-  // The agreed amount only changes if the cleaner says yes. A question stays open until it is answered or cancelled.
+  // The agreed amount only changes if the cleaner says yes. A question stays open until it is answered or
+  // cancelled, or until what she earns changes for another reason: then the server refuses the answer.
   const question = assignment.payProposal;
-  const isWaiting = question?.state === "PENDING" && !paid && !job.archivedAt;
+  const isWaiting = question?.state === "PENDING" && question.fromCents === pay.cents && !paid && !job.archivedAt;
   const isDeclined = showDiffers && question?.state === "DECLINED" && question.amountCents === differs.current.cents;
   const canAsk = showDiffers && canAdjust && ![differs.agreed.mode, differs.current.mode].includes("HOURLY")
     && !isDeclined && !(isWaiting && question.amountCents === differs.current.cents);

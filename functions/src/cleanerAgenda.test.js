@@ -307,9 +307,13 @@ describe("cleaner agenda projection", () => {
 
 it("projects only pending unpaid proposal amounts", () => {
   const fields = { proposalId: "q", amountCents: 8000, fromCents: 6000 };
-  const project = extra => computeAgendaEntries({ organizationId: "org", jobId: "j", job: job(extra), now,
-    assignments: [{ cleanerId: "ana", isActive: true, payProposal: { ...fields, state: "PENDING", byUid: "private" } }] }).get("ana");
+  const project = (extra, own) => computeAgendaEntries({ organizationId: "org", jobId: "j", job: job(extra), now,
+    assignments: [{ cleanerId: "ana", isActive: true, payProposal: { ...fields, state: "PENDING", byUid: "private" }, ...own }] }).get("ana");
+  const agreed = offeredCompensation => ({ source: "MANAGER_DIRECT", paySnapshot: { offeredCompensation } });
   expect(project({}).payProposal).toEqual(fields);
+  expect(project({}, agreed(60)).payProposal).toEqual(fields);
+  // The server refuses an answer about an amount that is not hers any more.
+  expect(project({}, agreed(75)).payProposal).toBeUndefined();
   expect(project({ operationalStatus: "OFFERED" }).payProposal).toBeUndefined();
   for (const marker of [{ payoutId: "p" }, { payoutPaidAt: {} }, { payoutIdsByCleaner: { ana: "p" } }]) {
     expect(project(marker).payProposal).toBeUndefined();

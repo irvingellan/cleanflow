@@ -147,9 +147,6 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
     const paidOn = paymentDate(job, cleanerId, organizationId, jobId, payouts);
     const assignment = assignments.find(item => item?.cleanerId === cleanerId && item.isActive === true
       && belongsToJob(item, organizationId, jobId));
-    const proposal = assignment?.payProposal;
-    const pendingPay = proposal?.state === "PENDING" && assignedStatuses.includes(job.operationalStatus)
-      && !job.payoutId && !job.payoutPaidAt && !job.payoutIdsByCleaner?.[cleanerId];
     const reschedule = projectCleanerReschedule({
       job, cleanerId, organizationId, jobId, scheduleRevision: job.scheduleRevision, assignment, history: scheduleHistory,
     });
@@ -161,6 +158,11 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
     // the adjusted total only after the hours are approved. The reason and earlier amount stay private.
     const adjustedCents = adjustedPayCents(assignment);
     const pay = hourly || adjustedCents === null ? agreedPay : { offeredCompensation: adjustedCents / 100, payAdjusted: true };
+    const proposal = assignment?.payProposal;
+    // The answer is refused once her amount changed for another reason, such as a house price shared by fewer people.
+    const pendingPay = proposal?.state === "PENDING" && assignedStatuses.includes(job.operationalStatus)
+      && (pay.offeredCompensation == null || Math.round(pay.offeredCompensation * 100) === proposal.fromCents)
+      && !job.payoutId && !job.payoutPaidAt && !job.payoutIdsByCleaner?.[cleanerId];
     const canReportTime = assignment && hourly;
     const workedTime = (canReportTime || assignment?.reportedWork || assignment?.approvedWork) && {
       reportedMinutes: assignment.reportedWork?.minutes ?? null,
