@@ -15,7 +15,7 @@ const messages = {
     touchUp: "Touch-ups default to 2 hours. Confirm any longer duration manually.",
     rounding: "Time rounds to the nearest 5 minutes.", loading: "Loading assignments…",
     unavailable: "The assignments could not be loaded.", empty: "No hourly assignments yet.",
-    refreshClientHours: "Update client hours", removeApproval: "Remove approval", agreedRate: "This cleaner keeps the agreed hourly rate.",
+    refreshClientHours: "Update client hours", removeApproval: "Remove approval", cleanerRate: "Cleaner pay: {value}",
   },
   pt: {
     startedAt: "Comecei às", endedAt: "Terminei às", nextDay: "dia seguinte", sameTime: "Início e fim estão no mesmo horário, ou quase. Confira os horários.",
@@ -33,7 +33,7 @@ const messages = {
     touchUp: "O retoque tem duração padrão de 2 horas. Confirme manualmente qualquer duração maior.",
     rounding: "O tempo é arredondado para o múltiplo de 5 minutos mais próximo.", loading: "Carregando atribuições…",
     unavailable: "Não foi possível carregar as atribuições.", empty: "Ainda não há atribuições por hora.",
-    refreshClientHours: "Atualizar horas do cliente", removeApproval: "Remover aprovação", agreedRate: "Esta cleaner mantém o valor por hora combinado.",
+    refreshClientHours: "Atualizar horas do cliente", removeApproval: "Remover aprovação", cleanerRate: "Pagamento da cleaner: {value}",
   },
   es: {
     startedAt: "Empecé a las", endedAt: "Terminé a las", nextDay: "día siguiente", sameTime: "El inicio y el fin son la misma hora, o casi. Revisa las horas.",
@@ -51,7 +51,7 @@ const messages = {
     touchUp: "El retoque dura 2 horas por defecto. Confirma manualmente cualquier duración mayor.",
     rounding: "El tiempo se redondea a los 5 minutos más cercanos.", loading: "Cargando asignaciones…",
     unavailable: "No se pudieron cargar las asignaciones.", empty: "Aún no hay asignaciones por hora.",
-    refreshClientHours: "Actualizar horas del cliente", removeApproval: "Quitar aprobación", agreedRate: "Esta cleaner mantiene el valor por hora acordado.",
+    refreshClientHours: "Actualizar horas del cliente", removeApproval: "Quitar aprobación", cleanerRate: "Pago de la cleaner: {value}",
   },
 };
 

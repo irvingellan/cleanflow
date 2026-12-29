@@ -18,6 +18,20 @@ export function hourlyAssignments({ job, assignments, roster, offers }) {
   }).sort((first, second) => roster.indexOf(first.cleanerId) - roster.indexOf(second.cleanerId));
 }
 
+/**
+ * What an hour of this cleaner is worth, read like the server does (`loadWorkedTimeRate`): what she
+ * accepted, else the service's own rate. Null when her pay does not follow the hours or is not loaded.
+ */
+export function cleanerHourlyRateCents({ job, offers }, assignment) {
+  const offer = assignment.sourceOfferId && offers?.find(item =>
+    item.id === assignment.sourceOfferId && item.cleanerId === assignment.cleanerId);
+  if (assignment.sourceOfferId && !offer) return null;
+  const terms = offer || assignment.paySnapshot;
+  if (terms?.offeredPay?.mode === "HOURLY") return terms.offeredPay.rateCents ?? null;
+  if (terms && ("offeredCompensation" in terms || "offeredPay" in terms)) return null;
+  return job.pay?.mode === "HOURLY" ? job.pay.rateCents ?? null : null;
+}
+
 export function assignmentsMissingHours(service) {
   return hourlyAssignments(service).filter(assignment =>
     !assignment.approvedWork && !isCleanerPaid(service.job, assignment.cleanerId));

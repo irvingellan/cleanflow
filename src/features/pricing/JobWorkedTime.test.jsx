@@ -86,7 +86,7 @@ describe("the manager types the hours without waiting for the cleaner", () => {
   it("saves the hours of a past service and completes it in the same tap", async () => {
     approveWorkedTime.mockResolvedValue({ minutes: 210, payoutCents: 8750, completed: true });
     const { onRefresh } = renderFor();
-    expect(screen.getByText("Hours not reported")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Cleaner hours" })).toBeVisible();
     expect(screen.getByText("You can add the hours here without waiting for the cleaner.")).toBeVisible();
     expect(screen.getByText("The job is also completed and counts in the weekly close.")).toBeVisible();
     type(screen, "3", "30");
@@ -96,12 +96,38 @@ describe("the manager types the hours without waiting for the cleaner", () => {
     expect(await screen.findByText("Approved · 3 h 30 min · $87.50")).toBeVisible();
   });
 
+  it("says only what helps to type them: no approval, no empty app record, no rounding", () => {
+    renderFor({ subscribeWorkActivity: (jobId, onChange) => { onChange({}); return () => {}; } });
+    expect(screen.queryByText("Hours to approve")).toBeNull();
+    expect(screen.queryByText("Hours not reported")).toBeNull();
+    expect(screen.queryByText(/App record|arrival time/)).toBeNull();
+    type(screen, "3", "30");
+    expect(screen.queryByText(/nearest 5 minutes/)).toBeNull();
+    type(screen, "3", "32");
+    expect(screen.getByText("Time rounds to the nearest 5 minutes.")).toBeVisible();
+  });
+
+  it("shows her pay for the typed hours before saving, with the rate she agreed to", () => {
+    const { unmount } = renderFor({ assignments: [{ ...team[0], paySnapshot: { offeredPay: { mode: "HOURLY", rateCents: 3000 } } }] });
+    expect(screen.getByText("Cleaner pay: $30.00 per hour")).toBeVisible();
+    type(screen, "3", "32");
+    // What will be saved: 3 h 30 min, never the 3 h 32 min she typed.
+    expect(screen.getByText("Total: 3 h 30 min · $105.00")).toBeVisible();
+    unmount();
+    renderFor({ assignments: [{ ...team[0], sourceOfferId: "o1" }], offers: [{ id: "o1", cleanerId: "c1", offeredCompensation: 90 }] });
+    type(screen, "3", "30");
+    // A fixed agreement does not follow the hours.
+    expect(screen.queryByText(/per hour/)).toBeNull();
+    expect(screen.getByText("Total: 3 h 30 min")).toBeVisible();
+  });
+
   it("opens on the service day and stays closed before it", () => {
     const { unmount } = renderFor({ job: { ...service, scheduledDate: "2026-12-23" } });
     expect(screen.getByRole("button", { name: "Save hours and complete job" })).toBeVisible();
     unmount();
     renderFor({ job: { ...service, scheduledDate: "2026-12-24" } });
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Hours not reported")).toBeVisible();
     expect(screen.queryByText(/without waiting for the cleaner/)).toBeNull();
   });
 

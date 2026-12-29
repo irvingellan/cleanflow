@@ -14,6 +14,10 @@ vi.mock("../cleaners/cleanerService.js", () => ({
   getCleanerNamesById: async () => ({}),
 }));
 vi.mock("../repeating-services/repeatService.js", () => ({ getPropertyJobsFrom: vi.fn() }));
+// The hours section listens to the app's own record: a unit test never opens that connection.
+vi.mock("../pricing/workedTimeService.js", async (importOriginal) => ({
+  ...(await importOriginal()), subscribeToJobWorkActivity: () => () => {},
+}));
 
 // These legacy tests exercise the unchanged controls after revealing them.
 // Default-collapsed presentation is tested separately in JobDetailDisclosure.
@@ -177,7 +181,7 @@ describe("the next step once the day of the service has passed", () => {
   it("goes to the hours, and a completed service offers nothing else there", async () => {
     renderJobDetail("COMPLETED", hourly, {}, team());
     fireEvent.click(nextStep());
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Hours to approve" }).closest("section")).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Cleaner hours" }).closest("section")).toHaveFocus());
     expect(screen.queryByText("More actions")).toBeNull();
   });
 
@@ -555,7 +559,7 @@ describe("JobDetail lifecycle actions", () => {
       schemaVersion: 2, assignedCleanerIds: ["c1"], clientPrice: 200, cleanerPayout: 100, pay: { mode: "HOURLY", rateCents: 2500 },
     }, { onRefreshWorkedTime: vi.fn() }, { assignments: [{ id: "a1", cleanerId: "c1", source: "MANAGER_DIRECT", isActive: true }] });
     const unnamed = (title) => within(screen.getByRole("heading", { name: title }).closest("section")).getByText("Not provided");
-    expect(unnamed("Hours to approve")).toBeInTheDocument();
+    expect(unnamed("Cleaner hours")).toBeInTheDocument();
     expect(unnamed("Each cleaner's pay")).toBeInTheDocument();
   });
   it("unknown Run state directs to existing retry/loading controls without creating", () => {

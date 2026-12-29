@@ -659,3 +659,27 @@ test("reports and approves worked time in the signed-in experiences", async ({ p
     await context.close();
   }
 });
+
+test("the manager adds the hours of a past service and sees it completed", async ({ page }) => {
+  const fixture = await seed();
+  const job = orgRef.collection("jobs").doc(fixture.cedarJobId);
+  await job.update({ serviceType: "MOVE_IN_OUT", pay: { mode: "HOURLY", rateCents: 2500 },
+    billing: { mode: "HOURLY", hourlyRateCents: 4500 } });
+  await managerCall(fixture, "assignCleanerDirectly", { jobId: job.id, cleanerId: fixture.cleanerAId });
+  await job.update({ scheduledDate: dateKey(-1) });
+
+  await loginManager(page, fixture);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Jobs" }).click();
+  await page.getByText(fixture.cedarName, { exact: true }).first().click();
+  await page.getByRole("button", { name: "Next step: Add hours" }).click();
+  await page.getByLabel("Hours", { exact: true }).fill("4");
+  await page.getByLabel("Minutes", { exact: true }).fill("30");
+  await expect(page.getByText("Total: 4 h 30 min · $112.50")).toBeVisible();
+  await page.getByRole("button", { name: "Save hours and complete job" }).click();
+  await expect(page.getByText("Approved · 4 h 30 min · $112.50")).toBeVisible();
+  // The open page follows what the server saved.
+  await expect(page.getByRole("button", { name: /^Next step:/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Update client hours" })).toHaveCount(0);
+  expect((await job.get()).data()).toMatchObject({ operationalStatus: "COMPLETED",
+    billing: { hours: { approved: true, approvedMinutes: 270 } } });
+});

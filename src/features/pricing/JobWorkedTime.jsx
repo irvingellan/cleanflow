@@ -4,9 +4,10 @@ import { canRecordWorkedTime, workedTimeCompletesJob } from "../../../functions/
 import { LoadError } from "../../components/LoadError.jsx";
 import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { formatWorkedMinutes, WorkedTimeForm } from "./WorkedTimeForm.jsx";
+import { formatPricingRate } from "./pricingMessages.js";
 import { formatRecordedTime, recordedSpanMinutes } from "./workClock.js";
 import { workedTimeMessages } from "./workedTimeMessages.js";
-import { assignmentsMissingHours, hourlyAssignments, isCleanerPaid } from "./workedTimeRoster.js";
+import { assignmentsMissingHours, cleanerHourlyRateCents, hourlyAssignments, isCleanerPaid } from "./workedTimeRoster.js";
 import { approveWorkedTime, refreshApprovedClientHours, removeWorkedTimeApproval, subscribeToJobWorkActivity } from "./workedTimeService.js";
 
 /** What the app saved by itself while this cleaner used the checklist, next to the hours she typed. */
@@ -47,6 +48,9 @@ export function JobWorkedTime({ job, assignments, roster, offers, names, languag
   const missing = canApprove ? assignmentsMissingHours(service) : [];
   // The service is over once the last hours are in.
   const completesWith = missing.length === 1 && workedTimeCompletesJob(job, checklistStatus, today) ? missing[0].id : null;
+  const rateOf = assignment => cleanerHourlyRateCents(service, assignment);
+  // "No activity" only says something beside hours she sent.
+  const showsRecord = assignment => activity && Boolean(activity[assignment.cleanerId]?.firstActionAt || assignment.reportedWork);
   const active = roster.map(id => assignments.find(item => item.cleanerId === id));
   const needsClientHours = hourlyClient && !job.billing?.hours && !job.archivedAt && roster.length > 0
     && active.every(item => Number.isInteger(item?.approvedWork?.minutes));
@@ -59,7 +63,7 @@ export function JobWorkedTime({ job, assignments, roster, offers, names, languag
     } catch { setClientHours("failed"); }
   };
   return <section className="worked-time" aria-labelledby="worked-time-title" ref={sectionRef} tabIndex={-1}>
-    <h3 id="worked-time-title">{missing.length ? t.review : t.section}</h3>
+    <h3 id="worked-time-title">{missing.some(item => item.reportedWork) ? t.review : t.section}</h3>
     {!loading && !failed && needsClientHours && <p className="worked-time__note">
       <button className="button button--secondary" type="button" disabled={clientHours === "saving"} onClick={updateClientHours}>
         {clientHours === "saving" ? t.saving : t.refreshClientHours}
@@ -70,11 +74,13 @@ export function JobWorkedTime({ job, assignments, roster, offers, names, languag
       : team.length === 0 ? <p className="worked-time__note">{t.empty}</p>
       : team.map(assignment => <div className="worked-time__cleaner" key={assignment.id}>
         <h4>{names[roster.indexOf(assignment.cleanerId)]}</h4>
-        {(assignment.paySnapshot?.offeredPay || offers?.find(offer => offer.id === assignment.sourceOfferId)?.offeredPay)
-          && <p className="form-hint worked-time__note">{t.agreedRate}</p>}
+        {rateOf(assignment) !== null && <p className="form-hint worked-time__note">
+          {t.cleanerRate.replace("{value}", formatPricingRate({ state: "ready", mode: "HOURLY", rateCents: rateOf(assignment) }, language))}
+        </p>}
         <WorkedTimeForm key={`${assignment.approvedWork?.minutes ?? ""}:${assignment.payoutCents ?? ""}:${adjustedPayCents(assignment) ?? ""}`}
           manager language={language} allowSave={canApprove} completesJob={assignment.id === completesWith}
-          detail={activity && <AppRecord activity={activity[assignment.cleanerId]} t={t} language={language} />}
+          rateCents={adjustedPayCents(assignment) === null ? rateOf(assignment) : null}
+          detail={showsRecord(assignment) && <AppRecord activity={activity[assignment.cleanerId]} t={t} language={language} />}
           paid={isCleanerPaid(job, assignment.cleanerId)}
           touchUp={job.serviceType === "AIRBNB_TOUCH_UP"}
           work={{ reportedMinutes: assignment.reportedWork?.minutes, approvedMinutes: assignment.approvedWork?.minutes,
@@ -93,6 +99,6 @@ export function JobWorkedTime({ job, assignments, roster, offers, names, languag
       </div>)}
     {canApprove && !loading && !failed && job.operationalStatus !== "COMPLETED" && team.length > 0 && !completesWith
       && <p className="form-hint worked-time__note">{t.countsLater}</p>}
-    {activity && team.length > 0 && <p className="form-hint worked-time__note">{t.appRecordHint}</p>}
+    {team.some(assignment => activity?.[assignment.cleanerId]?.firstActionAt) && <p className="form-hint worked-time__note">{t.appRecordHint}</p>}
   </section>;
 }
