@@ -36,6 +36,7 @@ import { getCleanerContactsById } from "../cleaners/cleanerService.js";
 import { filterCleanersByName } from "../cleaners/cleanerSearch.js";
 import { sortCleanerOptions, useCleanerSelectionContext } from "./CleanerSelectionContext.jsx";
 import { normalizeCleanerPreferredLanguage } from "../cleaners/cleanerProfile.js";
+import { JobRepeatSection } from "../repeating-services/JobRepeatSection.jsx";
 import { getAssignmentAcknowledgmentState } from "./assignmentPresentation.js";
 import { canExtendAutomaticOfferJob, isAutomaticOfferJob } from "./automaticOffers.js";
 import { canAssignCleanerDirectly, canDirectlyFillJob, canEditCleanerSpots } from "./assignmentService.js";
@@ -129,6 +130,7 @@ export function JobDetail({
   canRestore,
   currentUid,
   onOpenJob,
+  onRepeatChange,
   // Optional entry point, e.g. a manager notice about a cleaner's interest:
   // "interest" focuses the decision panel (or Offers when none is pending).
   initialFocus = null,
@@ -504,7 +506,9 @@ export function JobDetail({
       return;
     }
     if (intent === "offers") {
-      focusIntentSection(offersSectionRef);
+      // With no reply to read and nothing to retry there, that section only repeats this button.
+      if (canOfferToCleaners && !sortedOffers.length && !hasOffersError) onOfferToCleaners();
+      else focusIntentSection(offersSectionRef);
       return;
     }
     if (intent === "assignment") {
@@ -1046,6 +1050,10 @@ export function JobDetail({
       />
 
       </JobDetailSection>
+
+      {onRepeatChange && <JobRepeatSection key={`repeat-${job.id}`} job={job} currentUid={currentUid} onOpenJob={onOpenJob} onChange={onRepeatChange}
+        isRequested={initialFocus === "repeat"}
+        cleaners={isAssignmentAware ? assignedCleanerIds.map((id, index) => ({ id, name: summaryCleanerNames[index] })) : []} />}
 
       <JobChecklistSection
         language={language}

@@ -7,6 +7,7 @@ import { useCleanerNames } from "../cleaners/useCleanerNames.js";
 import { cleanerBesideStatus } from "../jobs/assignmentPresentation.js";
 import { getPropertyJobHistory } from "../jobs/jobService.js";
 import { RecordServiceRow } from "../jobs/RecordServiceRow.jsx";
+import { repeatLines } from "../repeating-services/repeatMessages.js";
 import { PropertyChecklistEditor } from "./PropertyChecklistEditor.jsx";
 import { PropertyCleanerAccess } from "./PropertyCleanerAccess.jsx";
 import { PropertyServiceRates } from "./PropertyServiceRates.jsx";
@@ -106,7 +107,7 @@ export function PropertyDetail({
 }
 
 function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }) {
-  const { translate } = useTranslation();
+  const { language, translate } = useTranslation();
   const [history, setHistory] = useState(null);
   const [hasHistoryError, setHasHistoryError] = useState(false);
   const upcomingJobs = history?.upcomingJobs ?? (
@@ -160,6 +161,8 @@ function PropertyOperationalHistory({ propertyId, onOpenJob, onViewAllUpcoming }
         {history && upcomingJobs.length === 0 && (
           <p className="property-history-state">{translate("properties.noUpcomingService")}</p>
         )}
+
+        {repeatLines(upcomingJobs, language).map((line) => <p key={line} className="property-history-state">{line}</p>)}
 
         {upcomingJobs.length > 0 && (
           <div className="property-history-list">

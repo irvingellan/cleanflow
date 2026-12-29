@@ -190,6 +190,14 @@ describe("manager cleaner selection context", () => {
     expect(screen.getByRole("checkbox", { name: "Alex Demo" })).not.toHaveAccessibleDescription();
   });
 
+  it("says how many cleanings the counts cover when only the history of the house was cut", async () => {
+    mocks.context.mockResolvedValue({ ...result(), historyPartial: true, historyLimit: 40 });
+    render(page());
+    expect(await screen.findByText("The counts cover the last 40 cleanings of this house.")).toBeVisible();
+    expect(screen.getByText("Cleaned here at least 3 times in recent history · Last found: Nov 1, 2026")).toBeVisible();
+    expect(screen.queryByText(/Search limits reached/)).toBeNull();
+  });
+
   it("keeps the picker usable when context is unavailable", async () => {
     mocks.context.mockRejectedValue(new Error("read failed"));
     render(page());

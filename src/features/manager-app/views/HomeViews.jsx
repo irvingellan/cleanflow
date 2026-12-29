@@ -3,6 +3,7 @@ import { NotificationInbox } from "../../notifications/NotificationInbox.jsx";
 import { notificationInboxEnabled } from "../../notifications/notificationInboxMode.js";
 import { Dashboard } from "../../dashboard/Dashboard.jsx";
 import { useDashboardEarnings } from "../../dashboard/useDashboardEarnings.js";
+import { useEndingRepeats } from "../../repeating-services/useEndingRepeats.js";
 import { useReturnRefresh } from "../../../lib/returnRefresh.js";
 import { PullToRefresh } from "../PullToRefresh.jsx";
 
@@ -31,9 +32,11 @@ export function HomeViews({
   // Earnings read only after the dashboard's own read has landed, so the queue
   // a manager acts on always loads first.
   const earnings = useDashboardEarnings({ enabled: isHome && Boolean(dashboardData) });
+  const endingRepeats = useEndingRepeats({ enabled: isHome && Boolean(dashboardData) });
   const refreshHome = () => {
     refreshDashboard();
     earnings.reload();
+    endingRepeats.reload();
     void inbox.refresh();
   };
   // The notices already read themselves again on the way back to the app.
@@ -73,6 +76,7 @@ export function HomeViews({
           notices={notificationInboxEnabled() && inbox.state === "ready" ? inbox.items : []}
           onOpenNotice={openInboxItemFromHome}
           onShowInbox={notificationInboxEnabled() ? () => setView("notification-inbox") : null}
+          endingRepeats={endingRepeats.services}
           earnings={earnings}
           onOpenEarnings={showWeeklyCloseFor}
         />

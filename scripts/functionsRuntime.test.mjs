@@ -51,6 +51,7 @@ test("candidate declarations produce explicit20 in actual CLI JSON and update ma
     "approveChecklistRun",
     "approveWorkedTime",
     "assignCleanerDirectly",
+    "assignCleanerToRepeat",
     "cleanerPushTest",
     "clearDevCenterData",
     "clientPortalAccess",

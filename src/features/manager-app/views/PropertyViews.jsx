@@ -1,9 +1,11 @@
 import { PropertyDetail } from "../../properties/PropertyDetail.jsx";
 import { PropertyDirectory } from "../../properties/PropertyDirectory.jsx";
 import { PropertyClientLinkForm, PropertyEditForm, PropertyForm } from "../../properties/PropertyForm.jsx";
+import { PastePropertiesPage } from "../../property-paste/PastePropertiesPage.jsx";
+import { usePastedProperties } from "../../property-paste/usePastedProperties.js";
 import { PullToRefresh } from "../PullToRefresh.jsx";
 
-/** The property screens of the manager application: list, create, detail, edit and client link. */
+/** The property screens of the manager application: list, create, pasted list, detail, edit and client link. */
 export function PropertyViews({
   view,
   properties,
@@ -14,6 +16,9 @@ export function PropertyViews({
   recordServices,
   openProperty,
   showNewProperty,
+  showPasteProperties,
+  saveClient,
+  archiveClientRecord,
   canManageExcludedRecords,
   showExcludedRecords,
   setShowExcludedRecords,
@@ -39,6 +44,11 @@ export function PropertyViews({
   savePropertyEdit,
   linkClient,
 }) {
+  const pastedProperties = usePastedProperties({
+    isOpen: view === "paste-properties", properties, onSaveProperty: saveProperty, onSaveClient: saveClient,
+    onArchiveProperty: archivePropertyRecord, onArchiveClient: archiveClientRecord,
+  });
+
   return (
     <>
       {view === "property-list" && <PullToRefresh onRefresh={() => { retryProperties(); recordServices.refresh(); }} isRefreshing={isRefreshingProperties} />}
@@ -51,14 +61,28 @@ export function PropertyViews({
           onSelect={openProperty}
           services={recordServices.services}
           onCreate={showNewProperty}
+          onPasteList={showPasteProperties}
           canManageExcluded={canManageExcludedRecords}
           showExcluded={showExcludedRecords}
           onToggleExcluded={() => setShowExcludedRecords((current) => !current)}
         />
       )}
 
+      {view === "paste-properties" && (
+        <PastePropertiesPage
+          list={pastedProperties}
+          hasProperties={properties.length > 0}
+          isLoadingProperties={isLoadingProperties}
+          hasPropertyError={hasPropertyError}
+          onRetryProperties={retryProperties}
+          onBack={showProperties}
+          onSeeProperties={showProperties}
+        />
+      )}
+
       {view === "property-create" && (
         <PropertyForm
+          onPasteList={showPasteProperties}
           preselectedClient={
             propertyDetailOrigin === "client" ? selectedClient : null
           }

@@ -54,6 +54,36 @@ describe("Notification Inbox", () => {
     expect(within(notice).queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
   });
 
+  it("says how many services one notice speaks for", async () => {
+    const removedService = { propertyName: "Synthetic Studio", scheduledDate: "2027-02-15", scheduledStart: "14:45" };
+    const service = { list: vi.fn().mockResolvedValue({ unreadCount: 2, items: [
+      { id: "taken", type: "ASSIGNED", read: false, openable: true, serviceLabel: "Synthetic Flat", serviceCount: 7 },
+      { id: "removed", type: "CANCELLED", read: false, openable: false, removedService, serviceCount: 6 },
+      { id: "single", type: "ASSIGNED", read: true, openable: true, serviceLabel: "Synthetic House" },
+    ] }) };
+    render(<Example service={service} onOpen={vi.fn()} />);
+    const [taken, removed, single] = await screen.findAllByRole("listitem");
+    expect(within(taken).getByRole("heading", { name: "7 serviços confirmados" })).toBeVisible();
+    expect(taken).toHaveTextContent("Synthetic Flat");
+    expect(taken).toHaveTextContent("Todos já estão na sua agenda.");
+    expect(within(removed).getByRole("heading", { name: "6 serviços cancelados" })).toBeVisible();
+    expect(within(removed).getByText(/^A partir de .*15.*14:45/)).toBeVisible();
+    expect(within(single).getByRole("heading", { name: "Serviço confirmado" })).toBeVisible();
+    expect(single).not.toHaveTextContent("Todos já estão");
+  });
+
+  it("sends her to the schedule when the first of several services is no longer hers", async () => {
+    const service = { list: vi.fn().mockResolvedValue({ unreadCount: 0, items: [
+      { id: "taken", type: "ASSIGNED", read: true, openable: false, serviceLabel: null, serviceCount: 7 },
+    ] }) };
+    render(<Example service={service} onOpen={vi.fn()} />);
+    const notice = await screen.findByRole("listitem");
+    expect(within(notice).getByRole("heading", { name: "7 serviços confirmados" })).toBeVisible();
+    expect(notice).toHaveTextContent("A sua agenda mostra os que continuam.");
+    expect(notice).not.toHaveTextContent("Todos já estão");
+    expect(notice).not.toHaveTextContent("Este item não está mais disponível.");
+  });
+
   it("stops asking for a review approved on this device before the server is asked again", async () => {
     const reviews = ["a", "b"].map((id) => ({ ...items[0], id, type: "CHECKLIST_READY_FOR_REVIEW", reviewPending: true }));
     const service = { list: vi.fn().mockResolvedValue({ items: reviews, unreadCount: 2 }) };

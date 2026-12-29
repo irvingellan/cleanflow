@@ -121,6 +121,8 @@ export const assignCleanerDirectly = onCall(
   lazyHandler(assignments, "assignCleanerDirectly"),
 );
 
+export const assignCleanerToRepeat = onCall({ region: "us-central1" }, lazyHandler(assignments, "assignCleanerToRepeat"));
+
 export const createManualReplacementOffer = onCall(
   { region: "us-central1" },
   lazyHandler(assignments, "createManualReplacementOffer"),

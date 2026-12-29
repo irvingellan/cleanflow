@@ -287,8 +287,11 @@ for (const width of [1440, 390]) {
 test("existing primary intentions still open their existing safe paths", async ({ page }) => {
   const failures = await openFixture(page, "unassigned", 1440);
   await page.locator(".job-intents__next button").click();
-  await expect(page.locator(".offers-section")).toBeFocused();
-  await expectNoDomainCalls(page, failures);
+  expect(await page.evaluate(() => window.__lifecycleHarness.readCalls)).toEqual([
+    { name: "onOfferToCleaners", argumentCount: 0 },
+  ]);
+  await expectNoDomainCalls(page, failures, { allowRead: true });
+  await page.evaluate(() => { window.__lifecycleHarness.readCalls.length = 0; });
   await page.getByText("Mais ações", { exact: true }).click();
   await page.getByRole("button", { name: "Escolher intenção: Atribuir / trocar cleaner" }).click();
   await expect(page.getByRole("radio", { name: "Demo Cleaner Alpha" })).toBeVisible();

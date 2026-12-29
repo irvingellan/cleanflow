@@ -1049,14 +1049,16 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     if (!mark?.still) playEntrance(main.current, mark?.kind === "back" ? "back" : view.type === "tab" ? "beside" : "forward");
   }, [view, onboarded]);
 
-  // First visit defaults to Upcoming when nothing is scheduled today.
-  const firstSnapshot = useRef(true);
+  // Her first services choose the list: Scheduled when none of them is today. An empty agenda
+  // chooses nothing, because a new cleaner may open the app before her first service exists.
+  const firstServices = useRef(true);
+  const servicesToday = hub.schedule.today.length;
+  const servicesLater = hub.schedule.upcoming.length;
   useEffect(() => {
-    if (firstSnapshot.current && active && hub.freshness.lastVerifiedAt) {
-      firstSnapshot.current = false;
-      if (!hub.schedule.today.length && hub.schedule.upcoming.length) setSegment("upcoming");
-    }
-  }, [active, hub.freshness.lastVerifiedAt, hub.schedule.today.length, hub.schedule.upcoming.length]);
+    if (!firstServices.current || !active || !hub.freshness.lastVerifiedAt || !(servicesToday || servicesLater)) return;
+    firstServices.current = false;
+    if (!servicesToday) setSegment((current) => (current === "today" ? "upcoming" : current));
+  }, [active, hub.freshness.lastVerifiedAt, servicesToday, servicesLater]);
 
   async function signOut() {
     setSigningOut(true);

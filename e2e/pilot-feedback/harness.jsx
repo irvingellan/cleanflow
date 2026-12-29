@@ -10,14 +10,22 @@ import { ChecklistRunDetail } from "../../src/features/checklists/ChecklistRunDe
 import { JobsPage, createJobListFilters } from "../../src/features/jobs/JobsPage.jsx";
 import { PasteSchedulePage } from "../../src/features/schedule-paste/PasteSchedulePage.jsx";
 import { houses } from "../../src/features/schedule-paste/scheduleFixtures.js";
-import { TranslationProvider } from "../../src/i18n/translations.js";
+import { CreateCleaningForm } from "../../src/features/jobs/JobForm.jsx";
+import { Dashboard } from "../../src/features/dashboard/Dashboard.jsx";
+import { useEndingRepeats } from "../../src/features/repeating-services/useEndingRepeats.js";
+import { TranslationProvider, useTranslation } from "../../src/i18n/translations.js";
+import { repeatCleaners, repeatHouse } from "./repeatFixtures.js";
+import { PastePropertiesPage } from "../../src/features/property-paste/PastePropertiesPage.jsx";
+import { usePastedProperties } from "../../src/features/property-paste/usePastedProperties.js";
 import { hubEntries, managerCleaners, managerScenarios, submittedEntry } from "./fixtures.js";
+import { addClient, addProperty, archiveClient, archiveProperty } from "./syntheticDirectoryApi.js";
 import "../../src/index.css";
 import "../../src/styles/formPage.css";
 
 const params = new URLSearchParams(location.search);
 const screen = params.get("screen") || "manager";
 const scenario = params.get("scenario") || "one";
+if (["new-service", "repeating-service", "repeating-home"].includes(screen) || scenario === "several") (await import("./appStyles.js")).lazyStylesLast();
 const lang = params.get("lang") || "pt";
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 try {
@@ -76,7 +84,8 @@ function hubService() {
   };
 }
 const inboxItems = [
-  { id: "synthetic-job-notice", type: "ASSIGNED", read: false, openable: true, serviceLabel: "Casa Jasmim (exemplo)", createdAtMs: Date.now() },
+  { id: "synthetic-job-notice", type: "ASSIGNED", read: false, openable: true, serviceLabel: "Casa Jasmim (exemplo)", createdAtMs: Date.now(),
+    ...(scenario === "several" && { serviceCount: 7 }) },
   { id: "synthetic-offer-notice", type: "NEW_OFFER", read: false, openable: true, serviceLabel: "Casa Bromélia (exemplo)", createdAtMs: Date.now() - 60_000 },
 ];
 const inboxService = {
@@ -144,7 +153,62 @@ function PasteSchedule() {
     : <PasteSchedulePage properties={houses} actorUid="synthetic-manager" draft={draft} onBack={noop} onOpenJob={setOpenJob} />}</section></main>;
 }
 
+function NewService() {
+  const [created, setCreated] = useState(null);
+  return <main className="app-shell"><section className="foundation">{created
+    ? <h2>{created.propertyName} · {created.scheduledDate}</h2>
+    : <CreateCleaningForm properties={[repeatHouse]} property={repeatHouse} onBack={noop} onCreated={setCreated} />}</section></main>;
+}
+
+/** The page of one service of the in-memory schedule: `scenario` is the service it opens. */
+function RepeatingService({ first = scenario, initialFocus = null, onBack = noop }) {
+  const find = (id) => ({ ...globalThis.__syntheticRepeat.find((job) => job.id === id) });
+  const [job, setJob] = useState(() => find(first));
+  const [isBack, setIsBack] = useState(false);
+  const assignments = job.assignedCleanerIds.map((cleanerId) => ({ id: `on-${job.id}-${cleanerId}`, cleanerId, isActive: true, source: "MANAGER_DIRECT" }));
+  const assign = async (cleanerId) => {
+    await wait(100);
+    const saved = globalThis.__syntheticRepeat.find(({ id }) => id === job.id);
+    Object.assign(saved, { operationalStatus: "ASSIGNED", assignedCleanerIds: [...saved.assignedCleanerIds, cleanerId] });
+    setJob(find(job.id));
+  };
+  const follow = ({ deletedIds }) => (deletedIds.includes(job.id) ? setIsBack(true) : setJob(find(job.id)));
+  if (isBack) return <main className="app-shell"><section className="foundation"><h2>Lista de serviços</h2></section></main>;
+  return <main className="app-shell"><section className="foundation"><JobDetail job={job} property={repeatHouse} knownCleaners={repeatCleaners} availableCleaners={repeatCleaners}
+    offers={[]} assignments={assignments} issues={[]} checklistRun={null} checklistCapability={{ state: "NONE" }} currentUid="synthetic-manager"
+    initialFocus={initialFocus} onBack={onBack} onOfferToCleaners={noop} onRefreshOffers={noop} onRefreshIssues={noop} onRefreshChecklistRun={noop} onCreateChecklistRun={noop} onOpenChecklistRun={noop}
+    onRefreshChecklistCapability={noop} onIssueChecklistCapability={noop} onRevokeChecklistCapability={noop} onCreatePublicOfferLink={noop}
+    onAssignCleaner={noop} onAssignCleanerDirectly={assign} onRemoveAssignment={noop} onReplaceAssignment={noop} onStartCleaning={noop} onCompleteCleaning={noop}
+    onUpdatePrices={noop} onUpdateDetails={noop} onUpdateSchedule={noop} onSaveDataProvenance={noop} onArchive={noop} onRestore={noop}
+    onOpenJob={({ id }) => setJob(find(id))} onRepeatChange={follow} /></section></main>;
+}
+
+/** Home with the repetitions of the same schedule that run out of dates. */
+function RepeatingHome() {
+  const { translate } = useTranslation();
+  const [open, setOpen] = useState(null);
+  const { services } = useEndingRepeats({ enabled: !open });
+  if (open) return <RepeatingService first={open.id} initialFocus={open.focus} onBack={() => setOpen(null)} />;
+  return <main className="app-shell"><section className="foundation"><Dashboard dashboardData={{ counts: {}, attentionJobs: [] }} isLoading={false} hasError={false} translate={translate}
+    endingRepeats={services} onOpenJob={({ id }, focus) => setOpen({ id, focus })} onRefresh={noop} onShowJobs={noop} onShowJobsWithFilter={noop} /></section></main>;
+}
+
+const registered = [{ id: "loft", name: "Harbor Loft", address: "123 Main St, San Diego", clientId: "harbor", clientName: "Harbor Rentals" }];
+function PasteProperties() {
+  const [properties, setProperties] = useState(registered);
+  const list = usePastedProperties({
+    isOpen: true, properties, onSaveClient: addClient, onArchiveClient: archiveClient,
+    onSaveProperty: async (input) => { const property = await addProperty(input); setProperties((current) => [...current, property]); return property; },
+    onArchiveProperty: async (property) => { await archiveProperty(property); setProperties((current) => current.filter(({ id }) => id !== property.id)); },
+  });
+  return <main className="app-shell"><section className="foundation"><PastePropertiesPage list={list} hasProperties onBack={noop} /></section></main>;
+}
+
 function App() {
+  if (screen === "repeating-home") return <><Strip /><RepeatingHome /></>;
+  if (screen === "repeating-service") return <><Strip /><RepeatingService /></>;
+  if (screen === "new-service") return <><Strip /><NewService /></>;
+  if (screen === "paste-properties") return <><Strip /><PasteProperties /></>;
   if (screen === "paste") return <><Strip /><PasteSchedule /></>;
   if (screen === "checklist-manager") return <><Strip /><ChecklistManager /></>;
   if (screen === "services") return <><Strip /><Services /></>;

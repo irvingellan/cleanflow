@@ -63,6 +63,18 @@ exports[`Functions export surface > keeps the name, trigger and options of every
     },
   ],
   [
+    "assignCleanerToRepeat",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
     "cleanerPushTest",
     {
       "callableTrigger": {},

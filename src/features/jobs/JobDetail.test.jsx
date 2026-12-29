@@ -5,12 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { JobDetail } from "./JobDetail.jsx";
 import * as jobService from "./jobService.js";
+import { getPropertyJobsFrom } from "../repeating-services/repeatService.js";
 
 const cleanerService = vi.hoisted(() => ({ getCleanerContactsById: vi.fn().mockResolvedValue({}) }));
 
 vi.mock("../cleaners/cleanerService.js", () => ({
   getCleanerContactsById: cleanerService.getCleanerContactsById,
+  getCleanerNamesById: async () => ({}),
 }));
+vi.mock("../repeating-services/repeatService.js", () => ({ getPropertyJobsFrom: vi.fn() }));
 
 // These legacy tests exercise the unchanged controls after revealing them.
 // Default-collapsed presentation is tested separately in JobDetailDisclosure.
@@ -89,12 +92,14 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
         onStartCleaning={noOp}
         onCompleteCleaning={callbacks.onCompleteCleaning || noOp}
         onUpdatePrices={callbacks.onUpdatePrices || noOp}
+        onCorrectPrice={callbacks.onCorrectPrice}
         onUpdateDetails={callbacks.onUpdateDetails || noOp}
         onUpdateSchedule={callbacks.onUpdateSchedule || noOp}
         onOfferManualReplacement={callbacks.onOfferManualReplacement}
         onSimulateAssignedCleaner={noOp}
         onResolveIssue={noOp}
         onArchive={callbacks.onArchive || noOp}
+        onRepeatChange={callbacks.onRepeatChange}
       />
     </TranslationProvider>
   );
@@ -103,6 +108,33 @@ function jobDetail(status, overrides = {}, callbacks = {}, checklist = {}, prope
 function renderJobDetail(...args) {
   return renderExpanded(jobDetail(...args));
 }
+
+describe("JobDetail of a service that repeats", () => {
+  const repeat = { seriesId: "job-1", frequency: "WEEKLY", weekdays: [2] };
+  const job = { schemaVersion: 2, assignedCleanerIds: ["ana"], propertyId: "house", scheduledDate: "2099-01-06", repeat };
+  const next = { ...job, id: "job-2", scheduledDate: "2099-01-13", operationalStatus: "UNASSIGNED", assignedCleanerIds: [] };
+  const team = { knownCleaners: [{ id: "ana", name: "Ana Demo", active: true }], assignments: [{ id: "a", cleanerId: "ana", isActive: true }] };
+
+  it("offers the cleaner of this service for the next ones, by name", async () => {
+    getPropertyJobsFrom.mockResolvedValue({ jobs: [{ ...job, id: "job-1", operationalStatus: "ASSIGNED" }, next], isPartial: false });
+    renderJobDetail("ASSIGNED", job, { onRepeatChange: vi.fn() }, team);
+    expect(await screen.findByRole("button", { name: "Put Ana Demo on it too" })).toBeInTheDocument();
+    expect(screen.getByText("Every Tuesday")).toBeInTheDocument();
+  });
+
+  it("shows the repetition once, however often the page around it changes", async () => {
+    getPropertyJobsFrom.mockResolvedValue({ jobs: [], isPartial: false });
+    const page = (notes) => jobDetail("ASSIGNED", { ...job, notes }, { onRepeatChange: vi.fn(), onCorrectPrice: vi.fn() }, team);
+    const { rerender } = renderExpanded(page("First"));
+    for (const notes of ["Second", "Third", "Fourth"]) rerender(page(notes));
+    expect(await screen.findAllByText("Repeats")).toHaveLength(1);
+  });
+
+  it("says nothing about it where the screen around it cannot follow a change", () => {
+    renderJobDetail("ASSIGNED", job, {}, team);
+    expect(screen.queryByText("Repeats")).not.toBeInTheDocument();
+  });
+});
 
 describe("JobDetail lifecycle actions", () => {
   const pickerCleaners = [
@@ -1143,6 +1175,24 @@ describe("JobDetail lifecycle actions", () => {
 
     expect(onOfferToCleaners).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Refresh offers" })).toBeVisible();
+  });
+
+  it("the next step of a service nobody was offered yet opens the list of cleaners", () => {
+    const onOfferToCleaners = vi.fn();
+    renderJobDetail("UNASSIGNED", { schemaVersion: 2, assignedCleanerIds: [] }, { onOfferToCleaners });
+    fireEvent.click(screen.getByRole("button", { name: "Next step: Offer cleaning to cleaners" }));
+    expect(onOfferToCleaners).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it.each([
+    ["a cleaner has already answered", { offers: [{ id: "offer-1", cleanerId: "cleaner-1", cleanerName: "Ana", status: "DECLINED" }] }],
+    ["the offers could not be read", { hasOffersError: true }],
+  ])("the next step stays on the offers when %s", async (_why, overrides) => {
+    const onOfferToCleaners = vi.fn();
+    renderJobDetail("UNASSIGNED", { schemaVersion: 2, assignedCleanerIds: [], ...overrides }, { onOfferToCleaners });
+    fireEvent.click(screen.getByRole("button", { name: "Next step: Offer cleaning to cleaners" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Offers" })).toHaveFocus());
+    expect(onOfferToCleaners).not.toHaveBeenCalled();
   });
 
   it("retains the offer CTA for a legacy unassigned Job", () => {

@@ -6,7 +6,9 @@ import { validChecklistCleanerId } from "../checklistCapabilityService.js";
 import { rescheduleJobForManager } from "../jobScheduleService.js";
 import { createAutomaticJobOffersForManager } from "../managerAutomaticOffers.js";
 import { createManualReplacementOfferForManager } from "../managerManualReplacementOfferService.js";
-import { assignCleanerDirectlyForManager, removeAutomaticCleanerAssignmentForManager } from "../managerDirectAssignmentService.js";
+import {
+  assignCleanerDirectlyForManager, assignCleanerToRepeatForManager, removeAutomaticCleanerAssignmentForManager,
+} from "../managerDirectAssignmentService.js";
 import { db, organizationId } from "../runtime/firebase.js";
 
 export async function createAutomaticJobOffers(request) {
@@ -39,6 +41,13 @@ export async function assignCleanerDirectly(request) {
     cleanerId,
     actorUid: request.auth.uid,
     replacementOfferId: request.data?.replacementOfferId,
+  });
+}
+
+export async function assignCleanerToRepeat(request) {
+  await requireOrganizationManager(db, request, organizationId);
+  return assignCleanerToRepeatForManager(db, {
+    organizationId, actorUid: request.auth.uid, jobIds: request.data?.jobIds, cleanerId: request.data?.cleanerId,
   });
 }
 

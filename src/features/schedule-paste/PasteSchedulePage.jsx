@@ -1,10 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { BackButton, StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { formatServiceTime } from "../../lib/presentation.js";
-import { clipboardText } from "./clipboardTable.js";
 import { dayWithWeekday, PastedServiceRow } from "./PastedServiceRow.jsx";
+import { Banner, PasteText, usePasteText } from "./PasteText.jsx";
 import { schedulePasteCount, schedulePasteMessage } from "./schedulePasteMessages.js";
 import { usePastedSchedule } from "./usePastedSchedule.js";
 import "./schedulePaste.css";
@@ -14,15 +14,6 @@ const countedStates = [["ready", "countReady"], ["scheduled", "countScheduled"],
 
 // Shown once a cleaner is involved, with the same words as the services list.
 const progress = { OFFERED: ["info", "clock"], ASSIGNED: ["success", "check"], IN_PROGRESS: ["success", "check"], COMPLETED: ["success", "check"] };
-
-function Banner({ tone = "", children }) {
-  return (
-    <div className={`cf-banner${tone && ` cf-banner--${tone}`}`} role={tone === "risk" ? "alert" : "status"}>
-      <Icon name={tone ? "alert" : "info"} size={18} />
-      <div>{children}</div>
-    </div>
-  );
-}
 
 /** What was created, the way back, and the step that is still missing: choosing the cleaners, one service after the other. */
 function CreatedServices({ schedule, onOpenJob, onStartOver }) {
@@ -108,64 +99,17 @@ export function PasteSchedulePage({ properties, isLoadingProperties = false, has
   const { language, translate } = useTranslation();
   const schedule = usePastedSchedule({ properties, actorUid, draft });
   const { text, rows, run } = schedule;
-  const [isTextOpen, setIsTextOpen] = useState(!rows.length);
-  const [pasteProblem, setPasteProblem] = useState(null);
-  const fieldRef = useRef(null);
-  const resultsRef = useRef(null);
-  const id = useId();
   const t = (key, values) => schedulePasteMessage(language, key, values);
   const isBusy = ["checking", "creating", "undoing"].includes(run.status);
   const isCreated = run.created.length > 0 && ["done", "undoing"].includes(run.status);
   const hasText = Boolean(text.trim());
-  const isCollapsed = !isTextOpen && rows.length > 0;
+  const paste = usePasteText({ setText: schedule.setText, addText: schedule.addText, isBusy, hasResults: rows.length > 0 });
   const houses = useMemo(() => properties.filter((property) => property.active !== false && !property.archivedAt)
     .sort((first, second) => (first.name ?? "").localeCompare(second.name ?? "", language, { numeric: true })), [properties, language]);
 
-  function addPasted(pasted) {
-    schedule.addText(pasted);
-    setPasteProblem(null);
-    setIsTextOpen(false);
-  }
-
-  useEffect(() => {
-    function handlePaste(event) {
-      const field = event.target === fieldRef.current ? fieldRef.current : null;
-      if (isBusy || (!field && event.target.closest?.("input, select, textarea"))) return;
-      const pasted = clipboardText(event.clipboardData);
-      if (!pasted.trim()) return;
-      if (!field) {
-        event.preventDefault();
-        addPasted(pasted);
-      } else {
-        // The browser pastes plain text by itself; a rebuilt table has to be placed.
-        if (pasted !== event.clipboardData.getData("text/plain")) {
-          event.preventDefault();
-          field.setRangeText(pasted, field.selectionStart, field.selectionEnd, "end");
-          schedule.setText(field.value);
-        }
-        setIsTextOpen(false);
-      }
-    }
-    document.addEventListener("paste", handlePaste);
-    return () => document.removeEventListener("paste", handlePaste);
-  });
-
-  async function pasteFromButton() {
-    try {
-      const pasted = await navigator.clipboard.readText();
-      if (!pasted.trim()) { setPasteProblem("pasteEmpty"); return; }
-      addPasted(pasted);
-      resultsRef.current?.focus({ preventScroll: true });
-    } catch {
-      setPasteProblem("pasteBlocked");
-      fieldRef.current?.focus();
-    }
-  }
-
   function startOver() {
     schedule.startOver();
-    setPasteProblem(null);
-    setIsTextOpen(true);
+    paste.reset();
   }
 
   const counts = countedStates
@@ -174,7 +118,7 @@ export function PasteSchedulePage({ properties, isLoadingProperties = false, has
     .map(([key, count]) => schedulePasteCount(language, key, count));
 
   return (
-    <section className={`paste-schedule${isCollapsed ? " is-read" : ""}`} aria-labelledby="paste-schedule-title">
+    <section className={`paste-schedule${paste.isCollapsed ? " is-read" : ""}`} aria-labelledby="paste-schedule-title">
       <BackButton onClick={onBack} />
       <header className="cf-page-header">
         <div className="cf-page-header__text">
@@ -187,25 +131,10 @@ export function PasteSchedulePage({ properties, isLoadingProperties = false, has
         <CreatedServices schedule={schedule} onOpenJob={onOpenJob} onStartOver={startOver} />
       ) : (
         <div className="paste-schedule__columns">
-          <div className="paste-card paste-text">
-            <div className="paste-text__head">
-              <label htmlFor={`${id}-text`}>{t("textLabel")}</label>
-              {isCollapsed && <span className="paste-text__summary">{schedulePasteCount(language, "lines", text.trim().split(/\n+/).length)}</span>}
-              <div className="paste-text__actions">
-                <button className={`button button--small paste-text__paste${hasText ? "" : " button--primary"}`} type="button" disabled={isBusy} onClick={pasteFromButton}>
-                  <Icon name="clipboard" size={16} />{t("paste")}
-                </button>
-                {isCollapsed && <button className="button button--small paste-text__open" type="button" onClick={() => setIsTextOpen(true)}>{t("editText")}</button>}
-                {hasText && <button className="button button--small" type="button" disabled={isBusy} onClick={startOver}>{t("clear")}</button>}
-              </div>
-            </div>
-            <textarea id={`${id}-text`} ref={fieldRef} value={text} placeholder={t("placeholder")} aria-describedby={`${id}-privacy`}
-              readOnly={isBusy} spellCheck={false} autoCapitalize="sentences" onChange={(event) => schedule.setText(event.target.value)} />
-            {pasteProblem && <p className="paste-text__problem" role="status">{t(pasteProblem)}</p>}
-            <p id={`${id}-privacy`} className="paste-text__privacy">{t("privacy")}</p>
-          </div>
+          <PasteText paste={paste} text={text} label={t("textLabel")} placeholder={t("placeholder")} privacy={t("privacy")}
+            isBusy={isBusy} onChange={schedule.setText} onClear={startOver} />
 
-          <div className="paste-results" ref={resultsRef} tabIndex={-1} aria-label={t("title")} role="region">
+          <div className="paste-results" ref={paste.resultsRef} tabIndex={-1} aria-label={t("title")} role="region">
             {run.status === "undone" && <Banner>{t("undone")}</Banner>}
             {run.status === "unchecked" && <Banner tone="risk">{t("unchecked")}</Banner>}
             {run.status === "changed" && <Banner tone="risk">{t("changed")}</Banner>}

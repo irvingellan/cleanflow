@@ -320,6 +320,9 @@ export async function listNotificationInboxForRequest(database, { organizationId
         ...(linkConfirmation ? { linkConfirmation } : {}),
         // Reading the notice is not approving the service: the Home keeps asking until then.
         ...(isReview ? { reviewPending: jobs[index].operationalStatus !== "COMPLETED" && !jobs[index].archivedAt } : {}),
+        // One notice for several services of a repetition.
+        ...(identity.role === cleanerRole && Number.isSafeInteger(event.serviceCount) && event.serviceCount > 1
+          ? { serviceCount: event.serviceCount } : {}),
         // The Hub can share a decision across its screens only for this current assignment.
         ...(reschedule ? { jobId: event.jobId, reschedule } : {}),
         ...(removedService ? { removedService } : {}),

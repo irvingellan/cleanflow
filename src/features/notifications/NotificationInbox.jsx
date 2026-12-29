@@ -296,6 +296,8 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
               : null;
             const decision = item.reschedule?.state;
             const isReviewed = item.reviewPending === false;
+            // It opens the earliest service. When that one is no longer hers, the others can still be.
+            const isSeveralAssigned = Boolean(item.serviceCount) && item.type === "ASSIGNED";
             return (
               <li key={item.id} className={`cf-notice cf-tone--${look.tone}${item.read ? "" : " is-unread"}`}>
                 <span className="cf-notice__icon" aria-hidden="true"><Icon name={look.icon} size={20} /></span>
@@ -304,9 +306,10 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
                     {!item.read && <span className="cf-notice__state">{t("inbox.unread")}</span>}
                     {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{formatCreatedAt(item.createdAtMs, language, { timeZone: "America/Los_Angeles" })}</time>}
                   </div>
-                  <h3>{t(`inbox.event.${item.type}`)}</h3>
-                  {removedLabel && <RemovedServiceLines t={t} service={item.removedService} language={language} />}
+                  <h3>{item.serviceCount ? t(`inbox.event.${item.type}.several`, { count: item.serviceCount }) : t(`inbox.event.${item.type}`)}</h3>
+                  {removedLabel && <RemovedServiceLines t={t} service={item.removedService} isFirst={Boolean(item.serviceCount)} language={language} />}
                   {item.serviceLabel && <p className="cf-notice__service">{item.serviceLabel}</p>}
+                  {isSeveralAssigned && <p>{t(item.openable ? "inbox.several.onSchedule" : "inbox.several.stillOnSchedule")}</p>}
                   {linkConfirmation ? <p>{linkConfirmation.cleanerLabel
                     ? t("inbox.linkConfirmation.cleaner", { cleaner: linkConfirmation.cleanerLabel })
                     : t("inbox.linkConfirmation.generic")}</p>
@@ -315,7 +318,7 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
                   {item.reschedule && <RescheduleResponse key={item.reschedule.scheduleRevision} language={language}
                     reschedule={item.reschedule} disabled={busyId !== null || item.rescheduleBusy}
                     onAnswer={inbox.respondToReschedule ? decision => respond(item, decision) : undefined} />}
-                  {!item.openable && !removedLabel && decision !== "DECLINED" && <p className="cf-notice__unavailable">{t(item.type === "PUSH_TEST" ? "inbox.testNotice" : "inbox.targetUnavailable")}</p>}
+                  {!item.openable && !removedLabel && !isSeveralAssigned && decision !== "DECLINED" && <p className="cf-notice__unavailable">{t(item.type === "PUSH_TEST" ? "inbox.testNotice" : "inbox.targetUnavailable")}</p>}
                 </div>
                 <div className="cf-notice__actions">
                   {item.openable && <button type="button" className={`button${item.read || isReviewed ? "" : " button--primary"}`} disabled={busyId !== null} onClick={() => act("open", item.id)}>
@@ -356,11 +359,12 @@ function noticeLook(type) {
   return noticeLooks[type] || { icon: "bell", tone: "neutral", action: "inbox.open" };
 }
 
-function RemovedServiceLines({ t, service, language }) {
+/** `isFirst`: the notice speaks for several services, and this is the earliest. */
+function RemovedServiceLines({ t, service, isFirst, language }) {
   const { when, where } = removedServiceParts(service, language);
   return (
     <>
-      {when && <p className="cf-notice__when">{t("inbox.removedService.when", { when })}</p>}
+      {when && <p className="cf-notice__when">{t(isFirst ? "inbox.several.from" : "inbox.removedService.when", { when })}</p>}
       {where && <p className="cf-notice__service cf-notice__service--full">{where}</p>}
     </>
   );

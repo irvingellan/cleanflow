@@ -8,8 +8,9 @@ import { PropertyServiceRates } from "./PropertyServiceRates.jsx";
 import { propertyRateChanges } from "./propertyRateForm.js";
 import { pricingMessage } from "../pricing/pricingMessages.js";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
+import { propertyPasteMessage } from "../property-paste/propertyPasteMessages.js";
 
-export function PropertyForm({ preselectedClient, onBack, onSaved }) {
+export function PropertyForm({ preselectedClient, onBack, onSaved, onPasteList = null }) {
   const { language, translate } = useTranslation();
   const [rateDrafts, setRateDrafts] = useState({});
   const [formValues, setFormValues] = useState(() =>
@@ -87,6 +88,12 @@ export function PropertyForm({ preselectedClient, onBack, onSaved }) {
       <h2 id="property-create-title" className="panel__title">
         {translate("properties.createTitle")}
       </h2>
+      {!preselectedClient && onPasteList && (
+        <p className="form-page__shortcut">
+          {propertyPasteMessage(language, "formHint")}
+          <button className="button button--text" type="button" disabled={isSaving} onClick={onPasteList}>{propertyPasteMessage(language, "open")}</button>
+        </p>
+      )}
 
       <form className="cleaning-form" noValidate onSubmit={saveProperty}>
         <div className="form-page__columns">

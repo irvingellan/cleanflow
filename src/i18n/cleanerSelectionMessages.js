@@ -25,6 +25,7 @@ const messages = {
     "cleanerSelection.loading": "Checking schedules, availability and recent history…",
     "cleanerSelection.unavailable": "Schedules and recent history could not be checked. You can still select a cleaner.",
     "cleanerSelection.partial": "Search limits reached. Some schedule or recent history details may be missing.",
+    "cleanerSelection.historyWindow": "The counts cover the last {count} cleanings of this house.",
   },
   pt: {
     "cleanerSelection.thisHouse": "Esta mesma casa",
@@ -52,6 +53,7 @@ const messages = {
     "cleanerSelection.loading": "Consultando agenda, disponibilidade e histórico recente…",
     "cleanerSelection.unavailable": "Não foi possível consultar agenda e histórico recente. Você ainda pode escolher uma cleaner.",
     "cleanerSelection.partial": "Limite da consulta atingido. A agenda ou o histórico recente podem estar incompletos.",
+    "cleanerSelection.historyWindow": "As contagens usam as últimas {count} limpezas desta casa.",
   },
   es: {
     "cleanerSelection.thisHouse": "Esta misma casa",
@@ -79,6 +81,7 @@ const messages = {
     "cleanerSelection.loading": "Consultando agenda, disponibilidad e historial reciente…",
     "cleanerSelection.unavailable": "No se han podido consultar la agenda y el historial reciente. Aún puedes elegir una cleaner.",
     "cleanerSelection.partial": "Se alcanzó el límite de búsqueda. Pueden faltar datos de la agenda o del historial reciente.",
+    "cleanerSelection.historyWindow": "Los conteos usan las últimas {count} limpiezas de esta casa.",
   },
 };
 

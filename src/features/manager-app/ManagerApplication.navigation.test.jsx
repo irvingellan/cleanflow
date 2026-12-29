@@ -94,6 +94,7 @@ vi.mock("../jobs/useJobDetailController.js", async () => {
       job, detail: {
         checklistRun: fixtures.checklistRun, isLoadingChecklistRun: !fixtures.checklistRun, offers: [], assignments: [],
         refreshChecklistRun: (of, how) => fixtures.read("checklist", of.id, how),
+        refreshWorkedTime: async () => fixtures.read("service"),
       },
       offerFlow: { availableCleaners: [], clearOffersCreatedCount: () => {}, recordOffersCreated: () => Boolean(openJob.current) },
       actions: {
@@ -105,6 +106,10 @@ vi.mock("../jobs/useJobDetailController.js", async () => {
   } };
 });
 vi.mock("../properties/PropertyDirectory.jsx", () => ({ PropertyDirectory: stub("Properties list", { onSelect: fixtures.property }) }));
+vi.mock("../property-paste/PastePropertiesPage.jsx", () => ({ PastePropertiesPage: stub("Paste properties") }));
+vi.mock("../property-paste/usePastedProperties.js", () => ({
+  usePastedProperties: ({ isOpen }) => { fixtures.isPasteOpen = isOpen; return {}; },
+}));
 vi.mock("../properties/PropertyDetail.jsx", () => ({ PropertyDetail: stub("Property detail", { onOpenJob: fixtures.job }) }));
 vi.mock("../properties/PropertyForm.jsx", () => ({
   PropertyForm: stub("New property"),
@@ -198,7 +203,7 @@ import { ManagerApplication } from "./ManagerApplication.jsx";
 
 const screens = [
   "Dashboard", "Jobs list", "New job", "Paste schedule", "Job detail", "Offer cleaners", "Cleaner job", "Issue form", "Issue sent",
-  "Checklist", "Properties list", "Property detail", "New property", "Edit property", "Link property to client",
+  "Checklist", "Properties list", "Paste properties", "Property detail", "New property", "Edit property", "Link property to client",
   "Cleaners list", "Cleaner detail", "Cleaner form", "Cleaner saved", "Cleaner agenda", "Cleaner alerts", "Clients list", "Client detail",
   "Client form", "Payouts list", "Payout review", "Weekly close", "Client statement", "Developer center", "Load time diagnostics", "Inbox",
 ];
@@ -331,6 +336,22 @@ describe("list, detail and back", () => {
     expectScreen("New job", "properties");
     press("New job", "onBack");
     expectScreen("Property detail", "properties");
+  });
+
+  it("properties: a pasted list opens from the list and from the new property form, and leads back to the list", () => {
+    open();
+    press("properties");
+    expect(fixtures.isPasteOpen).toBe(false);
+    press("Properties list", "onPasteList");
+    expectScreen("Paste properties", "properties");
+    expect(fixtures.isPasteOpen).toBe(true);
+    press("Paste properties", "onBack");
+    expectScreen("Properties list", "properties");
+    press("Properties list", "onCreate");
+    press("New property", "onPasteList");
+    expectScreen("Paste properties", "properties");
+    press("Paste properties", "onSeeProperties");
+    expectScreen("Properties list", "properties");
   });
 
   it("cleaners: list, detail, edit and back to each", () => {
@@ -785,5 +806,27 @@ describe("views with their own address", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dashboard", exact: true }));
     expectScreen("Dashboard", "dashboard");
     expect(window.location.pathname).toBe("/");
+  });
+});
+
+describe("a repetition changed on the page of one of its services", () => {
+  it("opens on the repetition when Home asked for more dates", () => {
+    open();
+    act(() => fixtures.callbacks.Dashboard.onOpenJob(fixtures.job, "repeat"));
+    expectScreen("Job detail", "dashboard");
+    expect(fixtures.callbacks["Job detail"].initialFocus).toBe("repeat");
+  });
+
+  it.each([
+    ["stays on this one and reads it again when only the next ones changed", ["job-2"], "Job detail", ["services", "service"]],
+    ["returns to the list when this one was deleted too", ["job-1", "job-2"], "Jobs list", ["services"]],
+  ])("%s", (_what, deletedIds, shown, reads) => {
+    open();
+    press("jobs");
+    press("Jobs list", "onSelect");
+    fixtures.read.mockClear();
+    act(() => fixtures.callbacks["Job detail"].onRepeatChange({ deletedIds }));
+    expectScreen(shown, "jobs");
+    expect(fixtures.read.mock.calls.map(([what]) => what)).toEqual(reads);
   });
 });
