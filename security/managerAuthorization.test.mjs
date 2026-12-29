@@ -1638,16 +1638,19 @@ async function prepareReadyClientReportRun({ legacyInventory = true, serviceType
   }
   const cleanerCapability = await issueChecklistCapability.run(request("manager", { jobId: "job", cleanerId: "cleaner-a" }));
   await saveRequiredChecklistPhoto(cleanerCapability.token);
-  const completeAnswers = await completeChecklistAnswers();
+  const { checklistAnswers, inventoryAnswers } = await completeChecklistAnswers();
+  // Only a guest turnover asks about supplies; without them the phone sends no supply answers at all.
+  const supplies = Object.keys(inventoryAnswers).length > 0 && {
+    inventoryAnswers: { ...inventoryAnswers, "hand-soap": legacyInventory ? "NEEDS_RESTOCK" : "EMPTY", "client-tea": "LOW" },
+    ...(legacyInventory ? {} : { inventoryQuantities: { "hand-soap": 0 } }),
+  };
   const saved = await publicChecklistSave({
     token: cleanerCapability.token,
     mutationId: "client-report-draft-0001",
     baseRevision: 0,
     changes: {
-      ...completeAnswers,
-      checklistAnswers: { ...completeAnswers.checklistAnswers, "bed-remake": "DONE", "client-window-check": "DONE" },
-      inventoryAnswers: { ...completeAnswers.inventoryAnswers, "hand-soap": legacyInventory ? "NEEDS_RESTOCK" : "EMPTY", "client-tea": "LOW" },
-      ...(legacyInventory ? {} : { inventoryQuantities: { "hand-soap": 0 } }),
+      checklistAnswers: { ...checklistAnswers, "bed-remake": "DONE", "client-window-check": "DONE" },
+      ...supplies,
       issueNotes: "A lamp bulb needs replacement.",
       generalNotes: "Cleaning notes for the client.",
     },
@@ -1755,10 +1758,8 @@ test("Checklist Run creation snapshots the service type and Property fields acro
   assert.ok(run.resolvedDefinition.sections
     .find((section) => section.id === "kitchen").items
     .some((item) => item.id === "kitchen-wine-glasses"));
-  assert.deepEqual(
-    run.resolvedDefinition.inventoryItems.find((item) => item.id === "coffee-filters"),
-    { id: "coffee-filters", label: "Coffee filters" },
-  );
+  // Only a guest turnover asks about supplies, including the ones added for the house.
+  assert.deepEqual(run.resolvedDefinition.inventoryItems, []);
 });
 
 test("Checklist Run creation rejects unauthenticated, non-manager, and wrong-organization callers", async () => {
