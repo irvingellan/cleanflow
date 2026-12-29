@@ -244,7 +244,7 @@ describe("taking a cleaner off a service to offer it to another", () => {
     remove();
     const message = await screen.findByText("Ana Demo is no longer on this job.");
     expect(onRemoved).toHaveBeenCalledExactlyOnceWith("a1");
-    expect(message).toHaveFocus();
+    await waitFor(() => expect(message).toHaveFocus());
     fireEvent.click(within(message.parentElement).getByRole("button", { name: "Offer to cleaners" }));
     expect(onOfferToCleaners).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /Confirm interested cleaner/ })).toBeNull();
