@@ -131,11 +131,11 @@ export function PropertyForm({ preselectedClient, onBack, onSaved, onPasteList =
                 {translate("properties.defaultCleanerPrice")}
                 <MoneyInput name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} onChange={updateField} />
               </label>
+              <DefaultHourlyHint values={formValues} draft={rateDrafts[defaultServiceType]} onMove={(row) => {
+                setRateDrafts((drafts) => ({ ...drafts, [defaultServiceType]: row }));
+                setFormValues((values) => ({ ...values, defaultClientPrice: "", defaultCleanerPrice: "" }));
+              }} />
             </FormGroup>
-            <DefaultHourlyHint values={formValues} draft={rateDrafts[defaultServiceType]} onMove={(row) => {
-              setRateDrafts((drafts) => ({ ...drafts, [defaultServiceType]: row }));
-              setFormValues((values) => ({ ...values, defaultClientPrice: "", defaultCleanerPrice: "" }));
-            }} />
 
             <PropertyServiceRates
               property={{ defaultClientPrice: optionalPrice(formValues.defaultClientPrice), defaultCleanerPrice: optionalPrice(formValues.defaultCleanerPrice) }}
@@ -313,13 +313,13 @@ export function PropertyEditForm({ property, onBack, onSaved }) {
                 {translate("properties.defaultCleanerPrice")}
                 <MoneyInput name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} onChange={updateField} />
               </label>
+              <DefaultHourlyHint values={formValues} draft={rateDrafts[defaultServiceType]} saved={property.serviceRates?.[defaultServiceType]}
+                onMove={(row) => {
+                  setIsSaved(false);
+                  setRateDrafts((drafts) => ({ ...drafts, [defaultServiceType]: row }));
+                  setFormValues((values) => ({ ...values, defaultClientPrice: "", defaultCleanerPrice: "" }));
+                }} />
             </FormGroup>
-            <DefaultHourlyHint values={formValues} draft={rateDrafts[defaultServiceType]} saved={property.serviceRates?.[defaultServiceType]}
-              onMove={(row) => {
-                setIsSaved(false);
-                setRateDrafts((drafts) => ({ ...drafts, [defaultServiceType]: row }));
-                setFormValues((values) => ({ ...values, defaultClientPrice: "", defaultCleanerPrice: "" }));
-              }} />
 
             <PropertyServiceRates
               property={{ ...property, defaultClientPrice: optionalPrice(formValues.defaultClientPrice), defaultCleanerPrice: optionalPrice(formValues.defaultCleanerPrice) }}
@@ -582,7 +582,7 @@ function DefaultHourlyHint({ values, draft, saved, onMove }) {
   const suggestion = hourlyDefaults({ client: values.defaultClientPrice, cleaner: values.defaultCleanerPrice });
   // The defaults only count while the turnover has no price of its own.
   if (!suggestion || own.error || Object.keys(own.row || {}).length) return null;
-  return <HourlyHint side={suggestion.side} mode="FIXED" amount={suggestion.amount} focusOn=".property-rates__edit"
+  return <HourlyHint side={suggestion.side} mode="FIXED" amount={suggestion.amount} showsIn=".property-rates__edit"
     onUseHourly={() => onMove(suggestion.row)} />;
 }
 
