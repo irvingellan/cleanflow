@@ -4,6 +4,7 @@ import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { maxCleanersPerJob } from "../jobs/offerSlots.js";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
+import { HourlyHint } from "../pricing/HourlyHint.jsx";
 import { defaultHourlyRates } from "../pricing/hourlyDefaults.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
 import { formatCleanerRate, formatPricingRate, pricingMessage } from "../pricing/pricingMessages.js";
@@ -109,6 +110,8 @@ function RateEditor({ draft, msg, onChange }) {
             <MoneyInput type="text" value={draft[side].amount}
               onChange={(event) => update(side, { amount: event.target.value })} />
           </label>
+          <HourlyHint side={side} mode={draft[side].mode} amount={draft[side].amount}
+            onUseHourly={() => update(side, { mode: "HOURLY" })} />
           {side === "cleaner" && <details>
             <summary>{msg("teamRates")}</summary>
             <label>{msg("teamSize")}

@@ -49,6 +49,16 @@ describe("Property service rate workflows", () => {
     })));
   });
 
+  it("asks about a fixed house price that equals the hourly rate", () => {
+    show(<PropertyForm preselectedClient={client} onSaved={vi.fn()} />);
+    edit();
+    const cleanerInputs = within(screen.getByRole("group", { name: "Cleaner pay" }));
+    change(cleanerInputs.getByLabelText("Total cleaner pay for the house, split across the team"), "25");
+    fireEvent.click(cleanerInputs.getByRole("button", { name: "Change to hourly" }));
+    expect(cleanerInputs.getByLabelText("Hourly rate per cleaner")).toHaveValue("25");
+    expect(cleanerInputs.getByLabelText("Pricing")).toHaveValue("HOURLY");
+  });
+
   it("clears a configured service row independently and keeps explicit zero on another", async () => {
     const onSaved = vi.fn();
     const other = { client: { mode: "FIXED", amountCents: 0 } };
