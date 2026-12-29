@@ -1315,6 +1315,20 @@ notifications: the app never sends it.
 sends tomorrow's an hour later. A changed time asks for a new confirmation. The
 19:00 reminder counts what is still unconfirmed.
 
+## DEC-061 — A cleaner sees the day she was paid, never the payment record
+
+Date: 2026-12-28
+
+**Context.** Cleaners had to ask the manager whether a service was already paid.
+Payment records hold more than that: method, reference, proof and other services.
+
+**Decision.** The server writes only the local payment date (`paidOn`) in the
+cleaner's own agenda entry, and only when the payment is `PAID`, is hers and lists
+the service. The app shows it beside the amount. Without a payment it says nothing.
+
+**Consequences.** A payment made before this change appears once its service is
+saved again. A payment taken back removes the date.
+
 ## DEC-062 — The client's document is an invoice that carries the company
 
 Date: 2026-12-28

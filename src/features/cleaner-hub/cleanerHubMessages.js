@@ -123,6 +123,7 @@ const M = {
   "hb.job.instructions": ["Instruções", "Instructions", "Instrucciones"],
   "hb.job.address": ["Endereço", "Address", "Dirección"],
   "hb.job.openMap": ["Abrir no mapa", "Open in maps", "Abrir en el mapa"],
+  "hb.job.paidOn": ["Pago em {date}", "Paid on {date}", "Pagado el {date}"],
   "hb.job.agreedPay": ["Valor combinado", "Agreed amount", "Monto acordado"],
   "hb.job.yourPay": ["Seu pagamento", "Your pay", "Tu pago"],
   "hb.job.status": ["Situação", "Status", "Estado"],

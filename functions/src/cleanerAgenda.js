@@ -113,7 +113,26 @@ function acceptedOfferFor(cleanerId, assignment, job, offers) {
     && ["ACCEPTED", "INTERESTED", "SELECTED"].includes(offer.status));
 }
 
-export function computeAgendaEntries({ organizationId, jobId, job, address = null, offers = [], assignments = [], now = new Date(), checklist = null, scheduleHistory = null }) {
+/** The payment this Job names for a cleaner: her own link, or the single one of an older record. */
+function payoutMarker(job, cleanerId) {
+  return job?.operationalStatus === "COMPLETED" ? job.payoutIdsByCleaner?.[cleanerId] ?? job.payoutId : null;
+}
+
+/** The local day she was paid, only when the payment record is hers and includes this Job. */
+function paymentDate(job, cleanerId, organizationId, jobId, payouts) {
+  const id = payoutMarker(job, cleanerId);
+  if (!validId(id)) return null;
+  const payout = payouts.get(id);
+  const isHers = payout && (payout.organizationId ?? organizationId) === organizationId && payout.status === "PAID"
+    && payout.cleanerId === cleanerId && Array.isArray(payout.jobIds) && payout.jobIds.includes(jobId);
+  // Only a Job with a single cleaner can vouch for a payment whose record is gone.
+  const markedOnJob = !payout && !isAssignmentAwareJobData(job) && cleanerId === job.assignedCleanerId;
+  const paidAt = (isHers && payout.paidAt) || (markedOnJob && job.payoutPaidAt);
+  const date = paidAt?.toDate?.() ?? paidAt;
+  return date instanceof Date && Number.isFinite(date.getTime()) ? localDateKey(date) : null;
+}
+
+export function computeAgendaEntries({ organizationId, jobId, job, address = null, offers = [], assignments = [], payouts = new Map(), now = new Date(), checklist = null, scheduleHistory = null }) {
   const checklistSummary = checklist || { status: "NONE", started: false };
   const entries = new Map();
   if (!job || job.archivedAt || (job.organizationId != null && job.organizationId !== organizationId)) return entries;
@@ -125,6 +144,7 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
   };
   const roster = rosterCleanerIds(job);
   for (const cleanerId of roster) {
+    const paidOn = paymentDate(job, cleanerId, organizationId, jobId, payouts);
     const assignment = assignments.find(item => item?.cleanerId === cleanerId && item.isActive === true
       && belongsToJob(item, organizationId, jobId));
     const proposal = assignment?.payProposal;
@@ -161,6 +181,7 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
       acknowledged: Boolean(assignment?.cleanerAcknowledgedAt),
       offerStatus: null,
       ...pay,
+      ...(paidOn && { paidOn }),
       ...(workedTime && { workedTime }),
       checklist: { ...checklistSummary },
       checklistStatus: checklistSummary.status,
@@ -220,7 +241,7 @@ export function agendaEntryId(cleanerId, jobId) {
 }
 
 const comparedFields = [
-  "organizationId", "cleanerId", "jobId", "kind", "jobStatus", "scheduledDate", "scheduledStart", "completedDate",
+  "organizationId", "cleanerId", "jobId", "kind", "jobStatus", "scheduledDate", "scheduledStart", "completedDate", "paidOn",
   "propertyName", "visitConfirmed", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "payAdjusted", "offerExpiresAtMs",
   "offerDistributionMode", "confirmationMode", "replacementOfferId", "checklistStatus", "checklistStarted", "serviceType", "address", "notes",
 ];
@@ -256,7 +277,13 @@ export async function syncCleanerAgendaForJob(database, {
       transaction.get(runRef.collection("evidenceState").doc("current")),
     ]);
     const job = jobSnapshot.exists ? jobSnapshot.data() : null;
-    const hasConfirmation = rosterCleanerIds(job).some(cleanerId =>
+    const roster = rosterCleanerIds(job);
+    const payoutIds = [...new Set(roster.map(cleanerId => payoutMarker(job, cleanerId)).filter(validId))];
+    const payoutSnapshots = await Promise.all(payoutIds.map(id =>
+      transaction.get(organization.collection("payouts").doc(id))));
+    const payouts = new Map(payoutSnapshots.flatMap((snapshot, index) =>
+      (snapshot.exists ? [[payoutIds[index], snapshot.data()]] : [])));
+    const hasConfirmation = roster.some(cleanerId =>
       rosterScheduleConfirmation(job, cleanerId, job.scheduleRevision, organizationId));
     const [propertySnapshot, historySnapshot] = await Promise.all([
       job && !job.archivedAt && validId(job.propertyId)
@@ -272,6 +299,7 @@ export async function syncCleanerAgendaForJob(database, {
       jobId,
       job,
       address,
+      payouts,
       offers: offersSnapshot.docs.map((snapshot) => ({ ...snapshot.data(), offerReferenceId: snapshot.id })),
       assignments: assignmentsSnapshot.docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id })),
       scheduleHistory: historySnapshot?.data(),

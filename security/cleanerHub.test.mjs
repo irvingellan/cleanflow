@@ -2685,3 +2685,15 @@ test("a payout and a concurrent approval correction settle on one amount", async
   await assertFails(manager.doc(job.path).update({ payoutIdsByCleaner: {} }));
   assert.deepEqual((await assignment.get()).data(), final);
 });
+
+test("agenda sync adds only the recipient's payment date", async () => {
+  const jobId = "paid-service";
+  await createJob(jobId, { operationalStatus: "COMPLETED", assignedCleanerIds: ["a", "b"] });
+  await sync(jobId);
+  await admin.doc(`${root}/payouts/payment`).set({
+    status: "PAID", cleanerId: "a", jobIds: [jobId], paidAt: new Date("2026-12-27T07:30:00Z"),
+  });
+  await admin.doc(`${root}/jobs/${jobId}`).update({ payoutIdsByCleaner: { a: "payment" } });
+  assert.equal((await sync(jobId)).written, 1);
+  assert.equal((await admin.doc(`${root}/cleanerAgenda/a__${jobId}`).get()).data().paidOn, "2026-12-26");
+});

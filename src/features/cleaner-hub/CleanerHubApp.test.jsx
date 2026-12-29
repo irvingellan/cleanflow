@@ -118,6 +118,22 @@ describe("CleanerHubApp (live data boundary)", () => {
     if (entry.kind === "OFFER") expect(screen.getByText(/Você informa suas horas no final do serviço/)).toBeVisible();
   });
 
+  it("says the day she was paid on the card and in the service, and nothing while there is no payment", async () => {
+    const { service, handlers } = fakeService();
+    const done = { ...entries[0], jobStatus: "COMPLETED", scheduledDate: today, offeredCompensation: 85 };
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    act(() => handlers.agenda({ entries: [
+      { ...done, paidOn: "2026-12-26" },
+      { ...done, id: "ana__j9", jobId: "j9", propertyName: "Birch Example Flat" },
+    ], fromCache: false }));
+    await userEvent.click(screen.getByRole("button", { name: /^Concluídas/ }));
+    expect(screen.getByRole("button", { name: /Birch Example Flat/ })).not.toHaveTextContent(/Pago em/);
+    const card = screen.getByRole("button", { name: /Maple Example House/ });
+    expect(card).toHaveTextContent(/\$85.*Pago em 26 de dez/);
+    await userEvent.click(card);
+    expect(screen.getByText("Valor combinado").closest("div")).toHaveTextContent(/\$85.*Pago em 26 de dez/);
+  });
+
   it("shows only the cleaner's share, then replaces the conditional extra with her confirmed amount", async () => {
     const { service, handlers } = fakeService();
     const offer = { ...entries[1], offeredCompensation: 33.33, offeredFirstSlotExtraCents: 1, offeredPayEstimated: true,

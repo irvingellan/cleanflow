@@ -429,6 +429,9 @@ single-use access code stored only as a hash (`cleanerAccessCodes/{hash}`);
 revocation sets `active: false`. Server-only `cleanerHubAccess/{cleanerId}` holds
 the manager-visible link status.
 
+A completed `ASSIGNED` entry may carry `paidOn`, the local day (YYYY-MM-DD) its own
+cleaner was paid (DEC-061). No other payment detail leaves the manager's side.
+
 `cleanerAgenda/{cleanerId}__{jobId}` is a derived read model, never a source of
 truth. Functions derive each entry from the Job, its active Assignments, its Offers
 and the linked Property in the same organization. Access requires a current
