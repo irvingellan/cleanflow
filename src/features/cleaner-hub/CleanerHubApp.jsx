@@ -598,6 +598,7 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
     return <RemovedService t={t} label={removedLabel} message={declined ? inboxMessage(t.lang, "inbox.reschedule.declined") : null} />;
   }
   const status = assignedStatusKey(entry);
+  const amount = hubOfferPay(entry, t.lang);
   const situation = checklistSituation(entry);
   const actionKey = checklistActionStates[situation.state];
   const hasRunStatus = situation.state !== "none" && situation.state !== "unknown";
@@ -634,7 +635,10 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
         <WhenFact t={t} entry={entry} today={today} />
         {entry.address && <Fact icon="pin" label={t("hb.job.address")}><MapLink t={t} address={entry.address} /></Fact>}
         <Fact half icon="clipboard" label={serviceTypeMessage(t.lang, "field")}>{serviceTypeLabel(t.lang, entry.serviceType)}</Fact>
-        <Fact half icon="dollar" label={t(entry.payAdjusted ? "hb.job.yourPay" : "hb.job.agreedPay")}>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}<PaidOn t={t} date={entry.paidOn} /></Fact>
+        <Fact half icon="dollar" label={t(entry.payAdjusted || (entry.paidOn && !amount) ? "hb.job.yourPay" : "hb.job.agreedPay")}>
+          {amount || (!entry.paidOn && t("hb.job.payNotSet"))}
+          <PaidOn t={t} date={entry.paidOn} />
+        </Fact>
       </dl>
       <JobInstructions t={t} notes={entry.notes} />
       <section className={`hb-checkcard is-${situation.state}`} data-checklist-state={situation.state} aria-labelledby="hb-checklist-title">

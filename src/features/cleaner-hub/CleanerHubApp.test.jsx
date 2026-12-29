@@ -132,6 +132,10 @@ describe("CleanerHubApp (live data boundary)", () => {
     expect(card).toHaveTextContent(/\$85.*Pago em 26 de dez/);
     await userEvent.click(card);
     expect(screen.getByText("Valor combinado").closest("div")).toHaveTextContent(/\$85.*Pago em 26 de dez/);
+    // Older services have no amount saved. Once paid, nothing is left to agree on.
+    act(() => handlers.agenda({ entries: [{ ...done, offeredCompensation: null, paidOn: "2026-12-26" }], fromCache: false }));
+    expect(screen.getByText("Seu pagamento").closest("div")).toHaveTextContent(/Pago em 26 de dez/);
+    expect(screen.queryByText("Valor a combinar")).not.toBeInTheDocument();
   });
 
   it("shows only the cleaner's share, then replaces the conditional extra with her confirmed amount", async () => {
