@@ -10,10 +10,6 @@ const serviceDateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
-const serviceTimeFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
 export function localDateKey(date = new Date()) {
   const parts = serviceDateFormatter.formatToParts(date);
   const part = (type) => parts.find((entry) => entry.type === type).value;
@@ -62,7 +58,9 @@ export function buildCleanerAgenda(entries = [], { now = new Date() } = {}) {
  */
 export function isVisitAsked(entry, today, now = new Date()) {
   if (entry.kind !== "ASSIGNED" || entry.jobStatus !== "ASSIGNED" || entry.reschedule?.state === "PENDING") return false;
-  if (entry.scheduledDate === today) return !entry.scheduledStart || serviceTimeFormatter.format(now) < entry.scheduledStart;
+  if (entry.scheduledDate === today) {
+    return !entry.scheduledStart || now.toLocaleTimeString("en-GB", { timeZone: "America/Los_Angeles" }) < entry.scheduledStart;
+  }
   return entry.scheduledDate === addDaysToKey(today, 1);
 }
 
