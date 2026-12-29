@@ -14,15 +14,4 @@ export function blockAtScheduledStart(block, scheduledDate, scheduledStart) {
   return scheduledStart >= block.startTime && scheduledStart < block.endTime ? "blocked" : "clear";
 }
 
-export function assignedBlockConflicts(block, entries) {
-  const blocked = new Set();
-  const unknown = new Set();
-  for (const entry of entries) {
-    if (!entry.jobId || entry.kind !== "ASSIGNED" || !["ASSIGNED", "IN_PROGRESS"].includes(entry.jobStatus)) continue;
-    const overlap = blockAtScheduledStart(block, entry.scheduledDate, entry.scheduledStart);
-    if (overlap === "blocked") blocked.add(entry.jobId);
-    if (overlap === "unknown") unknown.add(entry.jobId);
-  }
-  for (const jobId of blocked) unknown.delete(jobId);
-  return { blocked: blocked.size, unknown: unknown.size };
-}
+export { assignedServicesInPeriod } from "../../../functions/src/unavailabilityPeriod.js";

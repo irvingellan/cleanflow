@@ -31,3 +31,19 @@ export function unavailabilityPeriodError(period, today) {
   }
   return null;
 }
+
+/**
+ * Services this cleaner already has on the days of a period. The hours of a partial day do
+ * not matter: a service has a start time but no duration, so any overlap would be a guess.
+ */
+export function assignedServicesInPeriod({ startDate, endDate }, entries = []) {
+  const jobs = new Map();
+  for (const entry of entries) {
+    if (!entry.jobId || entry.kind !== "ASSIGNED" || !["ASSIGNED", "IN_PROGRESS"].includes(entry.jobStatus)) continue;
+    if (entry.scheduledDate >= startDate && entry.scheduledDate <= endDate && !jobs.has(entry.jobId)) {
+      jobs.set(entry.jobId, entry);
+    }
+  }
+  return [...jobs.values()].sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate)
+    || (a.scheduledStart || "24:00").localeCompare(b.scheduledStart || "24:00"));
+}

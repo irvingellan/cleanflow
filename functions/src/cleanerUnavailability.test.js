@@ -50,7 +50,7 @@ function fixture(overrides = {}) {
     [root + "/cleaners/worker"]: { active: true },
     ...overrides,
   };
-  function reference(path, filters = [], maximum = 0) {
+  function reference(path, filters = [], maximum = undefined) {
     return {
       path, id: path.split("/").at(-1), filters, maximum,
       collection: id => reference(path + "/" + id),
@@ -95,7 +95,7 @@ describe("availability calls", () => {
     const duplicate = await invoke("set", { ...day, cleanerId }, "MANAGER");
     expect(duplicate).toEqual({ block });
     expect(transaction.create).toHaveBeenCalledTimes(1);
-    expect(transaction.get).toHaveBeenCalledTimes(1);
+    expect(transaction.get).toHaveBeenCalledTimes(2);
     expect(transaction.set).toHaveBeenCalledTimes(1);
     expect(await invoke("remove", { blockId: block.id, cleanerId }, "MANAGER")).toEqual({ removed: true });
     expect(await invoke("remove", { blockId: block.id })).toEqual({ removed: false });
@@ -176,4 +176,30 @@ describe("availability calls", () => {
     expect(transaction.create).toHaveBeenCalledTimes(2);
     expect(transaction.set).toHaveBeenCalledTimes(2);
   });
+});
+
+const agendaPath = root + "/cleanerAgenda/a";
+const assignment = { organizationId, cleanerId, jobId: "a", scheduledDate: "2028-02-29", kind: "ASSIGNED", jobStatus: "ASSIGNED" };
+const serviceDay = { startDate: assignment.scheduledDate, endDate: assignment.scheduledDate };
+
+it.each([serviceDay, { ...day, endDate: serviceDay.endDate }, { ...serviceDay, startTime: "08:00", endTime: "09:00" }])("rejects overlapping %j", async period => {
+  const { invoke, transaction } = fixture({ [agendaPath]: assignment,
+    [agendaPath + "2"]: { ...assignment, jobId: "b", jobStatus: "IN_PROGRESS" } });
+  await expect(invoke("set", period)).rejects.toMatchObject({ code: "failed-precondition", details: { reason: "assigned-service", count: 2 } });
+  expect(transaction.set).not.toHaveBeenCalled();
+  expect(transaction.create).not.toHaveBeenCalled();
+});
+
+it("allows manager creation and cleaner retry without agenda reads", async () => {
+  const { invoke, transaction } = fixture({ [agendaPath]: assignment });
+  const saved = await invoke("set", { cleanerId, ...serviceDay }, "MANAGER");
+  expect(await invoke("set", serviceDay)).toEqual(saved);
+  expect(transaction.get.mock.calls.map(([query]) => query.path)).toEqual([blockRoot.slice(0, -1)]);
+});
+
+it.each([{}, { kind: "OFFER" }, { jobStatus: "COMPLETED" }, { cleanerId: "other" }, { organizationId: "other" }])("allows adjacent days and unrelated jobs %j", async override => {
+  const { invoke } = fixture({ [agendaPath]: { ...assignment, ...override } });
+  await invoke("set", day);
+  await invoke("set", { startDate: "2028-03-01", endDate: "2028-03-01" });
+  if (Object.keys(override).length) await invoke("set", serviceDay);
 });
