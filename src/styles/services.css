@@ -1192,7 +1192,8 @@
   font-weight: 700;
 }
 
-.assignment-roster__question + .form-hint {
+.assignment-roster__question + .form-hint,
+.assignment-roster__question ~ .button-row {
   margin: 0;
 }
 
