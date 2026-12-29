@@ -698,11 +698,12 @@ test("the morning run reminds each cleaner once and tells the manager who was no
   assert.deepEqual((await open(auth, item.id)).destination, { kind: "SCHEDULE" });
   const { cleanerReminders } = (await jobReference("visit-tomorrow").get()).data();
   assert.deepEqual(Object.keys(cleanerReminders), [cleanerA]);
-  assert.partialDeepStrictEqual(cleanerReminders[cleanerA], { automatic: true, byUid: null, scheduleRevision: 0 });
+  const { automatic, byUid, scheduleRevision } = cleanerReminders[cleanerA];
+  assert.deepEqual([automatic, byUid, scheduleRevision], [true, null, 0]);
 
   const notices = await listNotificationInbox.run(manager({ role: "MANAGER" }));
   const reminded = notices.items.filter(({ type }) => type === "CLEANERS_REMINDED");
   assert.equal(reminded.length, 1);
-  assert.partialDeepStrictEqual(reminded[0], { reached: 1, notReached: 1, openable: true });
+  assert.deepEqual([reminded[0].reached, reminded[0].notReached, reminded[0].openable], [1, 1, true]);
   assert.equal(reminded[0].names.length, 1);
 });
