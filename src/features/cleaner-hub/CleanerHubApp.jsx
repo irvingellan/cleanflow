@@ -8,7 +8,7 @@ import { LoadingList } from "../../components/LoadingList.jsx";
 import { playEntrance } from "../../components/shell/screenEntrance.js";
 import { markNavigation, takeNavigationMark, useBackGesture } from "../../components/shell/screenNavigation.js";
 import { savedCleanerLanguage, saveCleanerLanguage } from "../../i18n/cleanerLanguage.js";
-import { dayHeading, formatDate, formatServiceTime, formatTimeOfDay, removedServiceLabel } from "../../lib/presentation.js";
+import { dayHeading, formatDate, formatDateRange, formatServiceTime, formatTimeOfDay, removedServiceLabel } from "../../lib/presentation.js";
 import { FIRST_ACCEPT_WINS } from "../jobs/automaticOffers.js";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
 import { HubIcon } from "./HubIcon.jsx";
@@ -195,6 +195,17 @@ function ScheduleFeedback({ t, feedback }) {
   </p>;
 }
 
+/** The day the manager recorded her payment. Nothing is said while there is none. */
+function PaidOn({ t, date }) {
+  if (!date) return null;
+  return (
+    <span className="hb-paid-on">
+      <HubIcon name="check" size={14} />
+      {t("hb.job.paidOn", { date: formatDateRange(date, date, t.lang, { hasYear: false }) })}
+    </span>
+  );
+}
+
 /** `dated` is for lists without a title for each day: there the card says its own date. */
 function JobCard({ t, entry, onOpen, onAnswer, dated = false }) {
   const offer = entry.kind === "OFFER";
@@ -225,6 +236,7 @@ function JobCard({ t, entry, onOpen, onAnswer, dated = false }) {
             {address && entry.propertyName && address !== entry.propertyName && <span className="hb-job-property">{entry.propertyName}</span>}
             <span className="hb-job-meta">
               {amount && <strong>{amount}</strong>}
+              <PaidOn t={t} date={entry.paidOn} />
               <span>{t(offer ? offerStatusKey(entry) : `hb.st.${assignedStatusKey(entry)}`)}</span>
               {checklist && entry.jobStatus !== "COMPLETED" && checklistChipStates.includes(checklist.state) && (
                 <span data-checklist-state={checklist.state}>{t(`hb.clst.${checklist.state}.chip`)}</span>
@@ -603,7 +615,7 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
         <WhenFact t={t} entry={entry} today={today} />
         {entry.address && <Fact icon="pin" label={t("hb.job.address")}><MapLink t={t} address={entry.address} /></Fact>}
         <Fact half icon="clipboard" label={serviceTypeMessage(t.lang, "field")}>{serviceTypeLabel(t.lang, entry.serviceType)}</Fact>
-        <Fact half icon="dollar" label={t(entry.payAdjusted ? "hb.job.yourPay" : "hb.job.agreedPay")}>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}</Fact>
+        <Fact half icon="dollar" label={t(entry.payAdjusted ? "hb.job.yourPay" : "hb.job.agreedPay")}>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}<PaidOn t={t} date={entry.paidOn} /></Fact>
       </dl>
       <JobInstructions t={t} notes={entry.notes} />
       <section className={`hb-checkcard is-${situation.state}`} data-checklist-state={situation.state} aria-labelledby="hb-checklist-title">

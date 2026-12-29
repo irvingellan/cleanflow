@@ -1297,3 +1297,17 @@ targets or a build step in the deploy path).
 
 **Evidence.** The two tests above, the byte-identical stylesheet check recorded
 in each pull request, and `docs/performance/REFACTOR_BASELINE.md`.
+
+## DEC-061 — A cleaner sees the day she was paid, never the payment record
+
+Date: 2026-12-28
+
+**Context.** Cleaners had to ask the manager whether a service was already paid.
+Payment records hold more than that: method, reference, proof and other services.
+
+**Decision.** The server writes only the local payment date (`paidOn`) in the
+cleaner's own agenda entry, and only when the payment is `PAID`, is hers and lists
+the service. The app shows it beside the amount. Without a payment it says nothing.
+
+**Consequences.** A payment made before this change appears once its service is
+saved again. A payment taken back removes the date.
