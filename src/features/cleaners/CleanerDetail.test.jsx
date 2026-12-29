@@ -1,8 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { managerAvailabilityForCleaner } from "../availability/managerAvailabilityService.js";
+import { getCleanerJobHistory } from "../jobs/jobService.js";
 import { CleanerDetail } from "./CleanerDetail.jsx";
 
 vi.mock("../availability/managerAvailabilityService.js", () => ({ managerAvailabilityForCleaner: vi.fn() }));
@@ -28,6 +29,7 @@ describe("the manager's availability section on a cleaner profile", () => {
       remove: vi.fn(async () => ({ removed: true })),
     };
     managerAvailabilityForCleaner.mockReturnValue(service);
+    getCleanerJobHistory.mockResolvedValueOnce({ upcomingJobs: [{ id: "j", operationalStatus: "ASSIGNED", scheduledDate: "2029-01-01", propertyName: "House" }], recentJobs: [] });
     render(detail("sample-a"));
     const section = within(screen.getByRole("region", { name: "Unavailable days" }));
     expect(section.getByText("Loading periods…")).toBeVisible();
@@ -36,6 +38,8 @@ describe("the manager's availability section on a cleaner profile", () => {
     await user.click(section.getByRole("button", { name: "Try again" }));
     expect(await section.findByText("No periods added.")).toBeVisible();
     await user.click(section.getByRole("button", { name: "Add a period" }));
+    fireEvent.change(section.getByLabelText("From"), { target: { value: "2029-01-01" } });
+    expect(section.getByRole("button", { name: /· House/ })).toBeVisible();
     const date = section.getByLabelText("From").value;
     await user.click(section.getByRole("button", { name: "Save period" }));
     expect(service.set).toHaveBeenCalledWith({ startDate: date, endDate: date });

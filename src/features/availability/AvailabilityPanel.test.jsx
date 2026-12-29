@@ -16,6 +16,19 @@ function fixture() {
 }
 
 describe("availability panel", () => {
+  it("blocks local conflicts and reports a stale agenda", async () => {
+    const service = fixture();
+    service.set.mockRejectedValueOnce({ details: { reason: "assigned-service" } });
+    mount(service);
+    await userEvent.click(await screen.findByRole("button", { name: "Adicionar período" }));
+    edit("De", period.startDate);
+    expect(screen.getByRole("status")).toHaveTextContent("Você já tem 1 serviço");
+    expect(button("Salvar período")).toBeDisabled();
+    edit("De", today);
+    expect(screen.queryByRole("status")).toBeNull();
+    await userEvent.click(button("Salvar período"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Já existe um serviço seu");
+  });
   it("loads only on mount, reports a failed read, and retries into a true empty list", async () => {
     const service = fixture();
     let reject;
@@ -31,7 +44,8 @@ describe("availability panel", () => {
   });
   it("adds and removes an inclusive range without sending hours, even after a partial-day edit", async () => {
     const service = fixture();
-    mount(service);
+    const onOpenJob = vi.fn();
+    mount(service, { onOpenJob, entries: [{ ...job, propertyName: "Casa" }] });
     await userEvent.click(await screen.findByRole("button", { name: "Adicionar período" }));
     expect(screen.getByLabelText("De", { exact: true })).toHaveFocus();
     edit("De", period.startDate);
@@ -40,22 +54,24 @@ describe("availability panel", () => {
     edit("Até", "2026-11-22");
     expect(screen.queryByLabelText("Hora inicial")).toBeNull();
     expect(screen.queryByLabelText("Parte do dia")).toBeNull();
-    expect(screen.getByText("Você tem 1 serviço neste período. Fale com a gerente.")).toBeVisible();
+    expect(screen.getByText("Esta cleaner já tem 1 serviço nestas datas. Abra o serviço para tirar a cleaner e oferecer a outra.")).toBeVisible();
     await userEvent.click(button("Salvar período"));
     expect(service.set).toHaveBeenCalledExactlyOnceWith({ startDate: period.startDate, endDate: "2026-11-22" });
     expect(await screen.findByText("Período adicionado.")).toHaveFocus();
-    expect(screen.getByText("Você tem 1 serviço neste período. Fale com a gerente.")).toBeVisible();
+    expect(screen.getByText("Esta cleaner já tem 1 serviço nestas datas. Abra o serviço para tirar a cleaner e oferecer a outra.")).toBeVisible();
     expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(button(/· Casa/));
+    expect(onOpenJob).toHaveBeenCalledWith("job");
     await userEvent.click(button(/^Remover/));
     expect(service.remove).toHaveBeenCalledExactlyOnceWith({ blockId: "b" });
     expect(await screen.findByText("Nenhum período adicionado.")).toBeVisible();
-    expect(screen.queryByText("Você tem 1 serviço neste período. Fale com a gerente.")).toBeNull();
+    expect(screen.queryByText("Esta cleaner já tem 1 serviço nestas datas. Abra o serviço para tirar a cleaner e oferecer a outra.")).toBeNull();
   });
   it("validates dates and time, preserves edits on failure and suppresses duplicate submissions", async () => {
     const service = fixture();
     let save;
     service.set.mockRejectedValueOnce(new Error("offline")).mockImplementationOnce(() => new Promise(resolve => { save = resolve; }));
-    mount(service, { entries: [job, { ...job, jobId: "untimed", scheduledStart: null }] });
+    mount(service, { entries: [] });
     await userEvent.click(await screen.findByRole("button", { name: "Adicionar período" }));
     edit("De", "2026-11-16");
     await userEvent.click(button("Salvar período"));
@@ -67,7 +83,6 @@ describe("availability panel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("hora final");
     expect(service.set).not.toHaveBeenCalled();
     edit("Hora final", "11:00");
-    expect(screen.getByText(/1 serviço sem horário/)).toBeVisible();
     await userEvent.click(button("Salvar período"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar");
     await userEvent.click(button("Salvar período"));

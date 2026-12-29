@@ -111,6 +111,11 @@ export function CleanerDetail({ cleaner, onBack, onEdit, onOpenJob, onSaveDataPr
 
       <div className="record-page__stack">
         <AvailabilityPanel
+          entries={hasHistoryError ? [] : history?.upcomingJobs.map(job => ({
+            jobId: job.id, kind: "ASSIGNED", jobStatus: job.operationalStatus,
+            scheduledDate: job.scheduledDate, scheduledStart: job.scheduledStart, propertyName: job.propertyName,
+          }))}
+          onOpenJob={id => onOpenJob?.(history.upcomingJobs.find(job => job.id === id))}
           key={cleaner.id}
           service={availability}
           language={language}

@@ -5,7 +5,7 @@ import { eligibleCleaner, isActiveCleanerSession } from "./cleanerHubAccess.js";
 import { operatingDate } from "./cleanerJobAccess.js";
 import { validRosterId } from "./firstAcceptWins.js";
 import { isActiveManagerMembership } from "./managerAuthorization.js";
-import { unavailabilityPeriodError } from "./unavailabilityPeriod.js";
+import { assignedServicesInPeriod, unavailabilityPeriodError } from "./unavailabilityPeriod.js";
 
 const maxBlocks = 30;
 const actionFields = {
@@ -106,6 +106,15 @@ async function changeBlock(transaction, org, { action, role, data, cleanerId, to
   }
   const current = await transaction.get(currentBlocks(org, cleanerId, today));
   if (current.size >= maxBlocks) throw new HttpsError("resource-exhausted", "Availability block limit reached.");
+  if (role === "CLEANER") {
+    const agenda = await transaction.get(org.collection("cleanerAgenda")
+      .where("cleanerId", "==", cleanerId).where("kind", "==", "ASSIGNED"));
+    const entries = agenda.docs.map(doc => doc.data()).filter(entry => belongsToOrganization(entry, org.id));
+    const count = assignedServicesInPeriod(data, entries).length;
+    if (count) {
+      throw new HttpsError("failed-precondition", "There is already a service in this period.", { reason: "assigned-service", count });
+    }
+  }
   const block = { organizationId: org.id, cleanerId, ...blockPeriod(data), createdBy: role };
   transaction.set(guard, { updatedAt: FieldValue.serverTimestamp() });
   transaction.create(ref, { ...block, createdAt: FieldValue.serverTimestamp() });

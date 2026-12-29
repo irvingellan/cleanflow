@@ -46,3 +46,6 @@
 .av-list li strong { line-height: 1.4; }
 .av-list li span { font-size: .875rem; }
 .av-list li .button { flex: none; }
+
+.av-conflict > div { min-width: 0; overflow-wrap: anywhere; }
+.av-conflict .button { min-height: 44px; max-width: 100%; white-space: normal; text-align: start; }
