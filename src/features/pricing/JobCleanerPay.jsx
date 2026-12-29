@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { validAdjustedPayCents } from "../../../functions/src/cleanerPayAmount.js";
 import { LoadError } from "../../components/LoadError.jsx";
 import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { formatPrice } from "../../lib/presentation.js";
+import { useReturnRefresh } from "../../lib/returnRefresh.js";
 import { centsFromDollars } from "../billing/billingStatementModel.js";
 import { cleanerPayMessages } from "./cleanerPayMessages.js";
 import { cleanerPayRows } from "./cleanerPayRows.js";
 import { pricingMessage } from "./pricingMessages.js";
-import { adjustCleanerPay } from "./cleanerPayService.js";
+import { adjustCleanerPay, askCleanerPayChange } from "./cleanerPayService.js";
 import "./cleanerPay.css";
 
 const adjustableStatuses = ["ASSIGNED", "IN_PROGRESS", "COMPLETED"];
@@ -22,6 +23,32 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
   const terms = ({ mode, cents }) => (mode === "HOURLY" ? pricingMessage(language, "perHour", { value: money(cents) }) : money(cents));
   // A manual adjustment already decides this cleaner's amount, and a paid amount is history.
   const showDiffers = differs && !paid && !job.archivedAt && pay.adjustedCents === null;
+  // The agreed amount only changes if the cleaner says yes. A question stays open until it is answered or cancelled.
+  const question = assignment.payProposal;
+  const isWaiting = question?.state === "PENDING" && !paid && !job.archivedAt;
+  const isAccepted = question?.state === "ACCEPTED" && question.amountCents === pay.adjustedCents;
+  const isDeclined = showDiffers && question?.state === "DECLINED" && question.amountCents === differs.current.cents;
+  const canAsk = showDiffers && canAdjust && ![differs.agreed.mode, differs.current.mode].includes("HOURLY")
+    && !isDeclined && !(isWaiting && question.amountCents === differs.current.cents);
+  // Her answer says more than "Question sent."
+  useEffect(() => {
+    if (["ACCEPTED", "DECLINED"].includes(question?.state)) setFeedback(null);
+  }, [question?.proposalId, question?.state]);
+  const aboutHer = (text, cents) => text.replace("{name}", name).replace("{amount}", money(cents));
+
+  async function ask(amountCents) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await askCleanerPayChange({ jobId: job.id, assignmentId: assignment.id, amountCents });
+      setFeedback({ status: amountCents === null ? t.cancelled : t.sent });
+      await onRefresh?.();
+    } catch (error) {
+      setFeedback({ error: error?.details?.reason === "cleaner-already-paid" ? t.alreadyPaid : t.failed });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function save(amountCents) {
     const reason = draft.reason.trim();
@@ -60,12 +87,23 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
         {!pay.needsHours && !pay.unverified && <strong>{pay.cents === null ? t.unknown : money(pay.cents)}</strong>}
         {paid && <span className="cleaner-pay__chip" data-tone="success">{t.paid}</span>}
         {!paid && pay.cents !== null && pay.adjustedCents !== null
-          && <span className="cleaner-pay__chip" data-tone="info">{t.adjusted}</span>}
+          && <span className="cleaner-pay__chip" data-tone="info">{isAccepted ? t.agreed : t.adjusted}</span>}
       </div>
-      {showDiffers && (
-        <p className="cleaner-pay__notice" data-agreed-differs>
-          {t.agreedDiffers.replace("{agreed}", terms(differs.agreed)).replace("{current}", terms(differs.current))}
-        </p>
+      {(showDiffers || isWaiting) && (
+        <div className="cleaner-pay__notice">
+          {showDiffers && <p>{t.agreedDiffers.replace("{agreed}", terms(differs.agreed)).replace("{current}", terms(differs.current))}</p>}
+          {isDeclined && <p>{aboutHer(t.declined, question.amountCents)}</p>}
+          {isWaiting && <p>{aboutHer(t.waiting, question.amountCents)}</p>}
+          {canAsk && (
+            <button className="button button--secondary" type="button" disabled={saving} onClick={() => ask(differs.current.cents)}>
+              {aboutHer(t.ask, differs.current.cents)}
+            </button>
+          )}
+          {isWaiting && (
+            <button className="button button--text" type="button" disabled={saving} aria-label={`${t.cancelQuestion}: ${name}`}
+              onClick={() => ask(null)}>{t.cancelQuestion}</button>
+          )}
+        </div>
       )}
       {canAdjust && !draft && (
         <button className="button button--secondary cleaner-pay__adjust" type="button" aria-label={`${t.adjust}: ${name}`}
@@ -108,6 +146,8 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
 /** What each assigned cleaner receives for this Job, with an adjustment until that cleaner is paid. */
 export function JobCleanerPay({ job, assignments, roster, offers, names, language, translate, loading, failed, onRetry, onRefresh }) {
   const t = cleanerPayMessages(language);
+  // The answer comes while the manager is somewhere else. A failed read leaves what was there.
+  useReturnRefresh(() => { onRefresh?.().catch(() => {}); }, assignments.some(({ payProposal }) => payProposal?.state === "PENDING"));
   if (!roster.length) return null;
   const rows = cleanerPayRows({ job, assignments, roster, offers });
   if (!loading && !failed && !rows.length) return null;

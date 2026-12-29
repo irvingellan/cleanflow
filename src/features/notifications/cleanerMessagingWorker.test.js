@@ -238,3 +238,11 @@ it.each([["pt", "Você tem serviço amanhã. Abra Minha agenda para confirmar."]
   expect(cleanerPushDisplay(payload, binding).options.body).toBe(body);
   expect(cleanerPushDisplay(payload, { ...binding, noticeVersion: 1 }).options.body).not.toBe(body);
 });
+
+it("limits pay questions to v2", () => {
+  const payload = { data: { cleanerBindingId: "a", eventId: "pay", noticeType: "PAY_QUESTION" } };
+  for (const noticeVersion of [1, 2]) {
+    const display = cleanerPushDisplay(payload, { bindingId: "a", language: "en", noticeVersion });
+    expect(display.options.body.includes("question about a job")).toBe(noticeVersion === 2);
+  }
+});

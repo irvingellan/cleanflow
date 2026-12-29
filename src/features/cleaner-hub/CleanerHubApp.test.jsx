@@ -698,6 +698,63 @@ describe("cleaner schedule decisions", () => {
     expect(screen.queryByText("Presença confirmada")).not.toBeInTheDocument();
   });
 
+  describe("the manager's question about her pay", () => {
+    const job = { ...entries[0], jobId: "today", id: "ana__today", propertyName: "Oak Example House", scheduledDate: today };
+    const start = (changes) => {
+      const { service, handlers } = fakeService();
+      service.answerMyPayProposal = vi.fn();
+      render(<CleanerHubApp hubOptions={{ service }} />);
+      const show = (proposalId) => act(() => handlers.agenda({ entries: [job, { ...entries[0], ...changes,
+        payProposal: proposalId && { proposalId, amountCents: 9000, fromCents: 8000 } }], fromCache: false }));
+      return { service, show };
+    };
+    const accept = () => screen.queryAllByRole("button", { name: /^Aceito \$90/ });
+
+    it("is at the top of the schedule once, with the house and the day, whatever list is open", async () => {
+      const { show } = start();
+      show("q");
+      const question = await screen.findByRole("group", { name: /A gerente quer mudar o valor/ });
+      expect(question).toHaveTextContent("Maple Example House · Amanhã · 10:30");
+      expect(question).toHaveTextContent(/De \$80.* para \$90/);
+      expect(question).toHaveTextContent(/Até você responder, vale o combinado: \$80/);
+      await userEvent.click(screen.getByRole("button", { name: /^Agendadas/ }));
+      expect(accept()).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: /Maple Example House/ }));
+      expect(screen.getByRole("heading", { name: "Maple Example House" })).toBeVisible();
+      expect(accept()).toHaveLength(1);
+    });
+
+    it("is also asked about a finished service", async () => {
+      const { show } = start({ jobStatus: "COMPLETED", scheduledDate: addDaysToKey(today, -1) });
+      show("q");
+      expect(await screen.findByText("Maple Example House · Ontem · 10:30")).toBeVisible();
+      expect(accept()).toHaveLength(1);
+    });
+
+    it.each([
+      ["Aceito", "ACCEPTED", /Você aceitou \$90/],
+      ["Não aceito", "DECLINED", /Você não aceitou\. Continua valendo \$80/],
+      ["Aceito", "stale", /Esta pergunta mudou/],
+    ])("says what became of the answer %s (%s), and asks again only about a new amount", async (button, state, result) => {
+      const { service, show } = start();
+      service.answerMyPayProposal.mockRejectedValueOnce(new Error("offline"));
+      if (state === "stale") service.answerMyPayProposal.mockRejectedValueOnce({ details: { reason: "stale-proposal" } });
+      else service.answerMyPayProposal.mockResolvedValueOnce({ state });
+      show("q");
+      const tap = async () => userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${button}`) }));
+      await tap();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para enviar. Tente de novo.");
+      await tap();
+      expect(service.answerMyPayProposal).toHaveBeenLastCalledWith({ jobId: "j1", proposalId: "q", decision: button === "Aceito" ? "ACCEPTED" : "DECLINED" });
+      show(null);
+      const line = await screen.findByText(result);
+      expect(line).toHaveTextContent("Maple Example House");
+      expect(accept()).toHaveLength(0);
+      show("next");
+      expect(accept()).toHaveLength(1);
+    });
+  });
+
   it("confirms the current visit and asks again after a revision", async () => {
     const { service, handlers } = fakeService();
     service.confirmMyVisit = vi.fn().mockRejectedValueOnce({}).mockRejectedValueOnce({ details: { reason: "stale-schedule" } }).mockResolvedValue({ visitConfirmed: true });

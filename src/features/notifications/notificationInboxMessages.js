@@ -1,5 +1,10 @@
 const messages = {
   "inbox.action.openSchedule": ["Ver minha agenda", "Open my schedule", "Ver mi agenda"],
+  "inbox.event.PAY_QUESTION": ["Pergunta sobre o seu pagamento", "Question about your pay", "Pregunta sobre tu pago"],
+  "inbox.event.PAY_ACCEPTED": ["Novo valor aceito", "New pay accepted", "Nuevo pago aceptado"],
+  "inbox.event.PAY_DECLINED": ["Novo valor não aceito", "New pay not accepted", "Nuevo pago no aceptado"],
+  "inbox.action.answerPay": ["Responder", "Answer", "Responder"],
+  "inbox.payCleaner": ["Cleaner: {cleaner}", "Cleaner: {cleaner}", "Cleaner: {cleaner}"],
   "inbox.event.VISIT_TOMORROW": ["Serviço amanhã", "Job tomorrow", "Servicio mañana"],
   "inbox.event.CLEANERS_REMINDED": ["Lembrete de amanhã", "Tomorrow's reminder", "Recordatorio de mañana"],
   "inbox.reached": ["{count} cleaners avisadas.", "{count} cleaners reminded.", "{count} cleaners avisadas."],

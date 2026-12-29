@@ -315,7 +315,7 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
                   {linkConfirmation ? <p>{linkConfirmation.cleanerLabel
                     ? t("inbox.linkConfirmation.cleaner", { cleaner: linkConfirmation.cleanerLabel })
                     : t("inbox.linkConfirmation.generic")}</p>
-                    : automatic?.cleanerLabel && <p>{t("inbox.automatic.assignee", { cleaner: automatic.cleanerLabel })}</p>}
+                    : automatic?.cleanerLabel && <p>{t(item.type.startsWith("PAY_") ? "inbox.payCleaner" : "inbox.automatic.assignee", { cleaner: automatic.cleanerLabel })}</p>}
                   {schedule && <p className="cf-notice__service">{schedule}</p>}
                   {item.reschedule && <RescheduleResponse key={item.reschedule.scheduleRevision} language={language}
                     reschedule={item.reschedule} disabled={busyId !== null || item.rescheduleBusy}
@@ -340,6 +340,9 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
 }
 
 const noticeLooks = {
+  PAY_QUESTION: { icon: "dollar", tone: "attention", action: "inbox.action.answerPay" },
+  PAY_ACCEPTED: { icon: "dollar", tone: "success", action: "inbox.action.openJob" },
+  PAY_DECLINED: { icon: "dollar", tone: "attention", action: "inbox.action.openJob" },
   VISIT_TOMORROW: { icon: "calendar", tone: "info", action: "inbox.action.openSchedule" },
   CLEANERS_REMINDED: { icon: "bell", tone: "info", action: "inbox.action.openDashboard" },
   CLEANER_INTERESTED: { icon: "userCheck", tone: "attention", action: "inbox.action.reviewInterested" },

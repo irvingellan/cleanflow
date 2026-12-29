@@ -4,6 +4,16 @@ import { offerPayNote } from "../pricing/pricingMessages.js";
 // Cleaner Hub copy, [pt-BR, en, es]. Wording comes from the approved Cleaner Hub
 // V1 visual, rewritten only where the prototype described simulated behaviour.
 const M = {
+  "hb.payq.heading": ["A gerente quer mudar o valor deste serviço", "The manager wants to change your pay for this job", "La gerente quiere cambiar tu pago de este servicio"],
+  "hb.payq.change": ["De {from} para {to}", "From {from} to {to}", "De {from} a {to}"],
+  "hb.payq.accept": ["Aceito {to}", "Accept {to}", "Acepto {to}"],
+  "hb.payq.decline": ["Não aceito", "Don't accept", "No acepto"],
+  "hb.payq.meanwhile": ["Até você responder, vale o combinado: {from}.", "Until you answer, the agreed amount stays: {from}.", "Hasta que respondas, vale lo acordado: {from}."],
+  "hb.payq.sending": ["Enviando…", "Sending…", "Enviando…"],
+  "hb.payq.accepted": ["Você aceitou {to}", "You accepted {to}", "Aceptaste {to}"],
+  "hb.payq.declined": ["Você não aceitou. Continua valendo {from}.", "You did not accept. It stays {from}.", "No aceptaste. Sigue valiendo {from}."],
+  "hb.payq.error": ["Não deu para enviar. Tente de novo.", "Could not send. Try again.", "No se pudo enviar. Inténtalo de nuevo."],
+  "hb.payq.stale": ["Esta pergunta mudou. Confira o valor do serviço.", "This question changed. Check the job's pay.", "Esta pregunta cambió. Revisa el pago del servicio."],
   "hb.visit.today": ["Você vai hoje?", "Can you make it today?", "¿Vas hoy?"],
   "hb.visit.tomorrow": ["Você vai amanhã?", "Can you make it tomorrow?", "¿Vas mañana?"],
   "hb.visit.confirm": ["Confirmo", "I confirm", "Confirmo"],

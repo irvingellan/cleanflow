@@ -39,6 +39,7 @@ import {
 import { detectHubLanguage, hubLanguages, hubOfferPay, hubTranslate } from "./cleanerHubMessages.js";
 import { AvailabilityPanel } from "../availability/AvailabilityPanel.jsx";
 import { availabilityMessage } from "../availability/availabilityMessages.js";
+import { PayQuestion } from "./PayQuestion.jsx";
 import { RescheduleResponse } from "./RescheduleResponse.jsx";
 import { useCleanerHub } from "./useCleanerHub.js";
 import { VisitConfirmation } from "./VisitConfirmation.jsx";
@@ -339,6 +340,7 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
   const pendingOffers = schedule.offers.filter((entry) => entry.offerStatus === "PENDING").length;
   const openJobs = [...schedule.today, ...schedule.upcoming];
   const pendingChanges = openJobs.filter(entry => entry.reschedule?.state === "PENDING");
+  const payQuestions = [...openJobs, ...schedule.completed].filter((entry) => entry.payProposal || entry.payAnswer);
   const pendingChecklists = openJobs.filter((entry) => checklistSituation(entry).pending);
   // Whoever works today opens the schedule on today, so what tomorrow still asks goes below it.
   const tomorrowToConfirm = segment !== "today" ? [] : schedule.upcoming.filter((entry) => isVisitAsked(entry, today)
@@ -357,7 +359,11 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
         <p className="mw-sec">{t("hb.helloSub", { count: schedule.openCount })}</p>
       </header>
       <ScheduleFeedback t={t} feedback={hub.scheduleFeedback} />
-      {pendingChanges.length === 0 && installCard}
+      {payQuestions.map((entry) => (
+        <PayQuestion key={entry.jobId} t={t} entry={entry}
+          place={[entry.propertyName, dayLabel(t, entry.scheduledDate, today), t.time(entry.scheduledStart)].filter(Boolean).join(" · ")} />
+      ))}
+      {pendingChanges.length === 0 && !payQuestions.some((entry) => entry.payProposal) && installCard}
       {pendingChanges.map(entry => (
         <section key={entry.jobId} data-reschedule-banner={entry.jobId}
           aria-label={[inboxMessage(t.lang, "inbox.reschedule.title"), entry.propertyName].filter(Boolean).join(" · ")}>
@@ -610,6 +616,7 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
         <span className={`hb-status is-${status}`}><HubIcon name={statusIcons[status]} size={14} />{t(`hb.st.${status}`)}</span>
       </div>
       {hub.scheduleFeedback?.jobId === jobId && ["error", "stale"].includes(hub.scheduleFeedback.state) && <ScheduleFeedback t={t} feedback={hub.scheduleFeedback} />}
+      <PayQuestion t={t} entry={entry} />
       <AgendaResponse t={t} entry={entry} today={today} onAnswer={hub.answerReschedule} />
       <dl className="hb-facts">
         <WhenFact t={t} entry={entry} today={today} />

@@ -348,6 +348,8 @@ export function useCleanerHub({ service = defaultService, clock = systemClock } 
   const hydratedEntries = useLegacyAgendaReschedules({
     entries: agenda.entries, scope: liveMember ? sessionVersion.current : null, online, service, attempt,
   });
+  const [payAnswers, setPayAnswers] = useState({});
+  const sendingPay = useRef(new Set());
   const [visits, setVisits] = useState({});
   function withVisit(entry) {
     if (entry.kind !== "ASSIGNED") return entry;
@@ -363,7 +365,23 @@ export function useCleanerHub({ service = defaultService, clock = systemClock } 
         update(error?.details?.reason === "stale-schedule" ? "stale" : "error");
       }
     }
-    return { ...entry, visitState: visits[key], confirmVisit };
+    const payKey = JSON.stringify([sessionVersion.current, jobId]);
+    const { payProposal } = entry;
+    async function answerPay(decision) {
+      if (!payProposal || sendingPay.current.has(payKey)) return;
+      sendingPay.current.add(payKey);
+      const updatePay = state => setPayAnswers(previous => ({ ...previous, [payKey]: { ...payProposal, state } }));
+      updatePay("sending");
+      try {
+        const result = await service.answerMyPayProposal({ jobId, proposalId: payProposal.proposalId, decision });
+        updatePay(result.state);
+      } catch (error) {
+        updatePay(error?.details?.reason === "stale-proposal" ? "stale" : "error");
+      } finally {
+        sendingPay.current.delete(payKey);
+      }
+    }
+    return { ...entry, answerPay, payAnswer: payAnswers[payKey], visitState: visits[key], confirmVisit };
   }
   const schedule = buildCleanerAgenda(liveMember ? reschedules.apply(hydratedEntries).map(withVisit) : [], { now });
   const redeem = useCallback((code) => service.redeemAccessCode(code), [service]);
