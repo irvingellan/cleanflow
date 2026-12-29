@@ -40,6 +40,11 @@ describe("statement document", () => {
     });
   });
 
+  it("does not repeat the total as the subtotal of the only house", () => {
+    const oneHouse = buildStatementDraft({ client, period, properties, jobs: [job(), job({ id: "job-2", scheduledDate: "2026-11-13" })] });
+    expect(statementDocument(oneHouse)).toMatchObject({ total: "$2,360.00", houses: [{ key: "lake", total: null }] });
+  });
+
   it("names the extra charge by itself when it has no reason", () => {
     const extra = buildStatementDraft({ client, period, properties, jobs: [job({ billing: { additionalFees: [{ amountCents: 4000 }] } })] });
     const detail = (language) => statementDocument(extra, { language }).houses[0].rows[1].detail;

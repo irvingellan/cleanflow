@@ -66,6 +66,7 @@ export function statementDocument(draft, {
   const words = messages[language] ? language : "en";
   const t = messages[words];
   const period = formatDateRange(draft.period.start, draft.period.end, words).replace(/\s/g, " ");
+  const houses = statementHouses(draft.lines);
   return {
     language: words,
     title: t.title,
@@ -79,13 +80,14 @@ export function statementDocument(draft, {
       { key: "period", label: t.period, value: period },
       { key: "due", label: t.due, value: day(dueOn, words, { weekday: "long", year: "numeric" }) },
     ].filter(({ value }) => value),
-    houses: statementHouses(draft.lines).map((house) => {
+    houses: houses.map((house) => {
       const rows = house.lines.flatMap((line) => [
         { date: day(line.date, words), detail: lineDetail(line, words), amount: money(line.baseCents) },
         ...line.fees.map((fee) => ({ date: "", detail: [t.extra, fee.reason].filter(Boolean).join(": "), amount: money(fee.amountCents) })),
       ]);
-      // One amount is its own subtotal.
-      return { key: house.key, name: house.name, address: house.address, rows, total: rows.length > 1 ? money(house.totalCents) : null };
+      // One amount is its own subtotal, and one house has the total.
+      const total = houses.length > 1 && rows.length > 1 ? money(house.totalCents) : null;
+      return { key: house.key, name: house.name, address: house.address, rows, total };
     }),
     count: t.count(draft.lines.length),
     subtotalLabel: t.subtotal,

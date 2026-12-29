@@ -11,10 +11,11 @@ is still a proposal, and answers DEC-020, DEC-026 and DEC-028 only as such.
 - **Opens** from a client in the Weekly Close, on the dates being closed, and
   from the client's page, on the last closed week. Back returns to where it was
   opened.
-- **Shows the sheet the client will read**: the services of each house, a
-  subtotal when a house has more than one, and the total. The amounts follow the
-  Weekly Close rules, and a test keeps the two totals equal. An hourly line uses
-  the rate saved on the Job and the hours the manager approved.
+- **Shows the sheet the client will read**: the services of each house, its
+  subtotal when there are other houses and it has more than one amount, and the
+  total. The amounts follow the Weekly Close rules, and a test keeps the two totals
+  equal. An hourly line uses the rate saved on the Job and the hours the manager
+  approved.
 - **Says what it leaves out.** A completed service with a missing amount, or one
   already due that nobody completed, is listed with what it misses and opens
   with one tap. Until then the ways to send are off, unless the manager chooses
