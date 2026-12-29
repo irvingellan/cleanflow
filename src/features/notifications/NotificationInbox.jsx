@@ -286,7 +286,8 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
       {items.length > 0 && (
         <ul className="cf-inbox__list">
           {items.map((item) => {
-            const look = noticeLook(item.type);
+            const look = item.type === "CLEANERS_REMINDED" && item.notReached > 0
+              ? { ...noticeLooks.CLEANERS_REMINDED, tone: "attention" } : noticeLook(item.type);
             const removedLabel = ["UNASSIGNED", "CANCELLED"].includes(item.type) && removedServiceLabel(item.removedService, language);
             const automatic = item.openable ? item.automaticOffer : null;
             const linkConfirmation = item.openable && item.linkConfirmation?.confirmationChannel === "WHATSAPP_LINK"
@@ -305,6 +306,10 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
                     {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{formatCreatedAt(item.createdAtMs, language, { timeZone: "America/Los_Angeles" })}</time>}
                   </div>
                   <h3>{t(`inbox.event.${item.type}`)}</h3>
+                  {item.type === "CLEANERS_REMINDED" && <p>{[
+                    item.reached > 0 && t("inbox.reached", { count: item.reached }),
+                    item.notReached > 0 && t("inbox.missed", { names: missedNames(item, language, t) }),
+                  ].filter(Boolean).join(" ")}</p>}
                   {removedLabel && <RemovedServiceLines t={t} service={item.removedService} language={language} />}
                   {item.serviceLabel && <p className="cf-notice__service">{item.serviceLabel}</p>}
                   {linkConfirmation ? <p>{linkConfirmation.cleanerLabel
@@ -335,6 +340,8 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
 }
 
 const noticeLooks = {
+  VISIT_TOMORROW: { icon: "calendar", tone: "info", action: "inbox.action.openSchedule" },
+  CLEANERS_REMINDED: { icon: "bell", tone: "info", action: "inbox.action.openDashboard" },
   CLEANER_INTERESTED: { icon: "userCheck", tone: "attention", action: "inbox.action.reviewInterested" },
   CHECKLIST_READY_FOR_REVIEW: { icon: "clipCheck", tone: "attention", action: "inbox.action.reviewChecklist" },
   ASSIGNMENT_CONFIRMED: { icon: "checkCircle", tone: "success", action: "inbox.action.openJob" },
@@ -364,4 +371,11 @@ function RemovedServiceLines({ t, service, language }) {
       {where && <p className="cf-notice__service cf-notice__service--full">{where}</p>}
     </>
   );
+}
+
+/** The notice keeps a few names: the others are counted. */
+function missedNames({ names = [], notReached }, language, t) {
+  if (!names.length) return String(notReached);
+  const others = notReached - names.length;
+  return new Intl.ListFormat(language).format(others > 0 ? [...names, t("inbox.more", { count: others })] : names);
 }

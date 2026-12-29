@@ -1,4 +1,4 @@
-import { cleanerReminderState } from "./cleanerReminderLog.js";
+import { cleanerReminderState, cleanerVisitConfirmation } from "./cleanerReminderLog.js";
 import { formatCreatedAt } from "../../lib/presentation.js";
 
 /** The reminder preview of Job Detail's Cleaner section: the message for one cleaner, its options and the send actions. */
@@ -163,11 +163,14 @@ export function JobReminderPreview({
           </div>
           {onMarkReminderSent && reminderCleanerStillAssigned && reminderPreview.cleanerId !== "legacy-assigned-cleaner" && (() => {
             const logged = cleanerReminderState(job, reminderPreview.cleanerId);
+            const visit = cleanerVisitConfirmation(job, reminderPreview.cleanerId);
+            const automatic = job.cleanerReminders?.[reminderPreview.cleanerId]?.automatic;
             const sentAt = logged.state === "sent" ? formatCreatedAt(logged.sentAt, language) : null;
             return <div className="job-reminder-preview__log" data-testid="reminder-log">
+              {visit.state === "confirmed" && <p className="form-success">{translate("jobs.visitConfirmed", { time: formatCreatedAt(visit.confirmedAt, language) })}</p>}
               <p className={logged.state === "sent" ? "form-success" : "form-hint"} role="status">
                 {logged.state === "sent"
-                  ? translate(sentAt ? "jobs.reminderLoggedAt" : "jobs.reminderLogged", { time: sentAt })
+                  ? translate(automatic ? "jobs.autoReminder" : sentAt ? "jobs.reminderLoggedAt" : "jobs.reminderLogged", { time: sentAt })
                   : translate(logged.stale ? "jobs.reminderStale" : "jobs.reminderNotLogged")}
               </p>
               <button className="button" type="button" disabled={reminderLogState === "saving"} onClick={async () => {

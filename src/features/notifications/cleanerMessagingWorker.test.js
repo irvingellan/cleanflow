@@ -184,13 +184,14 @@ describe("Isolated Cleaner Hub push worker", () => {
 
   it.each([
     ["en", "A service changed. Open My Schedule to confirm."],
+    ["en", "You have a service tomorrow. Open My Schedule to confirm.", "VISIT_TOMORROW"],
     ["pt", "Um serviço mudou de horário. Abra Minha agenda para confirmar."],
     ["es", "Cambió el horario de un servicio. Abre Mi agenda para confirmar."],
-  ])("uses only fixed schedule copy for a current %s Hub binding", async (language, body) => {
+  ])("uses only fixed schedule copy for a current %s Hub binding", async (language, body, noticeType = "RESCHEDULED") => {
     const fixture = workerFixture();
     fixture.indexedDB.set({ sessionId: "a", bindingId, language, noticeVersion: 2 });
     await fixture.receive({ data: {
-      cleanerBindingId: bindingId, eventId: "schedule", noticeType: "RESCHEDULED",
+      cleanerBindingId: bindingId, eventId: "schedule", noticeType: noticeType,
       rescheduleDate: "2027-01-01", rescheduleStart: "14:15", body: "ignored private input",
       link: "/unexpected", propertyName: "ignored", notes: "ignored", amount: "ignored",
     } });
@@ -228,4 +229,12 @@ describe("Isolated Cleaner Hub push worker", () => {
     expect(fixture.agendaNavigate).toHaveBeenCalledOnce();
     expect(fixture.postMessage).toHaveBeenCalledOnce();
   });
+});
+
+it.each([["pt", "Você tem serviço amanhã. Abra Minha agenda para confirmar."],
+  ["es", "Tienes un servicio mañana. Abre Mi agenda para confirmar."]])("shows visit copy only on v2 in %s", (language, body) => {
+  const payload = { data: { cleanerBindingId: "a", eventId: "visit", noticeType: "VISIT_TOMORROW" } };
+  const binding = { bindingId: "a", language, noticeVersion: 2 };
+  expect(cleanerPushDisplay(payload, binding).options.body).toBe(body);
+  expect(cleanerPushDisplay(payload, { ...binding, noticeVersion: 1 }).options.body).not.toBe(body);
 });

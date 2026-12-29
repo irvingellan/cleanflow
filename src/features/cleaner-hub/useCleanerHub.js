@@ -348,7 +348,24 @@ export function useCleanerHub({ service = defaultService, clock = systemClock } 
   const hydratedEntries = useLegacyAgendaReschedules({
     entries: agenda.entries, scope: liveMember ? sessionVersion.current : null, online, service, attempt,
   });
-  const schedule = buildCleanerAgenda(liveMember ? reschedules.apply(hydratedEntries) : [], { now });
+  const [visits, setVisits] = useState({});
+  function withVisit(entry) {
+    if (entry.kind !== "ASSIGNED") return entry;
+    const { jobId, scheduleRevision = 0 } = entry;
+    const key = JSON.stringify([sessionVersion.current, jobId, scheduleRevision]);
+    const update = state => setVisits(previous => ({ ...previous, [key]: state }));
+    async function confirmVisit() {
+      update("sending");
+      try {
+        await service.confirmMyVisit({ jobId, scheduleRevision });
+        update("confirmed");
+      } catch (error) {
+        update(error?.details?.reason === "stale-schedule" ? "stale" : "error");
+      }
+    }
+    return { ...entry, visitState: visits[key], confirmVisit };
+  }
+  const schedule = buildCleanerAgenda(liveMember ? reschedules.apply(hydratedEntries).map(withVisit) : [], { now });
   const redeem = useCallback((code) => service.redeemAccessCode(code), [service]);
   const signOut = useCallback(async () => {
     setAgenda(emptyAgenda);

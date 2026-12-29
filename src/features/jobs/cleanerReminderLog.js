@@ -21,11 +21,20 @@ export function cleanerReminderState(job, cleanerId) {
   return { state: "sent", sentAt: record.sentAt || null, byUid: record.byUid || null };
 }
 
+/** "confirmed" only when the cleaner answered for the Job's current schedule. */
+export function cleanerVisitConfirmation(job, cleanerId) {
+  const record = job?.visitConfirmations?.[cleanerId];
+  return record?.scheduleRevision === scheduleRevision(job)
+    ? { state: "confirmed", confirmedAt: record.confirmedAt }
+    : { state: "pending" };
+}
+
 /** Summary for one Job: null when no cleaner is on it yet or the service is no longer waiting to start. */
 export function jobReminderState(job) {
   const cleaners = rosterCleanerIds(job);
   // Once the service has started the cleaner is already there: no reminder to show.
   if (!cleaners.length || job?.operationalStatus !== "ASSIGNED") return null;
+  if (cleaners.every(id => cleanerVisitConfirmation(job, id).state === "confirmed")) return "confirmed";
   return cleaners.every((cleanerId) => cleanerReminderState(job, cleanerId).state === "sent") ? "sent" : "pending";
 }
 

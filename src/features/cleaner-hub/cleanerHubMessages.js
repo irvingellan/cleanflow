@@ -4,6 +4,14 @@ import { offerPayNote } from "../pricing/pricingMessages.js";
 // Cleaner Hub copy, [pt-BR, en, es]. Wording comes from the approved Cleaner Hub
 // V1 visual, rewritten only where the prototype described simulated behaviour.
 const M = {
+  "hb.visit.today": ["Você vai hoje?", "Can you make it today?", "¿Vas hoy?"],
+  "hb.visit.tomorrow": ["Você vai amanhã?", "Can you make it tomorrow?", "¿Vas mañana?"],
+  "hb.visit.confirm": ["Confirmo", "I confirm", "Confirmo"],
+  "hb.visit.cannot": ["Se não puder ir, avise a gerente agora.", "If you can't make it, tell the manager now.", "Si no puedes ir, avisa a la gerente ahora."],
+  "hb.visit.sending": ["Enviando…", "Sending…", "Enviando…"],
+  "hb.visit.done": ["Presença confirmada", "You confirmed", "Asistencia confirmada"],
+  "hb.visit.error": ["Não deu para confirmar. Tente de novo.", "Could not confirm. Try again.", "No se pudo confirmar. Inténtalo de nuevo."],
+  "hb.visit.stale": ["O serviço mudou. Confira a agenda.", "The job changed. Check your schedule.", "El servicio cambió. Revisa tu agenda."],
   "hb.offer.perHour": ["{amount} por hora", "{amount} per hour", "{amount} por hora"],
   "hb.offer.reportHours": ["Você informa suas horas no final do serviço.", "You report your hours at the end.", "Al terminar el servicio, indicas las horas trabajadas."],
   "hb.appLabel": ["Minha agenda CleanFlow", "My CleanFlow schedule", "Mi agenda CleanFlow"],

@@ -289,11 +289,13 @@ describe("days on Home", () => {
     const { container } = show({ next48HoursJobs: [
       { ...job, id: "a", operationalStatus: "UNASSIGNED" }, { ...job, id: "b", operationalStatus: "OFFERED" },
       { ...assigned, id: "c" }, { ...assigned, id: "d", cleanerReminders: { ana: { scheduleRevision: 1 } } },
+      { ...assigned, id: "e", visitConfirmations: { ana: { scheduleRevision: 1 } } },
+      { ...assigned, id: "f", assignedCleanerIds: ["ana", "bia"], visitConfirmations: { ana: { scheduleRevision: 1 }, bia: { scheduleRevision: 1 } } },
     ] });
     const rows = [...container.querySelectorAll(".cf-timeline__row")];
     const text = (selector) => rows.map((row) => row.querySelector(selector)?.textContent);
     expect(text(".dashboard-next-item__cleaner").slice(0, 2)).toEqual([undefined, "No cleaner yet"]);
-    expect(text(".dashboard-next-item__reminder")).toEqual([undefined, undefined, "Reminder pending", "Reminder sent"]);
+    expect(text(".dashboard-next-item__reminder")).toEqual([undefined, undefined, "Reminder pending", "Reminder sent", "Cleaner confirmed", "Cleaners confirmed"]);
   });
 
   it("writes the date of a finished job once, and both dates when it was finished on another day", () => {

@@ -1297,3 +1297,19 @@ targets or a build step in the deploy path).
 
 **Evidence.** The two tests above, the byte-identical stylesheet check recorded
 in each pull request, and `docs/performance/REFACTOR_BASELINE.md`.
+
+## DEC-060 — The app reminds tomorrow's cleaners and asks them to confirm
+
+Date: 2026-12-28
+
+**Context.** The manager sent every reminder by hand the day before, and a sent
+message did not say whether the cleaner was coming.
+
+**Decision.** At 08:00 the app reminds each cleaner with a job tomorrow and asks
+for an explicit confirmation, per job and schedule revision. The manager gets one
+notice with who was reached. WhatsApp stays the manager's own, for those without
+phone notifications: the app never sends it.
+
+**Consequences.** The 07:00 summary counts only today's reminders, because the app
+sends tomorrow's an hour later. A changed time asks for a new confirmation. The
+19:00 reminder counts what is still unconfirmed.

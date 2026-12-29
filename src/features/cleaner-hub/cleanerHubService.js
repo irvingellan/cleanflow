@@ -194,3 +194,9 @@ export async function signOutCleaner(session) {
 export function reportMyWorkedTime(jobId, { start, end }) {
   return callAvailability("reportMyWorkedTime", { jobId, start, end });
 }
+
+export async function confirmMyVisit(payload) {
+  const { functions } = cleanerHubFirebase();
+  const { data } = await httpsCallable(functions, "confirmMyVisit")(payload);
+  return data;
+}

@@ -1,4 +1,4 @@
-import { isJobFilled, manualOfferAvailability } from "../jobs/offerSlots.js";
+import { isJobFilled, manualOfferAvailability, rosterCleanerIds } from "../jobs/offerSlots.js";
 import { jobReminderState } from "../jobs/cleanerReminderLog.js";
 import { pendingScheduleConfirmationCount, scheduleConfirmationMessage } from "../jobs/scheduleConfirmation.js";
 import { DayHeading } from "../../components/DayHeading.jsx";
@@ -466,6 +466,10 @@ function finishedAt(job, language) {
   return formatTimeOfDay(finished, language);
 }
 
+const reminderTexts = {
+  confirmed: "dashboard.visitConfirmed", sent: "dashboard.reminderSent", pending: "dashboard.reminderPending",
+};
+
 function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   const { language, translate } = useTranslation();
   const pendingConfirmations = pendingScheduleConfirmationCount(job);
@@ -493,7 +497,7 @@ function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
           {scheduleConfirmationMessage(language, "pendingCount", { count: pendingConfirmations })}
         </span>}
         {reminder && <span className={`dashboard-next-item__reminder is-${reminder}`}>
-          {translate(reminder === "sent" ? "dashboard.reminderSent" : "dashboard.reminderPending")}
+          {translate(reminderTexts[reminder], { count: rosterCleanerIds(job).length })}
         </span>}
         {/* Dashboard Offers are filtered: empty cannot prove no Offer history. */}
         <CompactServiceLifecycle job={job} offers={offers?.length ? offers : undefined} descriptionId={`dashboard-lifecycle-${job.id}`} />

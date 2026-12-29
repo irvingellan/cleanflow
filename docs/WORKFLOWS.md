@@ -589,3 +589,14 @@ The app records payments made outside CleanFlow.
 **Remove approval** retains the cleaner's submitted time and clears the
 approval and derived client hours. It remains available for unpaid work and
 for the separate roster changes that require approval removal.
+
+## The day before
+
+1. **08:00.** Each cleaner with a job tomorrow gets one reminder. The manager
+   gets one notice that says how many were reached and who was not, to message
+   on WhatsApp.
+2. **During the day.** In My Schedule the cleaner answers "I confirm" on each
+   job of today and tomorrow. A new time is answered first. Who cannot go tells
+   the manager: there is no decline here.
+3. **19:00.** The manager's reminder says how many jobs of tomorrow are still
+   without a confirmation, once every job has a cleaner.

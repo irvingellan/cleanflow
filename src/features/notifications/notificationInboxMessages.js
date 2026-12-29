@@ -1,4 +1,11 @@
 const messages = {
+  "inbox.action.openSchedule": ["Ver minha agenda", "Open my schedule", "Ver mi agenda"],
+  "inbox.event.VISIT_TOMORROW": ["Serviço amanhã", "Job tomorrow", "Servicio mañana"],
+  "inbox.event.CLEANERS_REMINDED": ["Lembrete de amanhã", "Tomorrow's reminder", "Recordatorio de mañana"],
+  "inbox.reached": ["{count} cleaners avisadas.", "{count} cleaners reminded.", "{count} cleaners avisadas."],
+  "inbox.reachedOne": ["{count} cleaner avisada.", "{count} cleaner reminded.", "{count} cleaner avisada."],
+  "inbox.more": ["mais {count}", "{count} more", "{count} más"],
+  "inbox.missed": ["Sem aviso no celular: {names}. Mande pelo WhatsApp.", "No phone notification: {names}. Send a WhatsApp message.", "Sin aviso en el celular: {names}. Envía un mensaje por WhatsApp."],
   "inbox.title": ["Avisos", "Inbox", "Avisos"],
   "inbox.unreadCount": ["{count} não lidos", "{count} unread", "{count} sin leer"],
   "inbox.unreadCountOne": ["{count} não lido", "{count} unread", "{count} sin leer"],

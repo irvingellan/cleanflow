@@ -611,3 +611,19 @@ A correction creates a manager-readable, server-written record under
 Every record stores `before`, `after`, `reason`, `byUid`, `at`, and
 `afterPayout`. The Assignment-specific snapshots contain the Assignment ID.
 A paid Assignment retains its approval, recorded amount, and receipt.
+
+## Visit confirmations
+
+A Job stores `visitConfirmations[cleanerId] = { confirmedAt, scheduleRevision }`,
+written only by `confirmMyVisit`. It counts while the revision is the Job's
+current one, so a new time asks again. The cleaner agenda carries only that
+cleaner's own answer, as `visitConfirmed`.
+
+The morning reminder writes the same `cleanerReminders[cleanerId]` as the
+manager's own, with `automatic: true` and `byUid: null`, only when a device
+accepted it. It uses two Inbox types:
+
+- `VISIT_TOMORROW`, for the cleaner: one per day, whatever the number of jobs.
+  It opens the schedule (`SCHEDULE`).
+- `CLEANERS_REMINDED`, for the manager: `reached`, `notReached` and up to five
+  names of who has no phone notification. It opens the dashboard.

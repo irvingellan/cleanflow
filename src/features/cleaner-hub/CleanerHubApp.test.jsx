@@ -7,6 +7,7 @@ import { hubTranslate } from "./cleanerHubMessages.js";
 import { dayHeading } from "../../lib/presentation.js";
 import { trackHistorySteps } from "../../test/historySteps.js";
 import { cleanerStartupTimeoutMs, serverVerifyIntervalMs, useCleanerHub } from "./useCleanerHub.js";
+import { VisitConfirmation } from "./VisitConfirmation.jsx";
 
 const today = localDateKey(new Date());
 const tomorrow = addDaysToKey(today, 1);
@@ -665,6 +666,33 @@ describe("availability in the cleaner account", () => {
 });
 
 describe("cleaner schedule decisions", () => {
+  it.each([[today, "Você vai hoje?"], [tomorrow, "Você vai amanhã?"]])("opens SCHEDULE for %s", async (scheduledDate, question) => {
+    const { service, handlers } = fakeService();
+    const notice = { id: "visit", type: "VISIT_TOMORROW", read: false, openable: true };
+    const inboxService = { list: vi.fn().mockResolvedValue({ items: [notice], unreadCount: 1 }),
+      open: vi.fn().mockResolvedValue({ state: "opened", destination: { kind: "SCHEDULE" } }) };
+    render(<CleanerHubApp hubOptions={{ service, inboxService }} />);
+    act(() => handlers.agenda({ entries: [{ ...entries[0], scheduledDate }], fromCache: false }));
+    await userEvent.click(screen.getByRole("button", { name: /^Avisos/ }));
+    await userEvent.click(await screen.findByText("Ver minha agenda"));
+    expect(await screen.findByText(question)).toBeTruthy();
+  });
+  it("confirms the current visit and asks again after a revision", async () => {
+    const { service, handlers } = fakeService();
+    service.confirmMyVisit = vi.fn().mockRejectedValueOnce({}).mockRejectedValueOnce({ details: { reason: "stale-schedule" } }).mockResolvedValue({ visitConfirmed: true });
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    const show = (scheduleRevision, scheduledDate) => act(() => handlers.agenda({ entries: [{ ...entries[0], scheduleRevision, scheduledDate }], fromCache: false }));
+    show(4, today);
+    expect(await screen.findByText("Você vai hoje?")).toBeTruthy();
+    for (const message of ["Não deu para confirmar. Tente de novo.", "O serviço mudou. Confira a agenda.", "Presença confirmada"]) {
+      await userEvent.click(screen.getByText("Confirmo"));
+      expect(await screen.findByText(message)).toBeTruthy();
+    }
+    expect(service.confirmMyVisit).toHaveBeenCalledWith({ jobId: "j1", scheduleRevision: 4 });
+    show(5, tomorrow);
+    await userEvent.click(screen.getByText(/^Agendadas/));
+    expect(await screen.findByText("Você vai amanhã?")).toBeTruthy();
+  });
   const pending = {
     ...entries[0], scheduleRevision: 4,
     reschedule: { state: "PENDING", scheduleRevision: 4, scheduledDate: tomorrow, scheduledStart: "14:30",
@@ -1121,8 +1149,8 @@ describe("CleanerHubApp agenda without repetition", () => {
     ], fromCache: false }));
 
     const day = screen.getByRole("region", { name: dayTitle(tomorrow) });
-    expect(within(day).getAllByRole("button").map((card) => card.dataset.jobId)).toEqual(["j1", "j3"]);
-    expect(within(day).getAllByRole("button")[1]).toHaveTextContent("15:45");
+    expect(within(day).getAllByRole("button").filter(button => button.dataset.jobId).map((card) => card.dataset.jobId)).toEqual(["j1", "j3"]);
+    expect(within(day).getAllByRole("button").filter(button => button.dataset.jobId)[1]).toHaveTextContent("15:45");
     expect(day).not.toHaveTextContent(shortDate(tomorrow));
     expect(screen.getByRole("region", { name: dayTitle(later) })).toBeVisible();
     expect(within(screen.getByRole("region", { name: "Data a confirmar" })).getByRole("button")).toHaveTextContent("Horário a combinar");
@@ -1251,4 +1279,10 @@ describe("CleanerHubApp and the phone's back gesture", () => {
     expect(screen.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
     expect(browserHistory.position()).toBe(0);
   });
+});
+
+it.each([{ scheduledDate: addDaysToKey(today, 2) }, { jobStatus: "COMPLETED" }, { jobStatus: "IN_PROGRESS" },
+  { kind: "OFFER" }, { reschedule: { state: "PENDING" } }])("hides the visit question for %o", changes => {
+  const { container } = render(<VisitConfirmation entry={{ ...entries[0], ...changes }} today={today} t={key => key} />);
+  expect(container).toBeEmptyDOMElement();
 });
