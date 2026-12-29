@@ -1368,3 +1368,33 @@ history says that the cleaner accepted.
 is paid. A new question, taking it back or a direct adjustment closes the pending
 one. Hourly pay and paid cleaners are out. The direct adjustment stays for whoever
 does not use the app.
+
+## DEC-064 — Supplies are asked only in guest turnovers
+
+Date: 2026-12-28
+
+**Context.** Every checklist asked about 15 supplies. The manager pointed out that a
+move-in, a deep clean or a touch-up does not leave the house ready for the next
+guests, so nobody restocks it.
+
+**Decision.** A new checklist of any type other than `STANDARD` has no
+`inventoryItems` and none of the three restock lines. A line the manager reworded for
+that house stays. A service without a type counts as `STANDARD`.
+
+**Consequences.** Supplies added for one house are also left out of its other service
+types. A blank draft follows the rule; a checklist with any answer or photo never
+changes. The manager's review and the client's report leave out the restock number
+when there is nothing to count.
+
+## DEC-065 — A cleaner cannot take time off on a day she already has a service
+
+Date: 2026-12-28
+
+**Context.** The form warned about the service and saved the day off anyway, so a
+service could stay with someone who would not come.
+
+**Decision.** The server refuses it, and the cleaner talks to the manager, who can
+save the period and take her off the service. A start time says nothing about how long
+a service lasts, so part of a day counts as the day.
+
+**Consequences.** Blocks saved before this stay. The manager's own form never refuses.

@@ -142,6 +142,13 @@ query detects a truncated result. Counts describe the records consulted.
 These hints preserve the existing selection and assignment rules. Only active
 managers can read the underlying organization-scoped Jobs.
 
+**Taking a cleaner off to offer the service to another.** "Remove" asks first, then
+leads to the next step in the same place. The service leaves her app, she gets a
+notice, and her manual invitation closes with it ("Reopen" undoes that). The manager
+then offers the service to other cleaners. A first-to-confirm service starts a new
+round: only the cleaners picked now can accept, and whoever left or declined is listed
+last. "Replace" shows only when somebody else said she is interested.
+
 **First-to-confirm offers:** a cleaner can explicitly confirm a live automatic
 invite in the Cleaner Hub or through her own offer link. The same explicit
 confirmation fills a spot for assignment-aware manual team invitations. The
@@ -375,6 +382,12 @@ Cleaner reports worked hours
 Elapsed time does not automatically define pay. Client-billable hours and
 Cleaner-payable hours are independent business concepts.
 
+The manager does not depend on that report. From the service day on she can type
+the hours herself, and sees the pay before saving. Once the day has passed, "Add
+hours" is the suggested next step. Saving the last hours also completes a service
+that has no checklist, because only completed services count in the weekly close
+and the invoice. A service with a checklist still ends through the checklist.
+
 ## Payout workflow
 
 **CURRENT:** a manager can record a payout for an eligible completed legacy
@@ -416,13 +429,15 @@ payment processing are not currently implemented.
 ## Recording unavailable days
 
 An active cleaner can add or remove a period from Account in My Schedule.
-The form accepts inclusive dates and an optional time range on one day. The
-Hub warns about assigned or in-progress work in that period. Jobs with an
-unknown start time may overlap a partial-day block. Recording a block leaves
+The form accepts inclusive dates and an optional time range on one day. The server
+refuses a period on a day when she already has a service, even for part of that
+day, and the form asks her to talk to the manager. Recording a block leaves
 the Job, its roster, its offers and its notifications unchanged.
 
 An active manager can also add or remove periods from the cleaner's profile.
-This includes inactive profiles and never grants Hub access. When the manager
+This includes inactive profiles and never grants Hub access. On a day with a service
+the period is saved, and the notice opens each service so that it can be offered to
+another cleaner. When the manager
 opens a picker, the app reads current and future periods for that Job date
 once. A known start time is compared with each partial-day period. With no
 start time, the picker shows the possible conflict and its hours. The bulk offer picker initially hides confirmed conflicts. The manager can

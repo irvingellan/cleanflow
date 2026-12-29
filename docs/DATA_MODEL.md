@@ -578,8 +578,9 @@ callables to maintain them on a cleaner’s behalf. The server serializes
 changes for a cleaner using `cleanerUnavailabilityState/{cleanerId}`. This
 internal document records the last change time and is inaccessible from browsers.
 Identical periods share a block. Limits are 366 calendar days per block
-and 30 current or future blocks per cleaner. Existing assignments and offers
-are independent of these records.
+and 30 current or future blocks per cleaner. A block never changes an existing
+assignment or offer. A cleaner cannot save one on a day of her `ASSIGNED` agenda
+entries; the manager can.
 
 ### Approved hourly work
 
