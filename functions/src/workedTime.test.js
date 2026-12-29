@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRecordWorkedTime, cleanerSubmission, roundedWorkedMinutes } from "./workedTime.js";
+import { cleanerSubmission, roundedWorkedMinutes } from "./workedTime.js";
 import { hourlyAmountCents } from "./hourlyAmount.js";
 
 describe("worked time", () => {
@@ -39,10 +39,5 @@ describe("worked time", () => {
     expect(hourlyAmountCents(2201, 0)).toBe(0);
     expect(hourlyAmountCents(0, 30)).toBe(0);
     expect(hourlyAmountCents(2201, -5)).toBeNull();
-  });
-  it("accepts a submitted checklist without waiting for job status to catch up", () => {
-    expect(canRecordWorkedTime({ operationalStatus: "ASSIGNED" }, "READY_FOR_REVIEW")).toBe(true);
-    expect(canRecordWorkedTime({ operationalStatus: "ASSIGNED" }, "DRAFT")).toBe(false);
-    expect(canRecordWorkedTime({ operationalStatus: "CANCELLED" }, "READY_FOR_REVIEW")).toBe(false);
   });
 });

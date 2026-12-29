@@ -2362,6 +2362,69 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   await assertFails(cleanerDb(uidB).doc(`${root}/cleanerAgenda/cleaner-a__${jobId}`).get());
 });
 
+test("the manager types the hours of a past service nobody opened, and the same save completes it", async () => {
+  const { reportMyWorkedTime, approveWorkedTime, syncCleanerAgendaOnJobWrite } = functionsIndex;
+  assert.ok(syncCleanerAgendaOnJobWrite);
+  await link("cleaner-a");
+  await link("cleaner-b");
+  const createHourlyJob = async (jobId, extra = {}) => {
+    await createJob(jobId, { assignedCleanerIds: ["cleaner-a", "cleaner-b"], operationalStatus: "ASSIGNED",
+      scheduledDate: dateKey(-1), checklistContextRevision: 4,
+      pay: { mode: "HOURLY", rateCents: 2500 }, billing: { mode: "HOURLY", hourlyRateCents: 4500 }, ...extra });
+    const job = admin.doc(`${root}/jobs/${jobId}`);
+    for (const cleanerId of ["cleaner-a", "cleaner-b"]) {
+      await job.collection("assignments").doc(cleanerId).set({
+        jobId, organizationId: org, cleanerId, isActive: true, source: "MANAGER_DIRECT",
+        paySnapshot: { offeredPay: { mode: "HOURLY", rateCents: 2500 } },
+      });
+    }
+    return job;
+  };
+  const save = (jobId, assignmentId, minutes, extra = {}) =>
+    approveWorkedTime.run(managerRequest({ jobId, assignmentId, minutes, ...extra }));
+  const state = async job => {
+    const data = (await job.get()).data();
+    return [data.operationalStatus, data.checklistContextRevision, Boolean(data.completedAt)];
+  };
+
+  const past = await createHourlyJob("past-hours-job");
+  // The cleaner still needs to start the work or send the checklist.
+  await assert.rejects(reportMyWorkedTime.run(cleanerRequest(uidA, { jobId: past.id, minutes: 180 })), { code: "failed-precondition" });
+  await assert.rejects(approveWorkedTime.run(cleanerRequest(uidA, { jobId: past.id, assignmentId: "cleaner-a", minutes: 180, completeJob: true })),
+    { code: "permission-denied" });
+  assert.deepEqual(await state(past), ["ASSIGNED", 4, false]);
+  assert.deepEqual(await save(past.id, "cleaner-a", 180, { completeJob: true }), { minutes: 180, payoutCents: 7500, completed: true });
+  assert.deepEqual(await state(past), ["COMPLETED", 5, true]);
+  const completedAt = (await past.get()).data().completedAt;
+  // The second cleaner of the team, and a repeated tap, find it already completed.
+  assert.deepEqual(await save(past.id, "cleaner-b", 120, { completeJob: true }), { minutes: 120, payoutCents: 5000 });
+  assert.deepEqual(await save(past.id, "cleaner-a", 180, { completeJob: true }), { minutes: 180, payoutCents: 7500 });
+  assert.deepEqual(await state(past), ["COMPLETED", 5, true]);
+  assert.ok((await past.get()).data().completedAt.isEqual(completedAt));
+  assert.equal((await past.get()).data().billing.hours.approvedMinutes, 300);
+
+  // Without the explicit choice only the hours are saved.
+  const hoursOnly = await createHourlyJob("past-hours-only-job");
+  assert.deepEqual(await save(hoursOnly.id, "cleaner-a", 60), { minutes: 60, payoutCents: 2500 });
+  assert.deepEqual(await state(hoursOnly), ["ASSIGNED", 4, false]);
+
+  // A checklist keeps its own way of finishing: a stale screen cannot skip it.
+  const withChecklist = await createHourlyJob("past-hours-checklist-job");
+  await withChecklist.collection("checklistRuns").doc("initial").set({ jobId: withChecklist.id, organizationId: org, status: "DRAFT" });
+  await assert.rejects(save(withChecklist.id, "cleaner-a", 60, { completeJob: true }),
+    error => error.code === "failed-precondition" && error.details?.reason === "checklist-run-exists");
+  assert.equal((await withChecklist.collection("assignments").doc("cleaner-a").get()).data().approvedWork, undefined);
+  assert.deepEqual(await save(withChecklist.id, "cleaner-a", 60), { minutes: 60, payoutCents: 2500 });
+  assert.deepEqual(await state(withChecklist), ["ASSIGNED", 4, false]);
+
+  // Nothing can be typed before the service day.
+  const future = await createHourlyJob("future-hours-job", { scheduledDate: dateKey(1) });
+  for (const extra of [{}, { completeJob: true }]) {
+    await assert.rejects(save(future.id, "cleaner-a", 60, extra), { code: "failed-precondition" });
+  }
+  assert.deepEqual(await state(future), ["ASSIGNED", 4, false]);
+});
+
 test("only the asked cleaner can accept a server-owned pay proposal", async () => {
   const { askCleanerPayChange, answerMyPayProposal } = functionsIndex;
   const jobId = "pay-question-job";

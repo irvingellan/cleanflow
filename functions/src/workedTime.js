@@ -9,11 +9,9 @@ import { assertSessionForMutation } from "./cleanerHubAccess.js";
 import { isActiveManagerMembership } from "./managerAuthorization.js";
 import { maxCleanersPerJob, rosterCleanerIds } from "./offerSlots.js";
 import { hourlyAmountCents } from "./hourlyAmount.js";
-
-const submittedChecklistStates = ["READY_FOR_REVIEW", "APPROVED", "LOCKED", "FINALIZED"];
-export const canRecordWorkedTime = (job, checklistStatus) =>
-  ["IN_PROGRESS", "COMPLETED"].includes(job?.operationalStatus)
-  || (job?.operationalStatus === "ASSIGNED" && submittedChecklistStates.includes(checklistStatus));
+import { operatingDate } from "./cleanerJobAccess.js";
+import { jobCompletionUpdate } from "./jobCompletionService.js";
+import { canRecordWorkedTime, workedTimeCompletesJob } from "./workedTimeGate.js";
 
 function clock(value) {
   if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
@@ -79,7 +77,8 @@ export async function loadWorkedTimeRate(transaction, jobRef, ids, job, assignme
   return job.pay?.mode === "HOURLY" ? { hourly: true, rate: job.pay.rateCents } : {};
 }
 
-export async function recordWorkedTime(database, { organizationId, uid, cleanerId, sessionId, input, manager = false, removeApproval = false }) {
+export async function recordWorkedTime(database, { organizationId, uid, cleanerId, sessionId, input, manager = false, removeApproval = false,
+  nowMs = Date.now() }) {
   const jobId = input?.jobId;
   if (!validChecklistRunJobId(jobId) || (manager && !validChecklistRunJobId(input.assignmentId))) {
     throw new HttpsError("invalid-argument", "The job or assignment is invalid.");
@@ -116,7 +115,8 @@ export async function recordWorkedTime(database, { organizationId, uid, cleanerI
     }
     const submission = manager ? null : cleanerSubmission(input, assignment.reportedWork);
     if (!manager && assignment.reportedWork) return { minutes: assignment.reportedWork.minutes };
-    if (!removeApproval && !canRecordWorkedTime(job, belongs(checklist.data(), ids) ? checklist.data().status : null)) {
+    const today = operatingDate(nowMs);
+    if (!removeApproval && !canRecordWorkedTime(job, belongs(checklist.data(), ids) ? checklist.data().status : null, { manager, today })) {
       throw new HttpsError("failed-precondition", "Worked time is available after work has started.");
     }
     if (manager && input.refreshClientHours === true) {
@@ -184,6 +184,13 @@ export async function recordWorkedTime(database, { organizationId, uid, cleanerI
       transaction.update(target.ref, { reportedWork: { ...submission, reportedAt: FieldValue.serverTimestamp() } });
       return { minutes };
     }
+    // The manager's button says it completes the service too: it does both or nothing.
+    const completes = input.completeJob === true && job.operationalStatus !== "COMPLETED";
+    if (completes && !workedTimeCompletesJob(job, checklist.exists ? checklist.data()?.status ?? "UNKNOWN" : null, today)) {
+      throw new HttpsError("failed-precondition", "This job cannot be completed together with its hours.", {
+        reason: checklist.exists ? "checklist-run-exists" : "status",
+      });
+    }
     const payoutCents = rate.hourly ? hourlyAmountCents(rate.rate, minutes) : assignment.payoutCents ?? null;
     approvedAssignments[target.id] = assignment.cleanerId;
     const approved = active.map(doc => doc.id === target.id
@@ -192,6 +199,7 @@ export async function recordWorkedTime(database, { organizationId, uid, cleanerI
     transaction.update(jobRef, {
       approvedAssignments,
       ...approvedAssignmentBillingUpdate(job, clientHourly, approved),
+      ...(completes && jobCompletionUpdate(job)),
     });
     transaction.update(target.ref, {
       approvedWork: { minutes, approvedByUid: uid, approvedAt: FieldValue.serverTimestamp() },
@@ -202,6 +210,6 @@ export async function recordWorkedTime(database, { organizationId, uid, cleanerI
       correction("WORKED_TIME", { minutes: beforeMinutes, payoutCents: assignment.payoutCents ?? null },
         { minutes, payoutCents }, "Manager adjusted worked time.");
     }
-    return { minutes, payoutCents };
+    return { minutes, payoutCents, ...(completes && { completed: true }) };
   });
 }
