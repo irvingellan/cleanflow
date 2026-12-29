@@ -314,6 +314,16 @@ describe("JobDetail lifecycle actions", () => {
     renderJobDetail(status, job, {}, checklist);
     expect(screen.getByRole("button", { name: `Next step: ${label}` })).not.toHaveAttribute("aria-disabled");
   });
+  it("gives each part of the page its own key, so nothing typed for one job is left on another", () => {
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderJobDetail("ASSIGNED", { schemaVersion: 2, assignedCleanerIds: ["c1"], cleanerPayout: 90 },
+      { onRefreshWorkedTime: vi.fn(), onCorrectPrice: vi.fn() },
+      { assignments: [{ id: "a1", cleanerId: "c1", source: "MANAGER_DIRECT", isActive: true }] });
+    expect(screen.getByText("Each cleaner's pay")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add extra charge" })).toBeInTheDocument();
+    expect(report.mock.calls.filter(([message]) => /same key/.test(message))).toEqual([]);
+    report.mockRestore();
+  });
   it("a completed service never shows a next step, not even while its checklist loads", () => {
     renderJobDetail("COMPLETED", {}, {}, { isLoading: true });
     expect(screen.queryByRole("button", { name: /^Next step:/ })).not.toBeInTheDocument();

@@ -87,7 +87,7 @@ export function JobFinancialSection({
         </form>
       )}
     </section>
-    {canChangeFees && <AdditionalFees key={job.id} jobs={[{ id: job.id, name: "", fees }]} onChanged={onRefresh} translate={translate} />}
+    {canChangeFees && <AdditionalFees key={`fees-${job.id}`} jobs={[{ id: job.id, name: "", fees }]} onChanged={onRefresh} translate={translate} />}
     {cleanerPay}
 
     </JobDetailSection>
