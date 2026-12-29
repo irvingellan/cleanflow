@@ -35,7 +35,7 @@ function deviceAudit(snapshot, outcome) {
   return { installationKey: cleanerInstallationKey(record), registrationRevision: record.registrationRevision, outcome };
 }
 
-function cleanerFcmMessage(snapshot, eventId, reschedule, visit) {
+export function cleanerFcmMessage(snapshot, eventId, reschedule, noticeType) {
   const { language, token, bindingId } = snapshot.data();
   const copy = reschedule ? rescheduleNotices : notices;
   return {
@@ -43,7 +43,7 @@ function cleanerFcmMessage(snapshot, eventId, reschedule, visit) {
     data: {
       title: "CleanFlow",
       body: copy[language] || copy.pt,
-      ...(visit ? { noticeType: "VISIT_TOMORROW" } : {}),
+      ...(noticeType && { noticeType }),
       ...(reschedule && {
         noticeType: "RESCHEDULED",
         // Deployed workers still use these validated fields for their legacy display.
@@ -132,7 +132,8 @@ async function claimDelivery(database, { organization, cleanerId, eventId, deliv
       unknownDevices: devices.length,
       devices: devices.map((snapshot) => deviceAudit(snapshot, "UNKNOWN")),
     });
-    return { devices, stages, skipped, visit: event.type === cleanerInboxTypes.visit, reschedule: target?.reschedule };
+    const noticeType = [cleanerInboxTypes.visit, cleanerInboxTypes.payQuestion].includes(event.type) ? event.type : null;
+    return { devices, stages, skipped, noticeType, reschedule: target?.reschedule };
   });
 }
 
@@ -196,7 +197,7 @@ export async function processCleanerNotification({ database, organizationId, cle
   // without waiting for another Firestore write after the authorization check.
   let outcome;
   try {
-    const response = await boundedManagerFcmSend(sendFcm, devices.map((device) => cleanerFcmMessage(device, eventId, reschedule, claim.visit)));
+    const response = await boundedManagerFcmSend(sendFcm, devices.map((device) => cleanerFcmMessage(device, eventId, reschedule, claim.noticeType)));
     const { deliveryStatus, acceptedByFcmDevices, failedDevices, unknownDevices } = normalizeManagerFcmResult(response, devices.length);
     const rejectedDevices = failedDevices - unknownDevices;
     const cleanup = await cleanInvalidDevices(database, devices, response.responses);

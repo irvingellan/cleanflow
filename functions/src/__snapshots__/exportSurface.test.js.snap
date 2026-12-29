@@ -27,6 +27,18 @@ exports[`Functions export surface > keeps the name, trigger and options of every
     },
   ],
   [
+    "answerMyPayProposal",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
     "approveChecklistRun",
     {
       "callableTrigger": {},
@@ -40,6 +52,18 @@ exports[`Functions export surface > keeps the name, trigger and options of every
   ],
   [
     "approveWorkedTime",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
+    "askCleanerPayChange",
     {
       "callableTrigger": {},
       "labels": {},

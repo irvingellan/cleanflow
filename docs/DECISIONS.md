@@ -1314,3 +1314,20 @@ notifications: the app never sends it.
 **Consequences.** The 07:00 summary counts only today's reminders, because the app
 sends tomorrow's an hour later. A changed time asks for a new confirmation. The
 19:00 reminder counts what is still unconfirmed.
+
+## DEC-063 — A cleaner is asked before the agreed pay changes
+
+Date: 2026-12-28
+
+**Context.** The manager can change the pay of a job after a cleaner accepted it.
+The agreed amount stays, and until now the only way to change it was an adjustment
+the cleaner found out about later. The manager wants the app to ask first.
+
+**Decision.** From the job, the manager asks the cleaner to accept the new fixed
+amount. The cleaner answers in the app. Only accepting changes the pay, and the
+history says that the cleaner accepted.
+
+**Consequences.** While there is no answer, or with a no, the agreed amount is what
+is paid. A new question, taking it back or a direct adjustment closes the pending
+one. Hourly pay and paid cleaners are out. The direct adjustment stays for whoever
+does not use the app.

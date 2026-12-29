@@ -303,3 +303,15 @@ describe("cleaner agenda projection", () => {
     expect(sameEntry(entries.get("ana"), { ...entries.get("ana"), checklistStarted: false })).toBe(false);
   });
 });
+
+it("projects only pending unpaid proposal amounts", () => {
+  const fields = { proposalId: "q", amountCents: 8000, fromCents: 6000 };
+  const project = extra => computeAgendaEntries({ organizationId: "org", jobId: "j", job: job(extra), now,
+    assignments: [{ cleanerId: "ana", isActive: true, payProposal: { ...fields, state: "PENDING", byUid: "private" } }] }).get("ana");
+  expect(project({}).payProposal).toEqual(fields);
+  expect(project({ operationalStatus: "OFFERED" }).payProposal).toBeUndefined();
+  for (const marker of [{ payoutId: "p" }, { payoutPaidAt: {} }, { payoutIdsByCleaner: { ana: "p" } }]) {
+    expect(project(marker).payProposal).toBeUndefined();
+    expect(sameEntry(project({}), project(marker))).toBe(false);
+  }
+});

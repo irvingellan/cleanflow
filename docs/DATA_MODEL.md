@@ -627,3 +627,19 @@ accepted it. It uses two Inbox types:
   It opens the schedule (`SCHEDULE`).
 - `CLEANERS_REMINDED`, for the manager: `reached`, `notReached` and up to five
   names of who has no phone notification. It opens the dashboard.
+
+## Pay questions
+
+When the manager wants to change a fixed amount a cleaner already accepted, the
+app asks the cleaner first (DEC-063). The active assignment keeps the latest
+question in `payProposal`, written only by the server:
+
+- `proposalId`, `amountCents` (new), `fromCents` (agreed), `byUid`, `askedAt`;
+- `state`: `PENDING`, `ACCEPTED` or `DECLINED`, and `answeredAt` with the answer.
+
+The cleaner's agenda entry carries the ID and both amounts only while the
+question is pending and the cleaner is unpaid. Accepting writes `payAdjustment`
+and a `PAY_ADJUSTMENT` correction with `acceptedByCleaner: true`.
+
+It uses three Inbox types: `PAY_QUESTION` for the cleaner, `PAY_ACCEPTED` and
+`PAY_DECLINED` for the manager. No notice or phone notification carries an amount.

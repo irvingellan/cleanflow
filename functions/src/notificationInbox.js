@@ -111,7 +111,7 @@ function projectAuthorizedTarget(organization, event, identity, job, offer, { fo
     return { destination: { kind: "OFFER", jobId: event.jobId }, serviceLabel: safeServiceLabel(job) };
   }
   if (!rosterIncludesCleaner) return null;
-  if (forPush && (job.operationalStatus === "COMPLETED" || !currentCleanerPushEvent(job, event))) return null;
+  if (forPush && event.type !== cleanerTypes.payQuestion && (job.operationalStatus === "COMPLETED" || !currentCleanerPushEvent(job, event))) return null;
   return { destination: { kind: "JOB", jobId: event.jobId }, serviceLabel: safeServiceLabel(job) };
 }
 
@@ -143,6 +143,17 @@ async function authorizedTarget(transaction, organization, event, identity, opti
   const offer = offerRef ? (await transaction.get(offerRef)).data() : null;
   const target = projectAuthorizedTarget(organization, event, normalized, job, offer, options);
   if (!target || !options.forPush) return target;
+  if (event.type === cleanerTypes.payQuestion) {
+    if (!validInboxSegment(event.proposalId) || !["ASSIGNED", "IN_PROGRESS", "COMPLETED"].includes(job.operationalStatus)) return null;
+    const active = await transaction.get(jobRef.collection("assignments").where("isActive", "==", true));
+    const own = active.docs.filter(doc => doc.data().cleanerId === identity.cleanerId);
+    if (own.length !== 1) return null;
+    const assignment = own[0].data();
+    if (!assignment.isActive || (assignment.organizationId != null && assignment.organizationId !== organization.id)
+      || (assignment.jobId != null && assignment.jobId !== event.jobId)) return null;
+    const proposal = assignment.payProposal;
+    return proposal?.state === "PENDING" && proposal.proposalId === event.proposalId ? target : null;
+  }
   if (event.type === cleanerTypes.rescheduled && job.operationalStatus === "ASSIGNED") {
     const decision = currentScheduleConfirmation(job, identity.cleanerId, event.scheduleRevision);
     if (!decision) return target;

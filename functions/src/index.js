@@ -116,6 +116,7 @@ export const setJobCleanerSpots = onCall({ region: "us-central1" }, lazyHandler(
 export const updateJobPricing = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "updateJobPricing"));
 export const correctJobPrices = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "correctJobPrices"));
 export const adjustCleanerPay = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "adjustCleanerPay"));
+export const askCleanerPayChange = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "askCleanerPayChange"));
 
 export const assignCleanerDirectly = onCall(
   { region: "us-central1" },
@@ -336,6 +337,7 @@ export const respondToMyReschedule = onCall(
 );
 
 export const confirmMyVisit = onCall({ region: "us-central1" }, lazyHandler(cleanerHub, "confirmMyVisit"));
+export const answerMyPayProposal = onCall({ region: "us-central1" }, lazyHandler(cleanerHub, "answerMyPayProposal"));
 
 export const listMyUnavailability = onCall({ region: "us-central1" }, lazyHandler(unavailability, "listMyUnavailability"));
 export const setMyUnavailability = onCall({ region: "us-central1" }, lazyHandler(unavailability, "setMyUnavailability"));
