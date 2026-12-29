@@ -108,6 +108,9 @@ export function JobAssignmentRoster({
   };
   // Whoever just left does not come back for a moment while the team is read again.
   const team = activeAssignments.filter(({ cleanerId }) => cleanerId !== removedCleaner?.id);
+  // Everybody on the job is already listed then, so the list stays in place.
+  const isTeamListed = assignedCleanerIds.every((id) => team.some(({ cleanerId }) => cleanerId === id));
+  const isReadingTeam = isLoadingAssignments && !(isTeamListed && (removedCleaner || team.length > 0));
 
   return (
     <>
@@ -187,20 +190,20 @@ export function JobAssignmentRoster({
             </form>
           )}
 
-          {isLoadingAssignments && (
+          {isReadingTeam && (
             <StateCard message={translate("jobs.rosterLoading")} status="status" />
           )}
-          {!isLoadingAssignments && hasAssignmentsError && (
+          {!isReadingTeam && hasAssignmentsError && (
             <LoadError message={translate("jobs.rosterError")} onRetry={onRetryTeam} />
           )}
           {removedCleaner && !isDirectAssignmentOpen && (
             <RemovedCleaner key={removedCleaner.id} name={removedCleaner.name} nextStep={stepAfterRemoval} translate={translate} />
           )}
-          {!isLoadingAssignments && !hasAssignmentsError && team.length === 0 && !removedCleaner
+          {!isReadingTeam && !hasAssignmentsError && team.length === 0 && !removedCleaner
             && !(isDirectAssignmentOpen && directCleanerId) && (
             <StateCard message={translate("jobs.noAssignedCleaners")} />
           )}
-          {!isLoadingAssignments && !hasAssignmentsError && team.length > 0 && (
+          {!isReadingTeam && !hasAssignmentsError && team.length > 0 && (
             <div className="assignment-roster__list">
               {team.map((assignment) => {
                 const assignmentCleanerName = currentCleanerName(

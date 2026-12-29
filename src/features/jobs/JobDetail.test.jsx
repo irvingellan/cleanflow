@@ -210,16 +210,18 @@ describe("taking a cleaner off a service to offer it to another", () => {
   const question = () => screen.queryByRole("group", { name: "Remove Ana Demo from this job?" });
 
   /** The page as the controller feeds it: the removal answers with the new state of the job. */
-  function Page({ after = {}, onRemoved = () => {}, ...callbacks }) {
+  function Page({ team = [ana], after = {}, onRemoved = () => {}, ...callbacks }) {
     const [isRemoved, setIsRemoved] = useState(false);
     const onRemoveAssignment = async (assignmentId) => { await onRemoved(assignmentId); setIsRemoved(true); };
     return isRemoved
       ? jobDetail(after.status || "UNASSIGNED", { ...job, assignedCleanerIds: [], offers: [interest("c1", closed)], ...after.job },
-        { ...callbacks, onRemoveAssignment }, { knownCleaners, assignments: [{ ...ana, isActive: false, removedAt: savedAt }] })
-      : jobDetail("ASSIGNED", { ...job, offers: [interest("c1")] }, { ...callbacks, onRemoveAssignment }, { knownCleaners, assignments: [ana] });
+        { ...callbacks, onRemoveAssignment },
+        { knownCleaners, assignments: [{ ...ana, isActive: false, removedAt: savedAt }], ...after.detail })
+      : jobDetail("ASSIGNED", { ...job, assignedCleanerIds: team.map(({ cleanerId }) => cleanerId), offers: [interest("c1")] },
+        { ...callbacks, onRemoveAssignment }, { knownCleaners, assignments: team });
   }
   const remove = () => {
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);
     fireEvent.click(within(question()).getByRole("button", { name: "Remove from job" }));
   };
 
@@ -246,6 +248,19 @@ describe("taking a cleaner off a service to offer it to another", () => {
     fireEvent.click(within(message.parentElement).getByRole("button", { name: "Offer to cleaners" }));
     expect(onOfferToCleaners).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: /Confirm interested cleaner/ })).toBeNull();
+  });
+
+  it("keeps the rest of the team in place while it is read again", async () => {
+    const team = [ana, { id: "a2", cleanerId: "c2", isActive: true }];
+    renderExpanded(<Page team={team} after={{
+      status: "ASSIGNED", job: { requiredCleanerCount: 2, assignedCleanerIds: ["c2"] },
+      detail: { assignments: team, isLoadingAssignments: true },
+    }} />);
+    remove();
+    expect(await screen.findByText("Ana Demo is no longer on this job.")).toBeVisible();
+    expect(screen.queryByText("Loading assigned cleaners…")).toBeNull();
+    const list = [...document.querySelectorAll(".assignment-roster__item strong")].map(({ textContent }) => textContent);
+    expect(list).toEqual(["Bia Demo"]);
   });
 
   it("leads to whoever else is interested", async () => {
