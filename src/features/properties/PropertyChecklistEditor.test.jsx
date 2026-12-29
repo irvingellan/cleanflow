@@ -91,6 +91,6 @@ describe("FB01 shared access", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save access" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ shared: true, door: "internal-1234" })));
     rerender(<TranslationProvider><PropertyCleanerAccess property={{ id: "p", cleanerAccess: { shared: true, door: "example" } }} onSave={onSave} /></TranslationProvider>);
-    await waitFor(() => expect(screen.getByText(/On: the cleaner assigned to a job here/)).toBeVisible());
+    await waitFor(() => expect(screen.getByText(/^On: the cleaner/)).toBeVisible());
   });
 });
