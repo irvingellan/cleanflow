@@ -32,6 +32,7 @@ import { isAssignmentAwareJob, isSameJobRecord } from "./jobCompatibility.js";
 import {
   assignCleanerToJob,
   getJobById,
+  getServerJobById,
   subscribeToJob,
   startAssignedJob,
   updateJobPrices,
@@ -232,17 +233,22 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
     }
   }
 
+  /**
+   * While the Job is watched, `getJobById` answers with the copy the watch already has, from before
+   * the save. By the time the team is read, that copy would replace the one the watch delivered.
+   */
   async function refreshWorkedTime() {
     if (!selectedJob) return;
     const jobId = selectedJob.id;
     const epoch = selectedJobEpochRef.current;
+    const seen = latestServerJobRef.current;
     const [latest, assignments] = await Promise.all([
-      getJobById(jobId, { serverOnly: true }),
+      getServerJobById(jobId),
       loadDetailOperation("assignments", () => getJobAssignments(jobId)),
     ]);
     if (selectedJobIdRef.current !== jobId || selectedJobEpochRef.current !== epoch) return;
     if (!latest) throw new Error("Job not found.");
-    updateSelectedJob(latest);
+    updateSelectedJob(latestServerJobRef.current === seen ? latest : latestServerJobRef.current);
     setDetailData(current => ({ ...current, assignments, isLoadingAssignments: false, hasAssignmentsError: false }));
   }
 
