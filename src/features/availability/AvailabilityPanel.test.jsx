@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AvailabilityPanel } from "./AvailabilityPanel.jsx";
@@ -57,7 +57,7 @@ describe("availability panel", () => {
     expect(screen.getByText("Esta cleaner já tem 1 serviço nestas datas. Abra o serviço para tirar a cleaner e oferecer a outra.")).toBeVisible();
     await userEvent.click(button("Salvar período"));
     expect(service.set).toHaveBeenCalledExactlyOnceWith({ startDate: period.startDate, endDate: "2026-11-22" });
-    expect(await screen.findByText("Período adicionado.")).toHaveFocus();
+    await waitFor(() => expect(screen.getByText("Período adicionado.")).toHaveFocus());
     expect(screen.getByText("Esta cleaner já tem 1 serviço nestas datas. Abra o serviço para tirar a cleaner e oferecer a outra.")).toBeVisible();
     expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(button(/· Casa/));
