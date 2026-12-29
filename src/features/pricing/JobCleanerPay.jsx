@@ -13,7 +13,7 @@ import "./cleanerPay.css";
 
 const adjustableStatuses = ["ASSIGNED", "IN_PROGRESS", "COMPLETED"];
 
-function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, language, onRefresh }) {
+function CleanerPayRow({ job, assignment, pay, accepted, differs, name, t, translate, language, onRefresh }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -22,11 +22,10 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
   const canAdjust = !pay.unverified && !pay.needsHours && !paid && !job.archivedAt && adjustableStatuses.includes(job.operationalStatus);
   const terms = ({ mode, cents }) => (mode === "HOURLY" ? pricingMessage(language, "perHour", { value: money(cents) }) : money(cents));
   // A manual adjustment already decides this cleaner's amount, and a paid amount is history.
-  const showDiffers = differs && !paid && !job.archivedAt && pay.adjustedCents === null;
+  const showDiffers = differs && !paid && !job.archivedAt && (pay.adjustedCents === null || accepted);
   // The agreed amount only changes if the cleaner says yes. A question stays open until it is answered or cancelled.
   const question = assignment.payProposal;
   const isWaiting = question?.state === "PENDING" && !paid && !job.archivedAt;
-  const isAccepted = question?.state === "ACCEPTED" && question.amountCents === pay.adjustedCents;
   const isDeclined = showDiffers && question?.state === "DECLINED" && question.amountCents === differs.current.cents;
   const canAsk = showDiffers && canAdjust && ![differs.agreed.mode, differs.current.mode].includes("HOURLY")
     && !isDeclined && !(isWaiting && question.amountCents === differs.current.cents);
@@ -87,7 +86,7 @@ function CleanerPayRow({ job, assignment, pay, differs, name, t, translate, lang
         {!pay.needsHours && !pay.unverified && <strong>{pay.cents === null ? t.unknown : money(pay.cents)}</strong>}
         {paid && <span className="cleaner-pay__chip" data-tone="success">{t.paid}</span>}
         {!paid && pay.cents !== null && pay.adjustedCents !== null
-          && <span className="cleaner-pay__chip" data-tone="info">{isAccepted ? t.agreed : t.adjusted}</span>}
+          && <span className="cleaner-pay__chip" data-tone="info">{accepted ? t.agreed : t.adjusted}</span>}
       </div>
       {(showDiffers || isWaiting) && (
         <div className="cleaner-pay__notice">
@@ -156,8 +155,8 @@ export function JobCleanerPay({ job, assignments, roster, offers, names, languag
       <h3 id="cleaner-pay-title">{t.title}</h3>
       {loading && !rows.length ? <p role="status">{t.loading}</p> : failed ? <LoadError message={t.unavailable} onRetry={onRetry} /> : (
         <ul className="cleaner-pay__list">
-          {rows.map(({ index, assignment, pay, differs }) => (
-            <CleanerPayRow key={assignment.id} job={job} assignment={assignment} pay={pay} differs={differs} name={names[index]} t={t}
+          {rows.map(({ index, assignment, pay, accepted, differs }) => (
+            <CleanerPayRow key={assignment.id} job={job} assignment={assignment} pay={pay} accepted={accepted} differs={differs} name={names[index]} t={t}
               translate={translate} language={language} onRefresh={onRefresh} />
           ))}
         </ul>

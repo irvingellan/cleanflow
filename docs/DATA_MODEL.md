@@ -639,7 +639,8 @@ question in `payProposal`, written only by the server:
 
 The cleaner's agenda entry carries the ID and both amounts only while the
 question is pending and the cleaner is unpaid. Accepting writes `payAdjustment`
-and a `PAY_ADJUSTMENT` correction with `acceptedByCleaner: true`.
+and a `PAY_ADJUSTMENT` correction, both with `acceptedByCleaner: true`. From then
+on that is the agreed amount, and the manager can ask again if the job pays another.
 
 It uses three Inbox types: `PAY_QUESTION` for the cleaner, `PAY_ACCEPTED` and
 `PAY_DECLINED` for the manager. No notice or phone notification carries an amount.

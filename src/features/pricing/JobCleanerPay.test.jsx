@@ -76,11 +76,29 @@ describe("the question to a cleaner whose agreed pay would change", () => {
     expect(await screen.findByText("Question sent.")).toBeVisible();
     show({ paySnapshot, payProposal: { state: "PENDING", proposalId: "q", amountCents: 5000 } });
     expect(screen.getByText("Question sent.")).toBeVisible();
-    show({ paySnapshot, payProposal: { state: "ACCEPTED", proposalId: "q", amountCents: 5000 }, payAdjustment: { amountCents: 5000 } });
+    show({ paySnapshot, payProposal: { state: "ACCEPTED", proposalId: "q", amountCents: 5000 }, payAdjustment: { amountCents: 5000, acceptedByCleaner: true } });
     expect(row("Example One").getByText("Accepted")).toBeVisible();
     expect(screen.queryByText("Question sent.")).not.toBeInTheDocument();
     show({ paySnapshot, payProposal: { state: "ACCEPTED", proposalId: "q", amountCents: 5000 }, payAdjustment: { amountCents: 6000 } });
     expect(row("Example One").getByText("Adjusted")).toBeVisible();
+  });
+
+  it("starts from the amount she accepted when the job pays another one later", () => {
+    const accepted = { paySnapshot: { offeredCompensation: 125 }, payAdjustment: { amountCents: 7000, acceptedByCleaner: true } };
+    const { row, show } = setup({ first: accepted });
+    const keepsHerYes = () => expect(row("Example One").getByText("Accepted")).toBeVisible();
+    expect(row("Example One").getByText(/^Agreed: \$70\.00\. The job now pays \$50\.00\./)).toBeVisible();
+    expect(askButton()).toBeEnabled();
+    keepsHerYes();
+    show({ ...accepted, payProposal: { state: "PENDING", proposalId: "q", amountCents: 5000 } });
+    expect(screen.getByText("Waiting for Example One's answer: $50.00")).toBeVisible();
+    keepsHerYes();
+    show({ ...accepted, payProposal: { state: "DECLINED", proposalId: "q", amountCents: 5000 } });
+    expect(screen.getByText("Example One did not accept $50.00.")).toBeVisible();
+    keepsHerYes();
+    cleanup();
+    setup({ first: accepted, job: { cleanerPayout: 140 } });
+    expect(screen.queryByText(/Agreed:/)).not.toBeInTheDocument();
   });
 
   it("is read again when the manager comes back to the app, only while it waits", () => {

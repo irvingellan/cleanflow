@@ -76,7 +76,7 @@ export function applyPayAdjustment(transaction, context, amountCents, byUid, not
   transaction.update(target.ref, {
     ...proposalChange,
     payAdjustment: amountCents === null ? FieldValue.delete()
-      : { amountCents, byUid, at: FieldValue.serverTimestamp() },
+      : { amountCents, byUid, at: FieldValue.serverTimestamp(), ...(acceptedByCleaner && { acceptedByCleaner }) },
   });
   const stillAdjusted = amountCents !== null
     || snapshot.docs.some(doc => doc.id !== assignmentId && adjustedPayCents(doc.data()) !== null);

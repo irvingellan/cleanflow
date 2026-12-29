@@ -89,7 +89,7 @@ it.each(["ACCEPTED", "DECLINED"])("records %s once", async decision => {
   expect(item.writes.at(-2).changes).toMatchObject({ eventType, proposalId: "previous", cleanerId: "first" });
   expect(item.writes.at(-1).changes).toMatchObject({ type: eventType, automaticOffer: { cleanerLabel: "Alex" } });
   if (accepted) {
-    expect(item.writes[0].changes.payAdjustment).toMatchObject({ amountCents: 9000, byUid: "manager" });
+    expect(item.writes[0].changes.payAdjustment).toMatchObject({ amountCents: 9000, byUid: "manager", acceptedByCleaner: true });
     expect(item.writes[1].changes).toEqual({ hasPayAdjustments: true });
     expect(item.writes[2].changes).toMatchObject({
       kind: "PAY_ADJUSTMENT", byUid: "manager", reason: "Accepted by the cleaner", acceptedByCleaner: true,

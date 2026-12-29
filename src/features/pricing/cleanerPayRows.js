@@ -33,8 +33,11 @@ export function cleanerPayRows({ job, assignments, roster, offers = [] }) {
       job, offerId, cleanerId, assignment,
       belongs: (offer) => offer?.cleanerId === cleanerId && (offer.jobId == null || offer.jobId === job.id),
     });
-    return [{ index, assignment, pay: cleanerPayAmount({ job, assignment, terms }),
-      differs: agreedPayDiffers({ job, cleanerId, terms }) }];
+    const pay = cleanerPayAmount({ job, assignment, terms });
+    // The amount this cleaner accepted later is the agreed one now.
+    const accepted = pay.adjustedCents !== null && assignment.payAdjustment.acceptedByCleaner === true;
+    const agreed = accepted && !pay.unverified ? { offeredCompensation: pay.adjustedCents / 100 } : terms;
+    return [{ index, assignment, pay, accepted, differs: agreedPayDiffers({ job, cleanerId, terms: agreed }) }];
   });
 }
 
