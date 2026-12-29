@@ -58,8 +58,9 @@ describe("the words of the app", () => {
     const isForOthers = ([key]) => /^(?:clientPortal|clientReport|devCenter|loadDiagnostics|platform)\./.test(key);
     const service = /\bservices?\b(?! types?\b| worker\b)/i;
     // Beside a feature, its texts are an "en" block or [Portuguese, English, Spanish] in a row.
+    // The invoice (statementDocument.js) is what the client reads.
     const features = Object.entries(sources)
-      .filter(([path]) => !/\.test\.|\/messages\/|dev-center/.test(path))
+      .filter(([path]) => !/\.test\.|\/messages\/|dev-center|statementDocument/.test(path))
       .flatMap(([path, code]) => [
         ...[...code.matchAll(/\n {2}en: \{(?:\n([\s\S]*?)\n {2}| (.*?) )\},?/g)]
           .flatMap(([, block, line]) => [...(block ?? line).matchAll(/([\w.]+)"?: "((?:[^"\\]|\\.)*)"/g)]),

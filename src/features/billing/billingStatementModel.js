@@ -87,6 +87,21 @@ export function hourlyAmountCents(rateCents, minutes) {
   return minutes === 0 ? null : calculateHourlyAmount(rateCents, minutes);
 }
 
+export const validFeeCents = (value) => Boolean(validCents(value));
+
+/**
+ * What the manager charges the client on top of a service, such as a house far dirtier than
+ * usual. Null when a stored charge has no usable amount, so no screen shows a wrong total.
+ */
+export function additionalFees(job) {
+  const stored = job?.billing?.additionalFees;
+  const fees = (Array.isArray(stored) ? stored : []).map((fee) => ({
+    ...(text(fee?.id) && { id: fee.id }), amountCents: validCents(fee?.amountCents), reason: text(fee?.reason),
+  }));
+  if (!fees.every(({ amountCents }) => validFeeCents(amountCents))) return null;
+  return { fees, feeCents: fees.reduce((sum, { amountCents }) => sum + amountCents, 0) };
+}
+
 /**
  * One statement line from a completed Job, its Property and its billing
  * fields. Returns { line } or { pending: reason } — a missing price or hours
@@ -120,23 +135,15 @@ export function statementLine({ job, property, policy = {} }) {
     if (baseCents === null) return { pending: "price_missing", ...base };
   }
 
-  const fees = [];
-  for (const fee of Array.isArray(billing.additionalFees) ? billing.additionalFees : []) {
-    const cents = validCents(fee?.amountCents);
-    const reason = text(fee?.reason);
-    if (cents === null || cents === 0) return { pending: "fee_invalid", ...base };
-    if (!reason) return { pending: "fee_reason_missing", ...base };
-    fees.push({ amountCents: cents, reason });
-  }
-  const feeCents = fees.reduce((sum, fee) => sum + fee.amountCents, 0);
+  const extra = additionalFees(job);
+  if (!extra) return { pending: "fee_invalid", ...base };
   return {
     line: {
       ...base,
       ...(mode === PRICING_HOURLY ? { minutes, rateCents } : {}),
       baseCents,
-      fees,
-      feeCents,
-      totalCents: baseCents + feeCents,
+      ...extra,
+      totalCents: baseCents + extra.feeCents,
     },
   };
 }
@@ -146,8 +153,8 @@ export function statementLine({ job, property, policy = {} }) {
  * Only completed, non-archived, real Jobs of this client are eligible. What
  * keeps a cleaning out is always said: `pending` misses an amount or has a
  * Property that is now under another client, `waiting` should be over by
- * `today` but was not completed. Jobs already on an issued statement are
- * listed as excluded so nothing is billed twice.
+ * `today` but was not completed, `upcoming` is still to happen. Jobs already on
+ * an issued statement are listed as excluded so nothing is billed twice.
  */
 export function buildStatementDraft({
   client, period, jobs, properties, billedJobIds = new Set(), policy = {}, today = period?.end,
@@ -161,6 +168,7 @@ export function buildStatementDraft({
   const pending = [];
   const excluded = [];
   const waiting = [];
+  const upcoming = [];
   for (const job of jobs || []) {
     if (job?.clientId !== client.id) continue;
     if (!validDate(job.scheduledDate) || job.scheduledDate < period.start || job.scheduledDate > period.end) continue;
@@ -169,8 +177,9 @@ export function buildStatementDraft({
     const property = propertyById.get(job.propertyId);
     if (job.operationalStatus !== "COMPLETED") {
       excluded.push({ jobId: job.id, reason: "not_completed" });
-      if (job.operationalStatus !== "CANCELLED" && job.scheduledDate <= today) {
-        waiting.push({ jobId: job.id, date: job.scheduledDate, propertyName: text(property?.name) || text(job.propertyName) });
+      if (job.operationalStatus !== "CANCELLED") {
+        (job.scheduledDate <= today ? waiting : upcoming)
+          .push({ jobId: job.id, date: job.scheduledDate, propertyName: text(property?.name) || text(job.propertyName) });
       }
       continue;
     }
@@ -188,6 +197,7 @@ export function buildStatementDraft({
   lines.sort(byDate);
   pending.sort(byDate);
   waiting.sort(byDate);
+  upcoming.sort(byDate);
   const withoutAddress = [...new Set(lines.filter((line) => !line.address).map((line) => line.propertyName))];
   const subtotalCents = lines.reduce((sum, line) => sum + line.baseCents, 0);
   const feeCents = lines.reduce((sum, line) => sum + line.feeCents, 0);
@@ -198,6 +208,7 @@ export function buildStatementDraft({
     lines,
     pending,
     waiting,
+    upcoming,
     excluded,
     withoutAddress,
     subtotalCents,

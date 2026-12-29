@@ -99,7 +99,7 @@ describe("ClientDetail upcoming services", () => {
         <ClientDetail client={{ id: "client-1", name: "Client One", active: true }} properties={[]} onBack={vi.fn()} onOpenStatement={onOpenStatement} />
       </TranslationProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Prepare statement" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prepare invoice" }));
     expect(onOpenStatement).toHaveBeenCalledOnce();
   });
 

@@ -2,7 +2,7 @@ import { hourlyAmountCents } from "../../../functions/src/hourlyAmount.js";
 import { normalizeDataProvenance } from "../../lib/dataProvenance.js";
 import { getAssignedCleanerIds, isAssignmentAwareJob } from "../jobs/jobCompatibility.js";
 
-import { billableJobMinutes, PRICING_HOURLY } from "../billing/billingStatementModel.js";
+import { additionalFees, billableJobMinutes, PRICING_HOURLY } from "../billing/billingStatementModel.js";
 import { payoutTimestamp, recordedShareCents } from "../payouts/payoutReceipt.js";
 import { payoutShares, payoutNeedsHoursReview } from "../payouts/payoutShares.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
@@ -97,7 +97,7 @@ function jobFingerprint(job) {
     job.propertyId, job.propertyName, job.schemaVersion, job.assignedCleanerId,
     job.assignedCleanerName, getAssignedCleanerIds(job),
     money(job.clientPrice), money(job.cleanerPayout), job.payoutId,
-    job.billing?.mode, job.billing?.hourlyRateCents, billableJobMinutes(job),
+    job.billing?.mode, job.billing?.hourlyRateCents, billableJobMinutes(job), additionalFees(job),
     job.pay?.mode, job.pay?.rateCents, job.pay?.perCleanerCents, sortedEntries(job.payoutIdsByCleaner),
     sortedEntries(job.payoutAgreementsByCleaner), sortedEntries(job.payoutApprovedWorkByCleaner),
     sortedEntries(job.payoutAdjustmentsByCleaner),
@@ -308,6 +308,10 @@ export function buildWeeklyClose({
         cents: hourlyAmountCents(rate.rateCents, billableJobMinutes(job)),
         state: rate.state === "ready" ? "valid" : "missing",
       };
+    }
+    const extra = additionalFees(job);
+    if (client.cents !== null) {
+      client = extra ? { ...client, cents: client.cents + extra.feeCents } : { cents: null, state: "invalid" };
     }
     const quotedShares = payoutShares(job);
     let evidence;

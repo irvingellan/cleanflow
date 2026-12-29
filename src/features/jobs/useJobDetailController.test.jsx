@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getChecklistCapability: vi.fn(),
   issueChecklistCapability: vi.fn(),
   getJobById: vi.fn(),
+  getServerJobById: vi.fn(),
   subscribeToJob: vi.fn(),
   subscribeToJobOffer: vi.fn(),
   rescheduleJob: vi.fn(),
@@ -70,6 +71,7 @@ vi.mock("./assignmentService.js", async (importOriginal) => ({
 vi.mock("./jobService.js", async (importOriginal) => ({
   ...(await importOriginal()),
   getJobById: mocks.getJobById,
+  getServerJobById: mocks.getServerJobById,
   subscribeToJob: mocks.subscribeToJob,
   archiveJob: mocks.archiveJob,
   restoreJob: mocks.restoreJob,
@@ -914,13 +916,52 @@ describe("useJobDetailController worked time readback", () => {
     const { result } = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated }));
     act(() => result.current.openJob(job));
     await waitFor(() => expect(result.current.detail.isLoadingAssignments).toBe(false));
-    mocks.getJobById.mockResolvedValue(updated);
+    mocks.getServerJobById.mockResolvedValue(updated);
     mocks.getJobAssignments.mockResolvedValue(assignments);
     await act(async () => result.current.detail.refreshWorkedTime());
-    expect(mocks.getJobById).toHaveBeenCalledWith(job.id, { serverOnly: true });
+    expect(mocks.getServerJobById).toHaveBeenCalledWith(job.id);
     expect(mocks.getJobAssignments).toHaveBeenCalledWith(job.id);
     expect(onJobUpdated).toHaveBeenCalledWith(updated);
     expect(result.current.job).toEqual(updated);
     expect(result.current.detail.assignments).toEqual(assignments);
+  });
+
+  it("never puts back the open Job from before the save", async () => {
+    const job = { id: "typed-hours-job", schemaVersion: 2, operationalStatus: "ASSIGNED" };
+    const completed = { ...job, operationalStatus: "COMPLETED", billing: { hours: { approved: true } } };
+    let deliver;
+    mocks.subscribeToJob.mockImplementation((id, onChange) => { deliver = onChange; return () => {}; });
+    const { result } = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated: vi.fn() }));
+    act(() => result.current.openJob(job));
+    await waitFor(() => expect(result.current.detail.isLoadingAssignments).toBe(false));
+    const team = deferred();
+    mocks.getJobAssignments.mockReturnValue(team.promise);
+    // While the Job is watched, the realtime client answers a read with the copy it already has.
+    mocks.getJobById.mockResolvedValue(job);
+    mocks.getServerJobById.mockResolvedValue(completed);
+    let refreshed;
+    act(() => { refreshed = result.current.detail.refreshWorkedTime(); });
+    act(() => deliver(completed));
+    await act(async () => { team.resolve([]); await refreshed; });
+    expect(result.current.job).toEqual(completed);
+  });
+
+  it("keeps a newer copy that arrived while the team was read", async () => {
+    const job = { id: "busy-job", schemaVersion: 2, operationalStatus: "ASSIGNED" };
+    const saved = { ...job, approvedAssignments: { first: "cleaner-1" } };
+    const newer = { ...saved, notes: "Changed on another device" };
+    let deliver;
+    mocks.subscribeToJob.mockImplementation((id, onChange) => { deliver = onChange; return () => {}; });
+    const { result } = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated: vi.fn() }));
+    act(() => result.current.openJob(job));
+    await waitFor(() => expect(result.current.detail.isLoadingAssignments).toBe(false));
+    const team = deferred();
+    mocks.getJobAssignments.mockReturnValue(team.promise);
+    mocks.getServerJobById.mockResolvedValue(saved);
+    let refreshed;
+    act(() => { refreshed = result.current.detail.refreshWorkedTime(); });
+    act(() => deliver(newer));
+    await act(async () => { team.resolve([]); await refreshed; });
+    expect(result.current.job).toEqual(newer);
   });
 });

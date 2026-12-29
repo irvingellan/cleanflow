@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getClientContact } from "../clients/clientService.js";
 import { getClientPeriodJobs } from "../jobs/jobService.js";
 import { getPropertyAddressesById } from "../properties/propertyService.js";
-import { loadClientStatement, readStatementCompany, saveStatementCompany } from "./clientStatementService.js";
+import { loadClientStatement } from "./clientStatementService.js";
+import { getStatementSettings } from "./statementRecords.js";
 
 vi.mock("../clients/clientService.js", () => ({ getClientContact: vi.fn() }));
 vi.mock("../jobs/jobService.js", () => ({ getClientPeriodJobs: vi.fn() }));
 vi.mock("../properties/propertyService.js", () => ({ getPropertyAddressesById: vi.fn() }));
+vi.mock("./statementRecords.js", () => ({ getStatementSettings: vi.fn() }));
 
 const period = { start: "2026-11-09", end: "2026-11-15" };
 const job = (overrides = {}) => ({
@@ -14,22 +16,25 @@ const job = (overrides = {}) => ({
   operationalStatus: "COMPLETED", dataProvenance: "REAL", clientPrice: 180, ...overrides,
 });
 
+const settings = { companyName: "Example Cleaning", howToPay: "Zelle", logo: null };
+
 beforeEach(() => {
   vi.resetAllMocks();
-  window.localStorage.clear();
-  getClientContact.mockResolvedValue({ name: "Client A", phone: "+1 619 555 0100", whatsapp: "", email: "" });
+  getStatementSettings.mockResolvedValue(settings);
+  getClientContact.mockResolvedValue({ name: "Client A", phone: "+1 619 555 0100", whatsapp: "", email: "", paymentWeekday: 2 });
   getClientPeriodJobs.mockResolvedValue([job(), job({ id: "job-2", propertyId: "lake" })]);
   getPropertyAddressesById.mockImplementation(async (ids) => ids.map((id) => ({ id, clientId: "client-a", name: `House ${id}`, address: "100 Example St" })));
 });
 
 describe("client statement reads", () => {
   it("reads only this client's jobs in the dates, and each house once", async () => {
-    const { draft, phone } = await loadClientStatement({ clientId: "client-a", clientName: "Old name" }, period);
+    const { draft, phone, ...rest } = await loadClientStatement({ clientId: "client-a", clientName: "Old name" }, period);
     expect(getClientPeriodJobs).toHaveBeenCalledExactlyOnceWith("client-a", period);
     expect(getPropertyAddressesById).toHaveBeenCalledExactlyOnceWith(["lake"]);
     expect(draft).toMatchObject({ clientName: "Client A", period, totalCents: 36000 });
     expect(draft.lines[0]).toMatchObject({ propertyName: "House lake", address: "100 Example St" });
     expect(phone).toBe("+1 619 555 0100");
+    expect(rest).toEqual({ settings, paymentWeekday: 2 });
   });
 
   it("prefers the client's WhatsApp number, and keeps the known name when the record has none", async () => {
@@ -61,13 +66,9 @@ describe("client statement reads", () => {
     getPropertyAddressesById.mockRejectedValue(new Error("unavailable"));
     await expect(loadClientStatement({ clientId: "client-a" }, period)).rejects.toThrow("unavailable");
   });
-});
 
-it("remembers the company's name on this device, even when the browser refuses to", () => {
-  expect(readStatementCompany()).toBe("");
-  saveStatementCompany("Example Cleaning");
-  expect(readStatementCompany()).toBe("Example Cleaning");
-  const refused = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
-  expect(() => saveStatementCompany("Other")).not.toThrow();
-  refused.mockRestore();
+  it("is never sent without the logo because it did not arrive", async () => {
+    getStatementSettings.mockRejectedValue(new Error("unavailable"));
+    await expect(loadClientStatement({ clientId: "client-a" }, period)).rejects.toThrow("unavailable");
+  });
 });

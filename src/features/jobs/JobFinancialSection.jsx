@@ -1,7 +1,8 @@
 import { JobDetailSection } from "./JobDetailSection.jsx";
 import { DetailItem } from "../../components/UiPrimitives.jsx";
 import { formatPrice } from "../../lib/presentation.js";
-
+import { AdditionalFees } from "../billing/AdditionalFees.jsx";
+import { additionalFees } from "../billing/billingStatementModel.js";
 import { resolveJobPricing } from "../pricing/pricingModel.js";
 import { formatPricingRate, pricingMessage } from "../pricing/pricingMessages.js";
 import { JobPriceFields } from "./JobPriceFields.jsx";
@@ -26,6 +27,7 @@ export function JobFinancialSection({
   setIsEditingPrices,
   setPriceSaveError,
   onCorrectPrice,
+  onRefresh,
   cleanerPay = null,
 }) {
   const { client, cleaner } = resolveJobPricing(job);
@@ -33,12 +35,16 @@ export function JobFinancialSection({
   const canEdit = canEditJobCleanerPay(job);
   const canCorrectPrice = Boolean(onCorrectPrice && paid);
   const editLabel = paid && canEdit ? "jobs.editCleanerPay" : "jobs.editPrices";
+  const fees = job.billing?.additionalFees ?? [];
+  const canChangeFees = Boolean(onRefresh) && !job.archivedAt && job.operationalStatus !== "CANCELLED";
   return (
     <JobDetailSection jobId={job.id} title={translate("jobs.section.financial")}>
     <section className="service-financial-summary" aria-label={translate("lifecycle.financialSnapshot")}>
       <h3>{translate("lifecycle.financialSnapshot")}</h3>
       <dl className="detail-list">
         <DetailItem label={translate("jobs.clientPrice")} value={formatPricingRate(client, language, translate)} />
+        {fees.length > 0 && <DetailItem label={translate("additionalFee.title")} value={additionalFees(job)
+          ? formatPrice(additionalFees(job).feeCents / 100, translate) : translate("additionalFee.unreadable")} />}
         <DetailItem label={cleaner.perCleaner ? pricingMessage(language, "teamAmount") : translate("jobs.cleanerPayout")} value={formatPricingRate(cleaner, language, translate)} />
         <DetailItem label={translate("jobs.grossMargin")} value={grossMargin === null
           ? translate("jobs.notSet") : formatPrice(grossMargin, translate)} />
@@ -81,6 +87,7 @@ export function JobFinancialSection({
         </form>
       )}
     </section>
+    {canChangeFees && <AdditionalFees key={`fees-${job.id}`} jobs={[{ id: job.id, name: "", fees }]} onChanged={onRefresh} translate={translate} />}
     {cleanerPay}
 
     </JobDetailSection>

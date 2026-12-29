@@ -54,6 +54,11 @@ describe("statement lines", () => {
     expect(line).toMatchObject({ address: "100 Example St", mode: "FIXED", baseCents: 18000, feeCents: 5000, totalCents: 23000 });
   });
 
+  it("does not ask for a reason: the charge has its own name on the invoice", () => {
+    const { line } = statementLine({ job: job({ billing: { additionalFees: [{ amountCents: 5000 }] } }), property: house });
+    expect(line).toMatchObject({ fees: [{ amountCents: 5000, reason: "" }], totalCents: 23000 });
+  });
+
   it("bills an hourly cleaning from approved hours and the rate recorded on the job", () => {
     const { line } = statementLine({
       job: job({ propertyId: "property-2", clientPrice: undefined, billing: { mode: "HOURLY", hourlyRateCents: 4500, hours: { approved: true, start: "11:00", end: "15:30" } } }),
@@ -67,10 +72,9 @@ describe("statement lines", () => {
     expect(statementLine({ job: job({ billing: { mode: "HOURLY" } }), property: { ...house, defaultHourlyRate: 45 } }).pending).toBe("hourly_rate_missing");
     expect(statementLine({ job: job({ billing: { mode: "HOURLY", hourlyRateCents: 4500, hours: { start: "11:00", end: "12:00" } } }), property: cabin }).pending)
       .toBe("hours_not_approved");
-    expect(statementLine({ job: job({ billing: { additionalFees: [{ amountCents: 5000 }] } }), property: house }).pending)
-      .toBe("fee_reason_missing");
-    expect(statementLine({ job: job({ billing: { additionalFees: [{ amountCents: -5, reason: "x" }] } }), property: house }).pending)
-      .toBe("fee_invalid");
+    for (const additionalFees of [[{ amountCents: -5, reason: "x" }], [{ amountCents: 0 }], [{ reason: "x" }], [null]]) {
+      expect(statementLine({ job: job({ billing: { additionalFees } }), property: house }).pending).toBe("fee_invalid");
+    }
   });
 });
 
@@ -102,6 +106,8 @@ describe("statement draft", () => {
       { jobId: "forgotten", date: "2026-11-11", propertyName: "Lake House" },
       { jobId: "today", date: "2026-11-12", propertyName: "Lake House" },
     ]);
+    // An invoice sent before the period ends says what the next one still has to charge.
+    expect(draft.upcoming).toEqual([{ jobId: "later", date: "2026-11-13", propertyName: "Lake House" }]);
   });
 
   it("leaves demonstration records out, as the Weekly close does", () => {
@@ -122,6 +128,10 @@ describe("statement draft", () => {
       job({ ...team, id: "no-hours", propertyId: "property-2", clientPrice: undefined, billing: { mode: "HOURLY", hourlyRateCents: 4500 } }),
       job({ ...team, id: "no-price", clientPrice: undefined }),
       job({ ...team, id: "broken-price", clientPrice: "180" }),
+      job({ ...team, id: "extra", billing: { additionalFees: [{ amountCents: 5000 }, { amountCents: 1550, reason: "Carpet stains" }] } }),
+      job({ ...team, id: "hourly-extra", propertyId: "property-2", clientPrice: undefined,
+        billing: { mode: "HOURLY", hourlyRateCents: 4500, hours: approved, additionalFees: [{ amountCents: 4000 }] } }),
+      job({ ...team, id: "broken-extra", billing: { additionalFees: [{ amountCents: "50" }] } }),
       job({ ...team, id: "archived", archivedAt: "2026-11-11" }),
       job({ ...team, id: "sample", dataProvenance: "DEMO" }),
     ];

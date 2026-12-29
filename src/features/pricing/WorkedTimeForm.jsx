@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { leaveOnScroll } from "../../components/leaveOnScroll.js";
 import { formatPrice } from "../../lib/presentation.js";
 import { workedTimeMessages } from "./workedTimeMessages.js";
 import { clockDuration, endsNextDay, formatClockRange } from "./workClock.js";
@@ -105,9 +106,9 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
     {detail}
     {canEdit && <form onSubmit={submit} className="worked-time-form">
       {manager ? <div className="worked-time-form__fields">
-        <label>{t.hours}<input type="number" inputMode="numeric" min="0" max="24" step="1"
+        <label>{t.hours}<input type="number" inputMode="numeric" min="0" max="24" step="1" onWheel={leaveOnScroll}
           value={value.hours} onChange={change("hours")} disabled={saving || confirming} /></label>
-        <label>{t.minutes}<input type="number" inputMode="numeric" min="0" max="59" step="1"
+        <label>{t.minutes}<input type="number" inputMode="numeric" min="0" max="59" step="1" onWheel={leaveOnScroll}
           value={value.minutes} onChange={change("minutes")} disabled={saving || confirming} /></label>
       </div> : <div className="worked-time-form__fields">
         <label>{t.startedAt}<input type="time" step="60" value={value.start} onChange={change("start")} disabled={saving || confirming} /></label>

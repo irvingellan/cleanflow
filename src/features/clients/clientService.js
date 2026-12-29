@@ -50,7 +50,7 @@ export async function getClientSummariesById(ids) {
   });
 }
 
-/** Name and contact of one client, for sending a report from the manager's own apps. */
+/** Name, contact and payment day of one client, for what the manager sends from their own apps. */
 export async function getClientContact(clientId) {
   if (typeof clientId !== "string" || !clientId) return null;
   const snapshot = await withReadDeadline(getServerDoc(
@@ -59,7 +59,11 @@ export async function getClientContact(clientId) {
   if (!snapshot.exists()) return null;
   const data = snapshot.data();
   const text = (value) => (typeof value === "string" ? value.trim() : "");
-  return { name: text(data.name), email: text(data.email), phone: text(data.phone), whatsapp: text(data.whatsapp) };
+  const { paymentWeekday } = data; // 0 is Sunday
+  return {
+    name: text(data.name), email: text(data.email), phone: text(data.phone), whatsapp: text(data.whatsapp),
+    paymentWeekday: Number.isInteger(paymentWeekday) && paymentWeekday >= 0 && paymentWeekday <= 6 ? paymentWeekday : null,
+  };
 }
 
 export async function getActiveClients() {

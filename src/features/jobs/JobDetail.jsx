@@ -1177,6 +1177,7 @@ export function JobDetail({
         setIsEditingPrices={setIsEditingPrices}
         setPriceSaveError={setPriceSaveError}
         onCorrectPrice={onCorrectPrice}
+        onRefresh={onRefreshWorkedTime}
         cleanerPay={onRefreshWorkedTime && isAssignmentAware && (
           <JobCleanerPay key={job.id} job={job} assignments={activeAssignments} roster={summaryCleanerIds} offers={offers}
             names={summaryCleanerNames} language={language} translate={translate}
