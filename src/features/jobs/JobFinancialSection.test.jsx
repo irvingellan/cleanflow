@@ -105,15 +105,19 @@ describe("Job financial section", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Add extra charge" })).toHaveFocus());
   });
 
-  it("shows the extra charge beside the price, and says it was saved when only the reading failed", async () => {
+  it("shows the extra charge beside the price, and offers to read the job again when only that failed", async () => {
     removeAdditionalFee.mockResolvedValue();
+    const onRefresh = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue();
     show({ clientPrice: 180, cleanerPayout: 90, billing: { additionalFees: [
       { id: "fee-1", amountCents: 4000, reason: "Extra dirty" }, { id: "fee-2", amountCents: 1550, reason: "" }] } },
-    undefined, vi.fn().mockRejectedValue(new Error("offline")));
+    undefined, onRefresh);
     const summary = screen.getByRole("region", { name: "Financial snapshot" });
     expect(within(summary).getByText("Extra charge").nextSibling).toHaveTextContent("$55.50");
     fireEvent.click(screen.getByRole("button", { name: "Remove · Extra dirty · $40.00" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Saved, but this screen could not be updated.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to refresh. This is the last information loaded.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(onRefresh).toHaveBeenCalledTimes(2);
     expect(removeAdditionalFee).toHaveBeenCalledExactlyOnceWith("example-job", "fee-1");
   });
 

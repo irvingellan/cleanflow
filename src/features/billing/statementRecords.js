@@ -60,11 +60,11 @@ async function changeFees(jobId, change) {
   }));
 }
 
-/** `id` is made once per form, so pressing the button again never charges twice. */
+/** `id` is made once per form, so pressing the button again never charges twice: the last amount typed stays. */
 export async function addAdditionalFee(jobId, { id, amountCents, reason }) {
   if (!id || !validFeeCents(amountCents)) throw new RangeError("An additional fee needs an amount above zero.");
   const fee = { id, amountCents, reason: text(reason), addedAt: new Date().toISOString(), addedByUid: managerUid() };
-  await changeFees(jobId, (fees) => (fees.some((other) => other?.id === id) ? fees : [...fees, fee]));
+  await changeFees(jobId, (fees) => [...fees.filter((other) => other?.id !== id), fee]);
 }
 
 export async function removeAdditionalFee(jobId, feeId) {

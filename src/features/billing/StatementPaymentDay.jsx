@@ -5,6 +5,7 @@ const locales = { en: "en-US", pt: "pt-BR", es: "es-ES" };
 const mondayFirst = [1, 2, 3, 4, 5, 6, 0];
 const aSunday = Date.UTC(2026, 0, 4);
 const dayMilliseconds = 86_400_000;
+const inAWeek = (today) => new Date(Date.parse(`${today}T00:00:00Z`) + 7 * dayMilliseconds).toISOString().slice(0, 10);
 
 function weekdayName(weekday, language) {
   const name = new Intl.DateTimeFormat(locales[language] ?? locales.en, { weekday: "long", timeZone: "UTC" })
@@ -15,20 +16,32 @@ function weekdayName(weekday, language) {
 /**
  * When this client pays: a day of the week, kept with the client for the next invoices, or one date
  * for this invoice only. `due` is `{ weekday }` or `{ date }`, and `dueOn` the date the sheet shows.
+ * A date still being typed stays here: the sheet always has the last good one.
  */
-export function StatementPaymentDay({ clientId, due, dueOn, onDue, language, translate }) {
-  const [isKept, setIsKept] = useState(true);
+export function StatementPaymentDay({ clientId, due, dueOn, today, onDue, language, translate }) {
+  const [keeping, setKeeping] = useState("kept");
+  const [typed, setTyped] = useState(due.date ?? "");
   const saving = useRef(Promise.resolve());
+  const latest = useRef(0);
   const isOnce = due.date !== undefined;
+  const isDueDate = (date) => date.length === today.length && date >= today;
+
+  function type(date) {
+    setTyped(date);
+    if (isDueDate(date)) onDue({ date });
+  }
 
   function choose(value) {
-    setIsKept(true);
-    if (value === "once") return onDue({ date: dueOn });
+    if (value === "once") return type(dueOn || inAWeek(today));
     const weekday = value === "" ? null : Number(value);
+    const choice = latest.current + 1;
+    latest.current = choice;
+    const answer = (outcome) => () => { if (choice === latest.current) setKeeping(outcome); };
+    setKeeping("keeping");
     onDue({ weekday });
     // One after the other, so the last day chosen is the one that stays.
     saving.current = saving.current.then(() => saveClientPaymentWeekday(clientId, weekday))
-      .then(() => setIsKept(true), () => setIsKept(false));
+      .then(answer("kept"), answer("notKept"));
     return undefined;
   }
 
@@ -43,11 +56,13 @@ export function StatementPaymentDay({ clientId, due, dueOn, onDue, language, tra
       </label>
       {isOnce && (
         <label>{translate("clientStatement.paymentDay.date")}
-          <input type="date" value={due.date} onChange={(event) => onDue({ date: event.target.value })} />
+          <input type="date" min={today} value={typed} onChange={(event) => type(event.target.value)} />
         </label>
       )}
-      {!isKept && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.notKept")}</p>}
-      {isKept && !isOnce && due.weekday != null && <small>{translate("clientStatement.paymentDay.kept")}</small>}
+      {isOnce && !isDueDate(typed) && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.invalid")}</p>}
+      {!isOnce && keeping === "notKept" && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.notKept")}</p>}
+      {!isOnce && keeping === "keeping" && <small>{translate("clientStatement.paymentDay.keeping")}</small>}
+      {!isOnce && keeping === "kept" && due.weekday != null && <small>{translate("clientStatement.paymentDay.kept")}</small>}
     </>
   );
 }

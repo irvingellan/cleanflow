@@ -85,10 +85,10 @@ describe("additional cleaning fee", () => {
     ]);
   });
 
-  it("counts once when the same button is pressed again after a slow answer", async () => {
-    store.records.set(jobPath, { billing: { additionalFees: [{ id: "new", amountCents: 4000, reason: "" }] } });
-    await addAdditionalFee("job-1", { id: "new", amountCents: 4000, reason: "" });
-    expect(store.writes).toEqual([]);
+  it("counts once when the button is pressed again after a lost answer, with the amount typed last", async () => {
+    store.records.set(jobPath, { billing: { additionalFees: [{ id: "new", amountCents: 2000, reason: "" }, { id: "old", amountCents: 1000, reason: "" }] } });
+    await addAdditionalFee("job-1", { id: "new", amountCents: 3000, reason: "Oven" });
+    expect(fees()).toEqual([{ id: "old", amountCents: 1000, reason: "" }, expect.objectContaining({ id: "new", amountCents: 3000, reason: "Oven" })]);
   });
 
   it("removes only the chosen one", async () => {

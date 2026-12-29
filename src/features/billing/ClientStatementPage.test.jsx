@@ -305,6 +305,34 @@ describe("the day the client pays", () => {
     expect(saveClientPaymentWeekday).not.toHaveBeenCalled();
   });
 
+  it("starts another date a week from today, and keeps the last good one while the field has none", async () => {
+    mount(); await sheet();
+    fireEvent.change(day(), { target: { value: "once" } });
+    const date = screen.getByLabelText("Due date");
+    expect(date).toHaveValue("2026-11-24");
+    for (const value of ["", "2026-11-16"]) {
+      fireEvent.change(date, { target: { value } });
+      expect(date).toHaveValue(value);
+      expect(screen.getByRole("alert")).toHaveTextContent("Choose today or a later date.");
+      expect(message()).toContain("Due date: Tuesday, Nov 24, 2026");
+    }
+    fireEvent.change(date, { target: { value: "2026-11-17" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(message()).toContain("Due date: Tuesday, Nov 17, 2026");
+  });
+
+  it("says the day is kept only once it is", async () => {
+    let answer;
+    saveClientPaymentWeekday.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    mount(); await sheet();
+    fireEvent.change(day(), { target: { value: "5" } });
+    expect(screen.getByText("Saving for the next invoices…")).toBeInTheDocument();
+    expect(screen.queryByText("Kept for this client's next invoices.")).not.toBeInTheDocument();
+    await waitFor(() => expect(saveClientPaymentWeekday).toHaveBeenCalledOnce());
+    answer();
+    expect(await screen.findByText("Kept for this client's next invoices.")).toBeInTheDocument();
+  });
+
   it("says when the day could not be kept, and still puts it on this invoice", async () => {
     saveClientPaymentWeekday.mockRejectedValue(new Error("offline"));
     mount(); await sheet();
@@ -332,24 +360,92 @@ describe("an extra charge on the invoice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add charge" }));
     expect(await within(await sheet()).findByText("Additional Cleaning Fee: Extra dirty")).toBeInTheDocument();
     expect(addAdditionalFee).toHaveBeenCalledExactlyOnceWith("job-1", { id: expect.any(String), amountCents: 4000, reason: "Extra dirty" });
-    expect(message()).toContain("*Total: $400.00*");
+    await waitFor(() => expect(message()).toContain("*Total: $400.00*"));
     expect(within(await sheet()).getByText("Thank you!")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add charge" })).not.toBeInTheDocument();
   });
 
   it("is removed from here, and stays with a reason to try again when that fails", async () => {
-    loadClientStatement.mockResolvedValueOnce(withFee()).mockResolvedValue(statement());
+    loadClientStatement.mockResolvedValueOnce(withFee()).mockResolvedValueOnce(withFee()).mockResolvedValue(statement());
     removeAdditionalFee.mockRejectedValueOnce(new Error("offline")).mockResolvedValue();
     mount(); await sheet();
     const remove = () => fireEvent.click(screen.getByRole("button", { name: /Remove.*\$40\.00/ }));
     remove();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not save.");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Remove/ })).toBeEnabled());
     remove();
     await waitFor(() => expect(screen.queryByText("Additional Cleaning Fee: Extra dirty")).not.toBeInTheDocument());
     expect(removeAdditionalFee).toHaveBeenLastCalledWith("job-1", "fee-1");
   });
 
-  it("sends the same charge once when the first answer was lost", async () => {
+  it("does not call a removal that worked a failure when only its answer was lost, nor closes a charge being typed", async () => {
+    loadClientStatement.mockResolvedValueOnce(withFee()).mockResolvedValue(statement());
+    removeAdditionalFee.mockRejectedValue(new Error("offline"));
+    mount(); await sheet();
+    fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: /Remove.*\$40\.00/ }));
+    await waitFor(() => expect(screen.queryByText("Additional Cleaning Fee: Extra dirty")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add charge" })).toBeEnabled());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Amount")).toHaveValue(15);
+  });
+
+  it("sends nothing while a charge is unfinished, being saved or still missing from the total", async () => {
+    let saved;
+    let read;
+    loadClientStatement.mockResolvedValueOnce(statement()).mockReturnValue(new Promise((resolve) => { read = resolve; }));
+    addAdditionalFee.mockReturnValue(new Promise((resolve) => { saved = resolve; }));
+    mount(); await sheet();
+    const areOff = () => ["Copy text", "Download PDF", "Send on WhatsApp"]
+      .map((name) => screen.queryByRole("button", { name })?.disabled ?? false);
+    expect(areOff()).toEqual([false, false, false]);
+    fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));
+    expect(areOff()).toEqual([true, true, true]);
+    expect(screen.getByText("Finish or cancel the extra charge")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add charge" }));
+    expect(screen.getByText("Updating the total…")).toBeInTheDocument();
+    await act(async () => { saved(); });
+    await waitFor(() => expect(loadClientStatement).toHaveBeenCalledTimes(2));
+    expect(areOff()).toEqual([true, true, true]);
+    await act(async () => { read(statement([job({ billing: { additionalFees: [{ id: "fee-1", amountCents: 4000, reason: "" }] } })])); });
+    expect(message()).toContain("*Total: $220.00*");
+    expect(areOff()).toEqual([false, false, false]);
+  });
+
+  it("shows the charge that was saved when only the answer was lost, without asking for it again", async () => {
+    let stored;
+    addAdditionalFee.mockImplementation(async (_jobId, fee) => { stored = fee; throw new Error("offline"); });
+    loadClientStatement.mockResolvedValueOnce(statement())
+      .mockImplementation(async () => statement([job({ billing: { additionalFees: [stored] } })]));
+    mount(); await sheet();
+    fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add charge" }));
+    await waitFor(() => expect(message()).toContain("*Total: $220.00*"));
+    expect(screen.queryByRole("button", { name: "Add charge" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the charge typed without a connection, and sends nothing until the jobs are read again", async () => {
+    addAdditionalFee.mockRejectedValue(new Error("offline"));
+    loadClientStatement.mockResolvedValueOnce(statement()).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(statement());
+    mount(); await sheet();
+    fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add charge" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save.");
+    expect(screen.getByLabelText("Amount")).toHaveValue(40);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Unable to refresh. This is the last information loaded.");
+    expect(screen.getByRole("button", { name: "Send on WhatsApp" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(message()).toContain("*Total: $180.00*"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps what was typed when it could not be saved, and sends the same charge again", async () => {
     addAdditionalFee.mockRejectedValueOnce(new Error("offline")).mockResolvedValue();
     mount(); await sheet();
     fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));

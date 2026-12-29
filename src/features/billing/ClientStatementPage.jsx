@@ -26,7 +26,7 @@ import "./clientStatement.css";
 const noteMaximum = 500;
 const missingReason = { fee_invalid: "fee" };
 
-/** The client's jobs of these dates. `refresh` reads them again with the sheet still on screen. */
+/** The client's jobs of these dates. `refresh` reads them again, and a failure leaves the sheet on screen. */
 function useClientStatement(clientId, clientName, period) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ state: "loading" });
@@ -34,15 +34,15 @@ function useClientStatement(clientId, clientName, period) {
   const refresh = useCallback(async () => {
     const reading = latest.current + 1;
     latest.current = reading;
-    const next = await loadClientStatement({ clientId, clientName }, period)
-      .then((loaded) => ({ state: "ready", ...loaded }), () => ({ state: "error" }));
-    if (reading === latest.current) setResult(next);
+    const loaded = await loadClientStatement({ clientId, clientName }, period);
+    if (reading === latest.current) setResult({ state: "ready", ...loaded });
   }, [clientId, clientName, period]);
 
   useEffect(() => {
+    let isLeft = false;
     setResult({ state: "loading" });
-    refresh();
-    return () => { latest.current += 1; }; // An answer that is late belongs to the dates that were left.
+    refresh().catch(() => { if (!isLeft) setResult({ state: "error" }); });
+    return () => { isLeft = true; latest.current += 1; }; // An answer that is late belongs to the dates that were left.
   }, [refresh, attempt]);
 
   return {
@@ -64,6 +64,7 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
   const [note, setNote] = useState(statement.note ?? "");
   const [chosenDue, setChosenDue] = useState(statement.due ?? null);
   const [isWithoutThem, setIsWithoutThem] = useState(false);
+  const [charge, setCharge] = useState(null);
   const [isEditingCompany, setIsEditingCompany] = useState(false);
   const companyOpener = useRef(null);
   const wasEditingCompany = useRef(false);
@@ -86,6 +87,7 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
     ...draft.waiting.map((job) => ({ ...job, missing: "waiting" })),
   ].sort((one, other) => one.date.localeCompare(other.date)) : [];
   const isHeld = leftOut.length > 0 && !isWithoutThem;
+  const isWaiting = isHeld || charge !== null; // The total on the sheet is not the one to send yet.
   const toCheck = isReady ? linesToCheck(draft.lines) : [];
   const hasCompany = isReady && Boolean(settings.logo || settings.companyName || settings.howToPay);
   const today = serviceToday();
@@ -136,9 +138,9 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
             ) : <StateCard message={translate("clientStatement.empty")} status="status" />}
             {paper && (
               <div className="client-statement__tools">
-                <CopyStatement message={statementText(paper)} isHeld={isHeld} translate={translate} />
+                <CopyStatement message={statementText(paper)} isWaiting={isWaiting} translate={translate} />
                 <AdditionalFees jobs={draft.lines.map((line) => ({ id: line.jobId, name: `${place(line)} · ${day(line)}`, fees: line.fees }))}
-                  onChanged={refresh} translate={translate} />
+                  onChanged={refresh} onStatus={setCharge} translate={translate} />
               </div>
             )}
             {draft.upcoming.length > 0 && (
@@ -166,14 +168,15 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
                       {statementLanguages.map((code) => <option key={code} value={code}>{translate(`clientReport.language.${code}`)}</option>)}
                     </select>
                   </label>
-                  <StatementPaymentDay clientId={clientId} due={due} dueOn={dueOn} onDue={setChosenDue} language={appLanguage} translate={translate} />
+                  <StatementPaymentDay clientId={clientId} due={due} dueOn={dueOn} today={today} onDue={setChosenDue}
+                    language={appLanguage} translate={translate} />
                   <label>{translate("clientStatement.note")}
                     <textarea rows={2} maxLength={noteMaximum} value={note} placeholder={translate("clientStatement.notePlaceholder")}
                       onChange={(event) => setNote(event.target.value)} />
                   </label>
                   <p>{translate(phone ? "clientStatement.whatsappHint" : "clientStatement.noPhone")}</p>
                 </section>
-                <StatementActions paper={paper} count={draft.lines.length} phone={phone} isHeld={isHeld}
+                <StatementActions paper={paper} count={draft.lines.length} phone={phone} isWaiting={isWaiting} charge={charge}
                   fileName={statementFileName(draft)} translate={translate} />
               </>
             )}
@@ -184,7 +187,7 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
   );
 }
 
-function CopyStatement({ message, isHeld, translate }) {
+function CopyStatement({ message, isWaiting, translate }) {
   const [outcome, setOutcome] = useState(null);
   useEffect(() => { setOutcome(null); }, [message]);
 
@@ -200,7 +203,7 @@ function CopyStatement({ message, isHeld, translate }) {
 
   return (
     <div className="client-statement__copy">
-      <button className="button button--small" type="button" disabled={isHeld} onClick={copy}>
+      <button className="button button--small" type="button" disabled={isWaiting} onClick={copy}>
         {outcome === "copied" && <Icon name="check" size={16} />}
         {translate(outcome === "copied" ? "clientStatement.copied" : "clientStatement.copy")}
       </button>
@@ -210,7 +213,7 @@ function CopyStatement({ message, isHeld, translate }) {
 }
 
 /** The total and the two ways to send it, in reach along the whole sheet on a phone. */
-function StatementActions({ paper, count, phone, isHeld, fileName, translate }) {
+function StatementActions({ paper, count, phone, isWaiting, charge, fileName, translate }) {
   const [hasFailed, setHasFailed] = useState(false);
 
   async function sendPdf() {
@@ -222,18 +225,18 @@ function StatementActions({ paper, count, phone, isHeld, fileName, translate }) 
   return (
     <div className="action-bar client-statement__actions">
       <p className="client-statement__total">
-        <span>{translate(count === 1 ? "weeklyClose.serviceOne" : "weeklyClose.services", { count })}</span>
+        <span>{charge ? translate(`clientStatement.charge.${charge}`) : translate(count === 1 ? "weeklyClose.serviceOne" : "weeklyClose.services", { count })}</span>
         <strong>{paper.total}</strong>
       </p>
       <div className="client-statement__buttons">
-        {isHeld
+        {isWaiting
           ? <button className="button button--primary" type="button" disabled>{translate("clientStatement.whatsapp")}</button>
           : (
             <a className="button button--primary" href={clientReportWhatsappUrl({ phone, message: statementText(paper) })} target="_blank" rel="noopener noreferrer">
               {translate("clientStatement.whatsapp")}
             </a>
           )}
-        <button className="button button--secondary" type="button" disabled={isHeld} onClick={sendPdf}>
+        <button className="button button--secondary" type="button" disabled={isWaiting} onClick={sendPdf}>
           {translate(sharesFiles() ? "clientStatement.sharePdf" : "clientStatement.downloadPdf")}
         </button>
       </div>
