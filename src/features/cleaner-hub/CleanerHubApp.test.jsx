@@ -672,16 +672,37 @@ describe("cleaner schedule decisions", () => {
     const inboxService = { list: vi.fn().mockResolvedValue({ items: [notice], unreadCount: 1 }),
       open: vi.fn().mockResolvedValue({ state: "opened", destination: { kind: "SCHEDULE" } }) };
     render(<CleanerHubApp hubOptions={{ service, inboxService }} />);
-    act(() => handlers.agenda({ entries: [{ ...entries[0], scheduledDate }], fromCache: false }));
+    act(() => handlers.agenda({ entries: [{ ...entries[0], scheduledDate, scheduledStart: null }], fromCache: false }));
     await userEvent.click(screen.getByRole("button", { name: /^Avisos/ }));
     await userEvent.click(await screen.findByText("Ver minha agenda"));
     expect(await screen.findByText(question)).toBeTruthy();
   });
+  it("asks about tomorrow under today's services, until she confirms, without counting it as today", async () => {
+    const { service, handlers } = fakeService();
+    service.confirmMyVisit = vi.fn().mockResolvedValue({ visitConfirmed: true });
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    const visit = (id, date, changes) => ({ ...entries[0], id: `ana__${id}`, jobId: id, propertyName: `House ${id}`, scheduledDate: date, ...changes });
+    const show = (changes) => act(() => handlers.agenda({ entries: [visit("today", today, { jobStatus: "IN_PROGRESS" }), visit("asked", tomorrow, changes),
+      visit("sure", tomorrow, { visitConfirmed: true }), visit("moved", tomorrow, { reschedule: { state: "PENDING", scheduleRevision: 1 } }),
+      visit("later", addDaysToKey(today, 2))], fromCache: false }));
+    show();
+    const opened = () => screen.getAllByRole("button", { name: /House/ }).map((card) => card.dataset.jobId);
+    expect(await screen.findByRole("button", { name: "Hoje: 1 serviço" })).toHaveAttribute("aria-pressed", "true");
+    expect(opened()).toEqual(["today", "asked"]);
+    expect(screen.getByRole("heading", { name: new RegExp(dayTitle(tomorrow)) })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Confirmo" }));
+    show({ visitConfirmed: true });
+    expect(await screen.findByText("Presença confirmada")).toBeVisible();
+    expect(opened()).toEqual(["today", "asked"]);
+    await userEvent.click(screen.getByRole("button", { name: /^Concluídas/ }));
+    expect(screen.queryByText("Presença confirmada")).not.toBeInTheDocument();
+  });
+
   it("confirms the current visit and asks again after a revision", async () => {
     const { service, handlers } = fakeService();
     service.confirmMyVisit = vi.fn().mockRejectedValueOnce({}).mockRejectedValueOnce({ details: { reason: "stale-schedule" } }).mockResolvedValue({ visitConfirmed: true });
     render(<CleanerHubApp hubOptions={{ service }} />);
-    const show = (scheduleRevision, scheduledDate) => act(() => handlers.agenda({ entries: [{ ...entries[0], scheduleRevision, scheduledDate }], fromCache: false }));
+    const show = (scheduleRevision, scheduledDate) => act(() => handlers.agenda({ entries: [{ ...entries[0], scheduleRevision, scheduledDate, scheduledStart: null }], fromCache: false }));
     show(4, today);
     expect(await screen.findByText("Você vai hoje?")).toBeTruthy();
     for (const message of ["Não deu para confirmar. Tente de novo.", "O serviço mudou. Confira a agenda.", "Presença confirmada"]) {

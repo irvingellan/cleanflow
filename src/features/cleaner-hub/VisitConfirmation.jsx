@@ -1,10 +1,9 @@
 import { HubIcon } from "./HubIcon.jsx";
-import { addDaysToKey } from "./cleanerAgendaModel.js";
+import { isVisitAsked } from "./cleanerAgendaModel.js";
 
-/** Asks who has a service today or tomorrow to say they are coming. A new time is answered first. */
+/** Asks who has a service today or tomorrow to say they are coming. */
 export function VisitConfirmation({ t, entry, today }) {
-  if (entry.kind !== "ASSIGNED" || entry.jobStatus !== "ASSIGNED" || entry.reschedule?.state === "PENDING"
-    || ![today, addDaysToKey(today, 1)].includes(entry.scheduledDate)) return null;
+  if (!isVisitAsked(entry, today)) return null;
   if (entry.visitConfirmed || entry.visitState === "confirmed") {
     return <p className="hb-reschedule-result hb-visit-done" role="status"><HubIcon name="check" size={16} />{t("hb.visit.done")}</p>;
   }

@@ -31,6 +31,7 @@ import {
   entriesInMonth,
   findAgendaEntry,
   formatAccessCodeInput,
+  isVisitAsked,
   localDateKey,
   normalizeAccessCodeInput,
   normalizeJobAccess,
@@ -339,6 +340,9 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
   const openJobs = [...schedule.today, ...schedule.upcoming];
   const pendingChanges = openJobs.filter(entry => entry.reschedule?.state === "PENDING");
   const pendingChecklists = openJobs.filter((entry) => checklistSituation(entry).pending);
+  // Whoever works today opens the schedule on today, so what tomorrow still asks goes below it.
+  const tomorrowToConfirm = segment !== "today" ? [] : schedule.upcoming.filter((entry) => isVisitAsked(entry, today)
+    && (!entry.visitConfirmed || entry.visitState === "confirmed"));
   const listArea = useRef(null);
   const shownSegment = useRef(segment);
   useLayoutEffect(() => {
@@ -396,6 +400,7 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
                 <p>{t(segment === "completed" ? "hb.empty.completed" : freshness.state === "live" ? "hb.empty.live" : "hb.empty.notDefinitive")}</p>
               </div>
             )}
+        {tomorrowToConfirm.length > 0 && <DayGroups t={t} entries={tomorrowToConfirm} today={today} onAnswer={hub.answerReschedule} onOpen={(entry) => go({ type: "job", jobId: entry.jobId })} />}
       </div>
       {pendingOffers > 0 && segment !== "completed" && (
         <button type="button" className="hb-offerlink" onClick={() => go({ type: "tab", tab: "offers" })}>
