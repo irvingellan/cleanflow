@@ -48,6 +48,9 @@ export function nextPaymentDay(today, weekday) {
   return date.toISOString().slice(0, 10);
 }
 
+/** Whether a typed date can be paid by: whole, and not in the past. */
+export const isPaymentDate = (date, today) => date.length === today.length && date >= today;
+
 /** The type only when it is not the usual cleaning, and how an hourly amount was reached. */
 function lineDetail(line, language) {
   const type = normalizeServiceType(line.serviceType);

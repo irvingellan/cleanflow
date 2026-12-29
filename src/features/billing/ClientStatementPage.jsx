@@ -17,7 +17,9 @@ import { loadClientStatement } from "./clientStatementService.js";
 import { deliverPdf, sharesFiles } from "./deliverPdf.js";
 import { StatementCompany } from "./StatementCompany.jsx";
 import { linesToCheck } from "./statementChecks.js";
-import { nextPaymentDay, statementDocument, statementFileName, statementLanguages, statementText } from "./statementDocument.js";
+import {
+  isPaymentDate, nextPaymentDay, statementDocument, statementFileName, statementLanguages, statementText,
+} from "./statementDocument.js";
 import { StatementPaymentDay } from "./StatementPaymentDay.jsx";
 import { statementPdf } from "./statementPdf.js";
 import { StatementSheet } from "./StatementSheet.jsx";
@@ -49,6 +51,7 @@ function useClientStatement(clientId, clientName, period) {
     ...result, refresh,
     retry: () => setAttempt((count) => count + 1),
     onSettings: (settings) => setResult((current) => ({ ...current, settings })),
+    onPaymentWeekday: (paymentWeekday) => setResult((current) => ({ ...current, paymentWeekday })),
   };
 }
 
@@ -72,7 +75,9 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
     if (wasEditingCompany.current && !isEditingCompany) companyOpener.current?.focus();
     wasEditingCompany.current = isEditingCompany;
   }, [isEditingCompany]);
-  const { state, draft, phone, settings, paymentWeekday, refresh, retry, onSettings } = useClientStatement(clientId, clientName, period);
+  const {
+    state, draft, phone, settings, paymentWeekday, refresh, retry, onSettings, onPaymentWeekday,
+  } = useClientStatement(clientId, clientName, period);
   const { openJob, openingId, failedId } = useOpenJobById(getServerJobById, (job) => onOpenJob(job, { period, language, note, due: chosenDue }));
   const t = (key) => periodMessage(appLanguage, key);
   const place = (job) => job.propertyName || translate("weeklyClose.unnamedProperty");
@@ -87,12 +92,14 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
     ...draft.waiting.map((job) => ({ ...job, missing: "waiting" })),
   ].sort((one, other) => one.date.localeCompare(other.date)) : [];
   const isHeld = leftOut.length > 0 && !isWithoutThem;
-  const isWaiting = isHeld || charge !== null; // The total on the sheet is not the one to send yet.
   const toCheck = isReady ? linesToCheck(draft.lines) : [];
   const hasCompany = isReady && Boolean(settings.logo || settings.companyName || settings.howToPay);
   const today = serviceToday();
   const due = chosenDue ?? { weekday: paymentWeekday };
-  const dueOn = due.date ?? nextPaymentDay(today, due.weekday);
+  const isDueKnown = due.date === undefined || isPaymentDate(due.date, today);
+  const dueOn = isDueKnown ? due.date ?? nextPaymentDay(today, due.weekday) : "";
+  const wait = charge ?? (isDueKnown ? null : "dueDate"); // What is on the sheet is not what the client should get yet.
+  const isWaiting = isHeld || wait !== null;
   const paper = isReady && draft.lines.length > 0 ? statementDocument(draft, {
     language, company: settings.companyName, logo: settings.logo, howToPay: settings.howToPay, note, issuedOn: today, dueOn,
   }) : null;
@@ -105,8 +112,10 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
           {translate("clientStatement.title", { client: draft?.clientName || clientName || translate("weeklyClose.unnamedClient") })}
         </h2>
       </header>
-      <WeeklyClosePeriod period={period} onChange={(dates) => { setPeriod(dates); setIsWithoutThem(false); }}
-        language={appLanguage} translate={translate} t={t} />
+      <fieldset className="client-statement__dates" disabled={charge === "saving"}>
+        <WeeklyClosePeriod period={period} onChange={(dates) => { setPeriod(dates); setIsWithoutThem(false); }}
+          language={appLanguage} translate={translate} t={t} />
+      </fieldset>
       {state === "loading" && <LoadingList message={translate("clientStatement.loading")} rows={3} />}
       {state === "error" && <LoadError message={translate("clientStatement.error")} onRetry={retry} />}
       {isHeld && (
@@ -168,15 +177,15 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
                       {statementLanguages.map((code) => <option key={code} value={code}>{translate(`clientReport.language.${code}`)}</option>)}
                     </select>
                   </label>
-                  <StatementPaymentDay clientId={clientId} due={due} dueOn={dueOn} today={today} onDue={setChosenDue}
-                    language={appLanguage} translate={translate} />
+                  <StatementPaymentDay clientId={clientId} due={due} dueOn={dueOn} kept={paymentWeekday} onKept={onPaymentWeekday}
+                    today={today} onDue={setChosenDue} language={appLanguage} translate={translate} />
                   <label>{translate("clientStatement.note")}
                     <textarea rows={2} maxLength={noteMaximum} value={note} placeholder={translate("clientStatement.notePlaceholder")}
                       onChange={(event) => setNote(event.target.value)} />
                   </label>
                   <p>{translate(phone ? "clientStatement.whatsappHint" : "clientStatement.noPhone")}</p>
                 </section>
-                <StatementActions paper={paper} count={draft.lines.length} phone={phone} isWaiting={isWaiting} charge={charge}
+                <StatementActions paper={paper} count={draft.lines.length} phone={phone} isWaiting={isWaiting} wait={wait}
                   fileName={statementFileName(draft)} translate={translate} />
               </>
             )}
@@ -213,7 +222,7 @@ function CopyStatement({ message, isWaiting, translate }) {
 }
 
 /** The total and the two ways to send it, in reach along the whole sheet on a phone. */
-function StatementActions({ paper, count, phone, isWaiting, charge, fileName, translate }) {
+function StatementActions({ paper, count, phone, isWaiting, wait, fileName, translate }) {
   const [hasFailed, setHasFailed] = useState(false);
 
   async function sendPdf() {
@@ -225,7 +234,7 @@ function StatementActions({ paper, count, phone, isWaiting, charge, fileName, tr
   return (
     <div className="action-bar client-statement__actions">
       <p className="client-statement__total">
-        <span>{charge ? translate(`clientStatement.charge.${charge}`) : translate(count === 1 ? "weeklyClose.serviceOne" : "weeklyClose.services", { count })}</span>
+        <span>{wait ? translate(`clientStatement.wait.${wait}`) : translate(count === 1 ? "weeklyClose.serviceOne" : "weeklyClose.services", { count })}</span>
         <strong>{paper.total}</strong>
       </p>
       <div className="client-statement__buttons">

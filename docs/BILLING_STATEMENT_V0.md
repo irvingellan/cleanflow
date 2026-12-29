@@ -33,8 +33,9 @@ is still a proposal, and answers DEC-020, DEC-026 and DEC-028 only as such.
 - **Takes an additional cleaning fee**, with an optional reason, from here or from
   the service's page. It is part of what the client pays and of the margin, never
   of the cleaner's pay.
-- **Sends nothing while the total is in doubt**: a charge being typed or saved, or
-  jobs that could not be read again after a change. The screen says which.
+- **Sends nothing while the invoice is in doubt**: a charge being typed or saved, jobs
+  that could not be read again after a change, or a due date that is empty or past. The
+  screen says which.
 - **Leaves by the manager's hand**: a WhatsApp message with the text ready, a
   PDF (the phone's share sheet, or a download on a computer), or copied text.
   The three and the screen come from one document (`statementDocument.js`), so

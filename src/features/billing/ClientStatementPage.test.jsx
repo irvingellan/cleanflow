@@ -34,6 +34,7 @@ const mount = (props = {}) => {
   return handlers;
 };
 const sheet = () => screen.findByRole("article");
+const sendingIsOff = () => ["Copy text", "Download PDF", "Send on WhatsApp"].map((name) => screen.queryByRole("button", { name })?.disabled ?? false);
 const message = () => new URL(screen.getByRole("link", { name: "Send on WhatsApp" }).href).searchParams.get("text");
 
 beforeEach(() => {
@@ -305,20 +306,23 @@ describe("the day the client pays", () => {
     expect(saveClientPaymentWeekday).not.toHaveBeenCalled();
   });
 
-  it("starts another date a week from today, and keeps the last good one while the field has none", async () => {
-    mount(); await sheet();
+  it("starts another date a week from today, and sends nothing while the field has no day to pay", async () => {
+    mount();
+    const paper = await sheet();
     fireEvent.change(day(), { target: { value: "once" } });
     const date = screen.getByLabelText("Due date");
     expect(date).toHaveValue("2026-11-24");
-    for (const value of ["", "2026-11-16"]) {
+    for (const value of ["", "2026-11-16", "20260-11-24"]) {
       fireEvent.change(date, { target: { value } });
-      expect(date).toHaveValue(value);
       expect(screen.getByRole("alert")).toHaveTextContent("Choose today or a later date.");
-      expect(message()).toContain("Due date: Tuesday, Nov 24, 2026");
+      expect(within(paper).queryByText("Due date")).not.toBeInTheDocument();
+      expect(screen.getByText("Check the due date")).toBeInTheDocument();
+      expect(sendingIsOff()).toEqual([true, true, true]);
     }
     fireEvent.change(date, { target: { value: "2026-11-17" } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(message()).toContain("Due date: Tuesday, Nov 17, 2026");
+    expect(sendingIsOff()).toEqual([false, false, false]);
   });
 
   it("says the day is kept only once it is", async () => {
@@ -339,6 +343,19 @@ describe("the day the client pays", () => {
     fireEvent.change(day(), { target: { value: "5" } });
     expect(await screen.findByRole("alert")).toHaveTextContent("could not be kept for the next ones");
     expect(within(await sheet()).getByText("Friday, Nov 20, 2026")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
+    await waitFor(() => expect(loadClientStatement).toHaveBeenCalledTimes(2));
+    await sheet();
+    expect(day()).toHaveValue("5");
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be kept for the next ones");
+  });
+
+  it("compares the day chosen before a job was opened with the one the client has", async () => {
+    loadClientStatement.mockResolvedValue(statement([job()], { paymentWeekday: 2 }));
+    mount({ statement: { clientId: "client-a", clientName: "Example Client", period, due: { weekday: 5 } } });
+    await sheet();
+    expect(screen.queryByText("Kept for this client's next invoices.")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("could not be kept for the next ones");
   });
 });
 
@@ -397,21 +414,22 @@ describe("an extra charge on the invoice", () => {
     loadClientStatement.mockResolvedValueOnce(statement()).mockReturnValue(new Promise((resolve) => { read = resolve; }));
     addAdditionalFee.mockReturnValue(new Promise((resolve) => { saved = resolve; }));
     mount(); await sheet();
-    const areOff = () => ["Copy text", "Download PDF", "Send on WhatsApp"]
-      .map((name) => screen.queryByRole("button", { name })?.disabled ?? false);
-    expect(areOff()).toEqual([false, false, false]);
+    expect(sendingIsOff()).toEqual([false, false, false]);
     fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));
-    expect(areOff()).toEqual([true, true, true]);
+    expect(sendingIsOff()).toEqual([true, true, true]);
     expect(screen.getByText("Finish or cancel the extra charge")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40" } });
     fireEvent.click(screen.getByRole("button", { name: "Add charge" }));
     expect(screen.getByText("Updating the total…")).toBeInTheDocument();
     await act(async () => { saved(); });
     await waitFor(() => expect(loadClientStatement).toHaveBeenCalledTimes(2));
-    expect(areOff()).toEqual([true, true, true]);
+    expect(sendingIsOff()).toEqual([true, true, true]);
+    // Other dates would bring other jobs under a charge that is still on its way.
+    expect(screen.getByRole("button", { name: "Previous week" })).toBeDisabled();
     await act(async () => { read(statement([job({ billing: { additionalFees: [{ id: "fee-1", amountCents: 4000, reason: "" }] } })])); });
     expect(message()).toContain("*Total: $220.00*");
-    expect(areOff()).toEqual([false, false, false]);
+    expect(sendingIsOff()).toEqual([false, false, false]);
+    expect(screen.getByRole("button", { name: "Previous week" })).toBeEnabled();
   });
 
   it("shows the charge that was saved when only the answer was lost, without asking for it again", async () => {

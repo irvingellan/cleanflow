@@ -5,6 +5,11 @@
   margin-inline: auto;
 }
 
+/* Only turns the dates off while a charge is being saved: it is not a box. */
+.client-statement__dates {
+  display: contents;
+}
+
 .client-statement__left-out {
   display: grid;
   justify-items: start;

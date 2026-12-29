@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { isPaymentDate } from "./statementDocument.js";
 import { saveClientPaymentWeekday } from "./statementRecords.js";
 
 const locales = { en: "en-US", pt: "pt-BR", es: "es-ES" };
@@ -15,33 +16,26 @@ function weekdayName(weekday, language) {
 
 /**
  * When this client pays: a day of the week, kept with the client for the next invoices, or one date
- * for this invoice only. `due` is `{ weekday }` or `{ date }`, and `dueOn` the date the sheet shows.
- * A date still being typed stays here: the sheet always has the last good one.
+ * for this invoice only. `due` is `{ weekday }` or `{ date }`, the date as it was typed, and `dueOn`
+ * the date the sheet shows. `kept` is the day the client's record has, and `onKept` tells a new one.
  */
-export function StatementPaymentDay({ clientId, due, dueOn, today, onDue, language, translate }) {
-  const [keeping, setKeeping] = useState("kept");
-  const [typed, setTyped] = useState(due.date ?? "");
+export function StatementPaymentDay({ clientId, due, dueOn, kept, onKept, today, onDue, language, translate }) {
+  const [isKeeping, setIsKeeping] = useState(false);
   const saving = useRef(Promise.resolve());
   const latest = useRef(0);
   const isOnce = due.date !== undefined;
-  const isDueDate = (date) => date.length === today.length && date >= today;
-
-  function type(date) {
-    setTyped(date);
-    if (isDueDate(date)) onDue({ date });
-  }
 
   function choose(value) {
-    if (value === "once") return type(dueOn || inAWeek(today));
+    if (value === "once") return onDue({ date: dueOn || inAWeek(today) });
     const weekday = value === "" ? null : Number(value);
     const choice = latest.current + 1;
     latest.current = choice;
-    const answer = (outcome) => () => { if (choice === latest.current) setKeeping(outcome); };
-    setKeeping("keeping");
+    setIsKeeping(true);
     onDue({ weekday });
     // One after the other, so the last day chosen is the one that stays.
     saving.current = saving.current.then(() => saveClientPaymentWeekday(clientId, weekday))
-      .then(answer("kept"), answer("notKept"));
+      .then(() => onKept(weekday), () => {})
+      .then(() => { if (choice === latest.current) setIsKeeping(false); });
     return undefined;
   }
 
@@ -56,13 +50,13 @@ export function StatementPaymentDay({ clientId, due, dueOn, today, onDue, langua
       </label>
       {isOnce && (
         <label>{translate("clientStatement.paymentDay.date")}
-          <input type="date" min={today} value={typed} onChange={(event) => type(event.target.value)} />
+          <input type="date" min={today} value={due.date} onChange={(event) => onDue({ date: event.target.value })} />
         </label>
       )}
-      {isOnce && !isDueDate(typed) && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.invalid")}</p>}
-      {!isOnce && keeping === "notKept" && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.notKept")}</p>}
-      {!isOnce && keeping === "keeping" && <small>{translate("clientStatement.paymentDay.keeping")}</small>}
-      {!isOnce && keeping === "kept" && due.weekday != null && <small>{translate("clientStatement.paymentDay.kept")}</small>}
+      {isOnce && !isPaymentDate(due.date, today) && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.invalid")}</p>}
+      {!isOnce && isKeeping && <small>{translate("clientStatement.paymentDay.keeping")}</small>}
+      {!isOnce && !isKeeping && due.weekday !== kept && <p className="form-error" role="alert">{translate("clientStatement.paymentDay.notKept")}</p>}
+      {!isOnce && !isKeeping && due.weekday === kept && kept !== null && <small>{translate("clientStatement.paymentDay.kept")}</small>}
     </>
   );
 }
