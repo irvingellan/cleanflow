@@ -6,6 +6,10 @@ import { PRICING_HOURLY } from "../billing/billingStatementModel.js";
 // them before saving, and nothing is charged or paid from these constants.
 export const defaultHourlyRates = Object.freeze({ client: "45", cleaner: "25" });
 
+export function isUsualHourlyRate(side, amount) {
+  return String(amount ?? "").trim() !== "" && Number(amount) === Number(defaultHourlyRates[side]);
+}
+
 // Gabi (2026-11-25): move-out, post-construction and touch-up jobs are usually
 // billed by the hour. Selecting one of them prefills hourly on each side that has
 // no saved property rate. The amounts stay editable before saving.
