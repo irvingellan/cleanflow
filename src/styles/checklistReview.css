@@ -91,7 +91,8 @@
 /* ---------- Numbers: each one leads to its part of the page ---------- */
 .checklist-run__numbers {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three, or two when the service has no supplies. */
+  grid-template-columns: repeat(auto-fit, minmax(26%, 1fr));
   gap: 8px;
 }
 

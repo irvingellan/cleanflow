@@ -497,6 +497,12 @@ describe("a review that fits one look", () => {
     ["checklist-run-answers", "checklist-run-photos", "checklist-run-attention"].forEach((id) => expect(document.getElementById(id)).not.toBeNull());
   });
 
+  it("counts nothing to restock when the service does not ask about supplies", () => {
+    renderReview({ inventoryItemCount: 0, inventoryItems: [] });
+    expect(screen.getByRole("navigation", { name: "On this page" })).toHaveTextContent("Tasks 2 of 2Photos 0");
+    expect(screen.queryByText("To restock")).toBeNull();
+  });
+
   it("explains the approval beside its button, once", () => {
     renderReview();
     const approval = screen.getByRole("heading", { name: "Manager approval" }).closest("section");

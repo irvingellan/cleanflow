@@ -270,8 +270,10 @@ export function ChecklistRunDetail({
             })} />
           <RunNumber icon="camera" label={translate("clientReport.summaryPhotos")} value={evidence.length}
             href={evidence.length > 0 ? "#checklist-run-photos" : undefined} />
-          <RunNumber icon="package" label={translate("checklists.numberRestock")} value={attention.restockItems.length}
-            needsAttention={attention.restockItems.length > 0} href="#checklist-run-attention" />
+          {checklistRun.inventoryItems?.length > 0 && (
+            <RunNumber icon="package" label={translate("checklists.numberRestock")} value={attention.restockItems.length}
+              needsAttention={attention.restockItems.length > 0} href="#checklist-run-attention" />
+          )}
         </nav>
       )}
 
