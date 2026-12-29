@@ -247,6 +247,12 @@ describe("assignment horizon", () => {
 });
 
 describe("a repetition without a cleaner", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 28, 12)); // before its first date
+  });
+  afterEach(() => vi.useRealTimers());
+
   const weekly = (scheduledDate) => ({
     id: scheduledDate, propertyName: "Cedar House", scheduledDate, operationalStatus: "UNASSIGNED",
     repeat: { seriesId: "weekly", frequency: "WEEKLY", weekdays: [5] },
