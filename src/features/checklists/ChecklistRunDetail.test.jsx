@@ -177,6 +177,11 @@ describe("ChecklistRunDetail", () => {
     ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("omits zero inventory in technical details", () => {
+    const { container } = renderChecklistRun({ inventoryItemCount: 0, inventoryItems: [] });
+    expect(container.querySelector(".checklist-run__technical-details")).not.toHaveTextContent("Inventory items");
+  });
+
   it("keeps draft actions unavailable and technical identifiers closed by default", () => {
     const { container } = renderChecklistRun({ jobId: "job-technical", draft: { revision: 5, lastSavedAt: "2026-09-20T18:00:00.000Z" } });
 

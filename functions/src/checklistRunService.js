@@ -149,7 +149,11 @@ export function checklistSnapshotNeedsRefresh(run, current) {
   // Older snapshots could append a service section even after the house had its own checklist.
   const includesRetiredFallback = hasPropertyChecklist(current.propertyChecklistSettingsSnapshot)
     && run.resolvedDefinition?.sections?.some(section => section.id?.startsWith("service-type-"));
-  return Boolean(includesRetiredFallback) || run.propertySnapshot?.propertyId !== current.propertySnapshot.propertyId
+  // They could also ask about supplies in a service that is not a guest turnover.
+  const includesRetiredSupplies = current.resolvedDefinition.inventoryItems.length === 0
+    && run.resolvedDefinition?.inventoryItems?.length > 0;
+  return Boolean(includesRetiredFallback) || includesRetiredSupplies
+    || run.propertySnapshot?.propertyId !== current.propertySnapshot.propertyId
     || run.propertySnapshot?.propertyName !== current.propertySnapshot.propertyName
     || normalizeServiceType(run.jobSnapshot?.serviceType) !== current.jobSnapshot.serviceType
     || !isDeepStrictEqual(normalizePropertyChecklistSettings(run.propertyChecklistSettingsSnapshot),

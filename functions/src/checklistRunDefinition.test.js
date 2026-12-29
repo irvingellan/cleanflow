@@ -155,7 +155,30 @@ describe("service types in Checklist Runs", () => {
     requiredPhotoTypes: [{ id: "balcony", label: "Balcony photo" }],
   } };
 
+  const supplies = ["bathroom-toilet-paper", "bathroom-toiletries", "kitchen-supplies"];
+  const withoutSupplies = (definition) => ({
+    ...definition,
+    inventoryItems: [],
+    sections: definition.sections.map((section) => ({
+      ...section, items: section.items.filter(({ id }) => !supplies.includes(id)),
+    })),
+  });
+
+  it("keeps house wording and settings while dropping extra inventory", () => {
+    const checklistSettings = {
+      itemOverrides: [{ id: "kitchen-supplies", label: "Check cabinet" }],
+      inventoryItems: [{ id: "extra", label: "Extra" }],
+    };
+    const snapshot = (serviceType) => buildChecklistRunSnapshot({ job: { serviceType }, property: { checklistSettings } });
+    const run = snapshot("MOVE_IN_OUT");
+    expect(run.propertyChecklistSettingsSnapshot).toEqual(snapshot("STANDARD").propertyChecklistSettingsSnapshot);
+    expect(run.resolvedDefinition.inventoryItems).toEqual([]);
+    expect(run.resolvedDefinition.sections.flatMap(section => section.items))
+      .toContainEqual(expect.objectContaining({ id: "kitchen-supplies", label: "Check cabinet" }));
+  });
+
   it.each([
+    ["AIRBNB_TOUCH_UP", "AIRBNB_TOUCH_UP", undefined, 0],
     [undefined, "STANDARD", undefined, 0],
     ["STANDARD", "STANDARD", undefined, 0],
     ["UNKNOWN", "STANDARD", undefined, 0],
@@ -168,6 +191,8 @@ describe("service types in Checklist Runs", () => {
     const { sections, ...details } = snapshot.resolvedDefinition;
 
     expect(snapshot.jobSnapshot.serviceType).toBe(type);
+    if (type !== "STANDARD") Object.assign(propertyDefinition, withoutSupplies(propertyDefinition));
+    else expect(details.inventoryItems).toHaveLength(15);
     expect({ ...details, sections: sections.slice(0, propertyDefinition.sections.length) }).toEqual(propertyDefinition);
     const extras = sections.slice(propertyDefinition.sections.length);
     if (sectionId) {
@@ -182,7 +207,7 @@ describe("service types in Checklist Runs", () => {
 
   it("uses the entire customized property definition without appending the service template", () => {
     const snapshot = buildChecklistRunSnapshot({ job: { serviceType: "DEEP_CLEANING" }, property });
-    expect(snapshot.resolvedDefinition).toEqual(resolveChecklistDefinition(property));
+    expect(snapshot.resolvedDefinition).toEqual(withoutSupplies(resolveChecklistDefinition(property)));
     expect(snapshot.jobSnapshot.serviceType).toBe("DEEP_CLEANING");
   });
 

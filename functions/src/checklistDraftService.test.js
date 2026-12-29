@@ -109,6 +109,14 @@ describe("Checklist draft definition boundary", () => {
     })).toThrow();
   });
 
+  it("saves a draft without inventory and accepts it for review", () => {
+    const empty = { resolvedDefinition: { ...run.resolvedDefinition, inventoryItems: [] } };
+    const draft = applyChecklistDraftMutation(empty, null, mutation({
+      checklistAnswers: { normal: "DONE", optional: "DONE" },
+    }));
+    expect(assertChecklistDraftReadyForReview(empty, draft)).toMatchObject({ revision: 1 });
+  });
+
   it("requires every frozen checklist and inventory answer while allowing configured N/A", () => {
     const incomplete = checklistDraftReviewRequirements(run, applyChecklistDraftMutation(run, null, mutation({
       checklistAnswers: { normal: "DONE", optional: "NOT_APPLICABLE" },

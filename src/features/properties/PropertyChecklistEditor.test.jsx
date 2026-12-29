@@ -8,6 +8,12 @@ beforeEach(() => localStorage.setItem("cleanflow-language", "en"));
 const renderIn = (node) => render(<TranslationProvider>{node}</TranslationProvider>);
 
 describe("FB07 property checklist editor", () => {
+  it("explains when supplies apply", () => {
+    renderIn(<PropertyChecklistEditor property={{ id: "p" }} onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit checklist" }));
+    expect(screen.getByText("Only guest turnovers ask about supplies.")).toBeInTheDocument();
+  });
+
   it.each([
     ["en", [{ id: "bed-stains", hidden: true }], /^\d+ items · 1 change to the standard checklist$/],
     ["pt", [{ id: "bed-stains", hidden: true }, { id: "bed-remake", label: "Refazer" }], /^\d+ itens · 2 alterações no checklist padrão$/],

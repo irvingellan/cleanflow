@@ -451,10 +451,12 @@ export function ChecklistRunDetail({
             label={translate("checklists.itemCount")}
             value={translate("checklists.itemCountValue", { count: checklistRun.checklistItemCount })}
           />
-          <DetailItem
-            label={translate("checklists.inventoryCount")}
-            value={translate("checklists.inventoryCountValue", { count: checklistRun.inventoryItemCount })}
-          />
+          {checklistRun.inventoryItemCount > 0 && (
+            <DetailItem
+              label={translate("checklists.inventoryCount")}
+              value={translate("checklists.inventoryCountValue", { count: checklistRun.inventoryItemCount })}
+            />
+          )}
           <DetailItem
             label={translate("checklists.requiredPhotos")}
             value={translate(requiredPhotoCount === 1 ? "checklists.requiredPhotosValueOne" : "checklists.requiredPhotosValue", {
