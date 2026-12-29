@@ -13,6 +13,8 @@ for (const width of [1440, 390]) test(`real Job Detail intents at ${width}px`, a
     return route.abort();
   });
   await page.addInitScript(() => localStorage.setItem("cleanflow-language", "pt"));
+  // Two days before the service: once its day passes, the page suggests closing it instead.
+  await page.clock.setFixedTime("2026-10-03T12:00:00.000Z");
   await page.goto("/e2e/intent/job-detail.html");
   const scenario = page.getByLabel("Local synthetic scenario");
   const intentions = page.getByRole("region", { name: "O que você quer fazer?" });
