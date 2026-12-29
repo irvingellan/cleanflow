@@ -541,13 +541,13 @@ service cloud.firestore {
         allow create: if activeManager(orgId) && !automaticOfferJob(orgId, jobId)
           && !request.resource.data.keys()
             .hasAny(['cleanerAcknowledgedAt', 'cleanerAcknowledgedOfferId', 'assignmentMethod', 'confirmationChannel',
-              'removalReason', 'removalScheduleRevision', 'replacementOfferId', 'reportedWork', 'approvedWork', 'payoutCents', 'paySnapshot', 'payAdjustment'])
+              'removalReason', 'removalScheduleRevision', 'replacementOfferId', 'reportedWork', 'approvedWork', 'payoutCents', 'paySnapshot', 'payAdjustment', 'payProposal'])
           && assignmentParentRevisionAdvanced(orgId, jobId);
         allow update: if activeManager(orgId)
           && !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['cleanerAcknowledgedAt', 'cleanerAcknowledgedOfferId', 'assignmentMethod', 'confirmationChannel',
               'removalReason', 'removalScheduleRevision', 'replacementOfferId', 'reportedWork', 'approvedWork', 'payoutCents',
-              'paySnapshot', 'payAdjustment', 'sourceOfferId', 'source'])
+              'paySnapshot', 'payAdjustment', 'payProposal', 'sourceOfferId', 'source'])
           && (resource.data.get('approvedWork', null) == null
             || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cleanerId', 'isActive']))
           && (!automaticOfferJob(orgId, jobId)

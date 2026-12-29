@@ -20,6 +20,7 @@ const assignments = () => import("./handlers/assignments.js");
 const checklistAccess = () => import("./handlers/checklistAccess.js");
 const clientReports = () => import("./handlers/clientReports.js");
 const managerNotifications = () => import("./handlers/managerNotifications.js");
+const cleanerVisitReminders = () => import("./handlers/cleanerVisitReminders.js");
 const publicOfferHandlers = () => import("./handlers/publicOffer.js");
 const publicChecklistHandlers = () => import("./handlers/publicChecklist.js");
 const publicReports = () => import("./handlers/publicReports.js");
@@ -115,6 +116,7 @@ export const setJobCleanerSpots = onCall({ region: "us-central1" }, lazyHandler(
 export const updateJobPricing = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "updateJobPricing"));
 export const correctJobPrices = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "correctJobPrices"));
 export const adjustCleanerPay = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "adjustCleanerPay"));
+export const askCleanerPayChange = onCall({ region: "us-central1" }, lazyHandler(jobPriceCorrection, "askCleanerPayChange"));
 
 export const assignCleanerDirectly = onCall(
   { region: "us-central1" },
@@ -239,6 +241,18 @@ export const sendTodayExecutionReminder = onSchedule(
   lazyHandler(managerNotifications, "sendTodayExecutionReminder"),
 );
 
+// Every cleaner with a service tomorrow gets one reminder, and the manager learns who was not reached.
+export const sendCleanerVisitReminders = onSchedule(
+  {
+    schedule: "0 8 * * *",
+    timeZone: pilotReminderTimezone,
+    region: "us-central1",
+    retryCount: 0,
+    timeoutSeconds: 120,
+  },
+  lazyHandler(cleanerVisitReminders, "sendCleanerVisitReminders"),
+);
+
 export const previewManagerReminder = onCall(
   { region: "us-central1", secrets: [devCenterDeveloperUids] },
   lazyHandler(managerNotifications, "previewManagerReminder"),
@@ -323,6 +337,9 @@ export const respondToMyReschedule = onCall(
   { region: "us-central1" },
   lazyHandler(cleanerHub, "respondToMyReschedule"),
 );
+
+export const confirmMyVisit = onCall({ region: "us-central1" }, lazyHandler(cleanerHub, "confirmMyVisit"));
+export const answerMyPayProposal = onCall({ region: "us-central1" }, lazyHandler(cleanerHub, "answerMyPayProposal"));
 
 export const listMyUnavailability = onCall({ region: "us-central1" }, lazyHandler(unavailability, "listMyUnavailability"));
 export const setMyUnavailability = onCall({ region: "us-central1" }, lazyHandler(unavailability, "setMyUnavailability"));

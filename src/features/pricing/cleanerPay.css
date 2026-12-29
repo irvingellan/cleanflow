@@ -57,12 +57,15 @@
 .cleaner-pay__chip[data-tone="success"] { color: var(--cf-success-text); background: var(--cf-success-bg); box-shadow: inset 0 0 0 1px var(--cf-success-border); }
 .cleaner-pay__chip[data-tone="info"] { color: var(--cf-info-text); background: var(--cf-info-bg); box-shadow: inset 0 0 0 1px var(--cf-info-border); }
 
-.cleaner-pay__row > :is(.cleaner-pay__form, p) {
+.cleaner-pay__row > :is(.cleaner-pay__form, .cleaner-pay__notice, p) {
   grid-column: 1 / -1;
   margin: 0;
 }
 
-.cleaner-pay__row > .cleaner-pay__notice {
+.cleaner-pay__notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
   border-radius: var(--cf-radius-sm);
   padding: 8px 10px;
   color: var(--cf-warning-text);
@@ -71,6 +74,14 @@
   font-size: var(--cf-text-sm);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.cleaner-pay__notice p {
+  margin: 0;
+}
+
+.cleaner-pay__notice .button {
+  min-height: 44px;
 }
 
 .cleaner-pay__adjust {

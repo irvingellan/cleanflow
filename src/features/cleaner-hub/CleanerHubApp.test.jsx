@@ -7,6 +7,7 @@ import { hubTranslate } from "./cleanerHubMessages.js";
 import { dayHeading } from "../../lib/presentation.js";
 import { trackHistorySteps } from "../../test/historySteps.js";
 import { cleanerStartupTimeoutMs, serverVerifyIntervalMs, useCleanerHub } from "./useCleanerHub.js";
+import { VisitConfirmation } from "./VisitConfirmation.jsx";
 
 const today = localDateKey(new Date());
 const tomorrow = addDaysToKey(today, 1);
@@ -696,6 +697,111 @@ describe("availability in the cleaner account", () => {
 });
 
 describe("cleaner schedule decisions", () => {
+  it.each([[today, "Você vai hoje?"], [tomorrow, "Você vai amanhã?"]])("opens SCHEDULE for %s", async (scheduledDate, question) => {
+    const { service, handlers } = fakeService();
+    const notice = { id: "visit", type: "VISIT_TOMORROW", read: false, openable: true };
+    const inboxService = { list: vi.fn().mockResolvedValue({ items: [notice], unreadCount: 1 }),
+      open: vi.fn().mockResolvedValue({ state: "opened", destination: { kind: "SCHEDULE" } }) };
+    render(<CleanerHubApp hubOptions={{ service, inboxService }} />);
+    act(() => handlers.agenda({ entries: [{ ...entries[0], scheduledDate, scheduledStart: null }], fromCache: false }));
+    await userEvent.click(screen.getByRole("button", { name: /^Avisos/ }));
+    await userEvent.click(await screen.findByText("Ver minha agenda"));
+    expect(await screen.findByText(question)).toBeTruthy();
+  });
+  it("asks about tomorrow under today's services, until she confirms, without counting it as today", async () => {
+    const { service, handlers } = fakeService();
+    service.confirmMyVisit = vi.fn().mockResolvedValue({ visitConfirmed: true });
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    const visit = (id, date, changes) => ({ ...entries[0], id: `ana__${id}`, jobId: id, propertyName: `House ${id}`, scheduledDate: date, ...changes });
+    const show = (changes) => act(() => handlers.agenda({ entries: [visit("today", today, { jobStatus: "IN_PROGRESS" }), visit("asked", tomorrow, changes),
+      visit("sure", tomorrow, { visitConfirmed: true }), visit("moved", tomorrow, { reschedule: { state: "PENDING", scheduleRevision: 1 } }),
+      visit("later", addDaysToKey(today, 2))], fromCache: false }));
+    show();
+    const opened = () => screen.getAllByRole("button", { name: /House/ }).map((card) => card.dataset.jobId);
+    expect(await screen.findByRole("button", { name: "Hoje: 1 serviço" })).toHaveAttribute("aria-pressed", "true");
+    expect(opened()).toEqual(["today", "asked"]);
+    expect(screen.getByRole("heading", { name: new RegExp(dayTitle(tomorrow)) })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Confirmo" }));
+    show({ visitConfirmed: true });
+    expect(await screen.findByText("Presença confirmada")).toBeVisible();
+    expect(opened()).toEqual(["today", "asked"]);
+    await userEvent.click(screen.getByRole("button", { name: /^Concluídas/ }));
+    expect(screen.queryByText("Presença confirmada")).not.toBeInTheDocument();
+  });
+
+  describe("the manager's question about her pay", () => {
+    const job = { ...entries[0], jobId: "today", id: "ana__today", propertyName: "Oak Example House", scheduledDate: today };
+    const start = (changes) => {
+      const { service, handlers } = fakeService();
+      service.answerMyPayProposal = vi.fn();
+      render(<CleanerHubApp hubOptions={{ service }} />);
+      const show = (proposalId) => act(() => handlers.agenda({ entries: [job, { ...entries[0], ...changes,
+        payProposal: proposalId && { proposalId, amountCents: 9000, fromCents: 8000 } }], fromCache: false }));
+      return { service, show };
+    };
+    const accept = () => screen.queryAllByRole("button", { name: /^Aceito \$90/ });
+
+    it("is at the top of the schedule once, with the house and the day, whatever list is open", async () => {
+      const { show } = start();
+      show("q");
+      const question = await screen.findByRole("group", { name: /A gerente quer mudar o valor/ });
+      expect(question).toHaveTextContent("Maple Example House · Amanhã · 10:30");
+      expect(question).toHaveTextContent(/De \$80.* para \$90/);
+      expect(question).toHaveTextContent(/Até você responder, vale o combinado: \$80/);
+      await userEvent.click(screen.getByRole("button", { name: /^Agendadas/ }));
+      expect(accept()).toHaveLength(1);
+      await userEvent.click(screen.getByRole("button", { name: /Maple Example House/ }));
+      expect(screen.getByRole("heading", { name: "Maple Example House" })).toBeVisible();
+      expect(accept()).toHaveLength(1);
+    });
+
+    it("is also asked about a finished service", async () => {
+      const { show } = start({ jobStatus: "COMPLETED", scheduledDate: addDaysToKey(today, -1) });
+      show("q");
+      expect(await screen.findByText("Maple Example House · Ontem · 10:30")).toBeVisible();
+      expect(accept()).toHaveLength(1);
+    });
+
+    it.each([
+      ["Aceito", "ACCEPTED", /Você aceitou \$90/],
+      ["Não aceito", "DECLINED", /Você não aceitou\. Continua valendo \$80/],
+      ["Aceito", "stale", /Esta pergunta mudou/],
+    ])("says what became of the answer %s (%s), and asks again only about a new amount", async (button, state, result) => {
+      const { service, show } = start();
+      service.answerMyPayProposal.mockRejectedValueOnce(new Error("offline"));
+      if (state === "stale") service.answerMyPayProposal.mockRejectedValueOnce({ details: { reason: "stale-proposal" } });
+      else service.answerMyPayProposal.mockResolvedValueOnce({ state });
+      show("q");
+      const tap = async () => userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${button}`) }));
+      await tap();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para enviar. Tente de novo.");
+      await tap();
+      expect(service.answerMyPayProposal).toHaveBeenLastCalledWith({ jobId: "j1", proposalId: "q", decision: button === "Aceito" ? "ACCEPTED" : "DECLINED" });
+      show(null);
+      const line = await screen.findByText(result);
+      expect(line).toHaveTextContent("Maple Example House");
+      expect(accept()).toHaveLength(0);
+      show("next");
+      expect(accept()).toHaveLength(1);
+    });
+  });
+
+  it("confirms the current visit and asks again after a revision", async () => {
+    const { service, handlers } = fakeService();
+    service.confirmMyVisit = vi.fn().mockRejectedValueOnce({}).mockRejectedValueOnce({ details: { reason: "stale-schedule" } }).mockResolvedValue({ visitConfirmed: true });
+    render(<CleanerHubApp hubOptions={{ service }} />);
+    const show = (scheduleRevision, scheduledDate) => act(() => handlers.agenda({ entries: [{ ...entries[0], scheduleRevision, scheduledDate, scheduledStart: null }], fromCache: false }));
+    show(4, today);
+    expect(await screen.findByText("Você vai hoje?")).toBeTruthy();
+    for (const message of ["Não deu para confirmar. Tente de novo.", "O serviço mudou. Confira a agenda.", "Presença confirmada"]) {
+      await userEvent.click(screen.getByText("Confirmo"));
+      expect(await screen.findByText(message)).toBeTruthy();
+    }
+    expect(service.confirmMyVisit).toHaveBeenCalledWith({ jobId: "j1", scheduleRevision: 4 });
+    show(5, tomorrow);
+    await userEvent.click(screen.getByText(/^Agendadas/));
+    expect(await screen.findByText("Você vai amanhã?")).toBeTruthy();
+  });
   const pending = {
     ...entries[0], scheduleRevision: 4,
     reschedule: { state: "PENDING", scheduleRevision: 4, scheduledDate: tomorrow, scheduledStart: "14:30",
@@ -1152,8 +1258,8 @@ describe("CleanerHubApp agenda without repetition", () => {
     ], fromCache: false }));
 
     const day = screen.getByRole("region", { name: dayTitle(tomorrow) });
-    expect(within(day).getAllByRole("button").map((card) => card.dataset.jobId)).toEqual(["j1", "j3"]);
-    expect(within(day).getAllByRole("button")[1]).toHaveTextContent("15:45");
+    expect(within(day).getAllByRole("button").filter(button => button.dataset.jobId).map((card) => card.dataset.jobId)).toEqual(["j1", "j3"]);
+    expect(within(day).getAllByRole("button").filter(button => button.dataset.jobId)[1]).toHaveTextContent("15:45");
     expect(day).not.toHaveTextContent(shortDate(tomorrow));
     expect(screen.getByRole("region", { name: dayTitle(later) })).toBeVisible();
     expect(within(screen.getByRole("region", { name: "Data a confirmar" })).getByRole("button")).toHaveTextContent("Horário a combinar");
@@ -1282,4 +1388,10 @@ describe("CleanerHubApp and the phone's back gesture", () => {
     expect(screen.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
     expect(browserHistory.position()).toBe(0);
   });
+});
+
+it.each([{ scheduledDate: addDaysToKey(today, 2) }, { jobStatus: "COMPLETED" }, { jobStatus: "IN_PROGRESS" },
+  { kind: "OFFER" }, { reschedule: { state: "PENDING" } }])("hides the visit question for %o", changes => {
+  const { container } = render(<VisitConfirmation entry={{ ...entries[0], ...changes }} today={today} t={key => key} />);
+  expect(container).toBeEmptyDOMElement();
 });

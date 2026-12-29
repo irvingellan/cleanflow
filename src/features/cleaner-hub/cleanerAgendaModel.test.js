@@ -5,6 +5,7 @@ import {
   buildCleanerAgenda,
   formatAccessCodeInput,
   freshnessFor,
+  isVisitAsked,
   localDateKey,
   normalizeAccessCodeInput,
 } from "./cleanerAgendaModel.js";
@@ -69,6 +70,28 @@ describe("cleaner agenda buckets", () => {
   it("adds days across month ends in local date keys", () => {
     expect(addDaysToKey("2026-11-30", 1)).toBe("2026-12-01");
     expect(addDaysToKey("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("the question whether she is coming", () => {
+  const visit = { kind: "ASSIGNED", jobStatus: "ASSIGNED", scheduledDate: "2026-07-14", scheduledStart: "10:30" };
+  const asked = (changes, time = "08:00") => isVisitAsked({ ...visit, ...changes }, "2026-07-14", new Date(`2026-07-14T${time}:00-07:00`));
+
+  it("is for today, until the service starts, and for tomorrow", () => {
+    expect(asked({})).toBe(true);
+    expect(asked({}, "10:29")).toBe(true);
+    expect(asked({}, "10:30")).toBe(false);
+    expect(asked({ scheduledStart: null }, "18:00")).toBe(true);
+    expect(asked({ scheduledDate: "2026-07-15" }, "18:00")).toBe(true);
+    expect(asked({ scheduledDate: "2026-07-16" })).toBe(false);
+    expect(asked({ scheduledDate: "2026-07-13" })).toBe(false);
+  });
+
+  it("waits for the answer to a new time, and is over once the service started", () => {
+    expect(asked({ reschedule: { state: "PENDING" } })).toBe(false);
+    expect(asked({ reschedule: { state: "CONFIRMED" } })).toBe(true);
+    expect(asked({ jobStatus: "IN_PROGRESS" })).toBe(false);
+    expect(asked({ kind: "OFFER" })).toBe(false);
   });
 });
 

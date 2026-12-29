@@ -1,27 +1,129 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider, translateInLanguage } from "../../i18n/translations.js";
-import { adjustCleanerPay } from "./cleanerPayService.js";
+import { adjustCleanerPay, askCleanerPayChange } from "./cleanerPayService.js";
 import { JobCleanerPay } from "./JobCleanerPay.jsx";
 
-vi.mock("./cleanerPayService.js", () => ({ adjustCleanerPay: vi.fn() }));
+vi.mock("./cleanerPayService.js", () => ({ adjustCleanerPay: vi.fn(), askCleanerPayChange: vi.fn() }));
 
 const roster = ["first", "second"];
 const baseJob = { id: "job", schemaVersion: 2, operationalStatus: "COMPLETED", clientPrice: 200, cleanerPayout: 100, assignedCleanerIds: roster };
 
 function setup({ job = {}, first = {}, offers = [], language = "en", ...props } = {}) {
   const onRefresh = vi.fn().mockResolvedValue();
-  const view = render(<TranslationProvider><JobCleanerPay job={{ ...baseJob, ...job }} roster={roster} names={["Example One", "Example Two"]}
+  const screenWith = (first) => <TranslationProvider><JobCleanerPay job={{ ...baseJob, ...job }} roster={roster} names={["Example One", "Example Two"]}
     assignments={[{ id: "a1", cleanerId: "first", source: "MANAGER_DIRECT", ...first },
       { id: "a2", cleanerId: "second", source: "MANAGER_DIRECT" }]} offers={offers}
-    language={language} translate={(key, values) => translateInLanguage(language, key, values)} onRefresh={onRefresh} {...props} /></TranslationProvider>);
+    language={language} translate={(key, values) => translateInLanguage(language, key, values)} onRefresh={onRefresh} {...props} /></TranslationProvider>;
+  const view = render(screenWith(first));
   const row = (name) => within(screen.getByText(name).closest("li"));
-  return { ...view, onRefresh, row };
+  return { ...view, onRefresh, row, show: (first) => view.rerender(screenWith(first)) };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   adjustCleanerPay.mockResolvedValue({ unchanged: false });
+});
+
+describe("the question to a cleaner whose agreed pay would change", () => {
+  // She agreed to $125.00 and the job pays $50.00 now.
+  const mount = (payProposal, job) => setup({ first: { paySnapshot: { offeredCompensation: 125 }, payProposal }, job });
+  const askButton = () => screen.queryByRole("button", { name: "Ask Example One to accept $50.00" });
+  const cancelButton = () => screen.queryByRole("button", { name: "Cancel the question: Example One" });
+
+  it("is one tap away, and says it was sent", async () => {
+    askCleanerPayChange.mockResolvedValue({ state: "PENDING" });
+    const { onRefresh } = mount();
+    expect(cancelButton()).not.toBeInTheDocument();
+    fireEvent.click(askButton());
+    expect(askButton()).toBeDisabled();
+    expect(await screen.findByText("Question sent.")).toBeVisible();
+    expect(askCleanerPayChange).toHaveBeenCalledExactlyOnceWith({ jobId: "job", assignmentId: "a1", amountCents: 5000 });
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the answer and can be cancelled, also once the job pays what was agreed again", async () => {
+    askCleanerPayChange.mockResolvedValue({ state: "WITHDRAWN" });
+    mount({ state: "PENDING", amountCents: 5000 }, { cleanerPayout: 250 });
+    expect(screen.getByText("Waiting for Example One's answer: $50.00")).toBeVisible();
+    expect(askButton()).not.toBeInTheDocument();
+    fireEvent.click(cancelButton());
+    expect(await screen.findByText("Question cancelled.")).toBeVisible();
+    expect(askCleanerPayChange).toHaveBeenCalledExactlyOnceWith({ jobId: "job", assignmentId: "a1", amountCents: null });
+  });
+
+  it("can be asked again only when the job pays another amount", () => {
+    mount({ state: "PENDING", amountCents: 4000 });
+    expect(screen.getByText("Waiting for Example One's answer: $40.00")).toBeVisible();
+    expect(askButton()).toBeEnabled();
+    cleanup();
+    mount({ state: "PENDING", amountCents: 5000 });
+    expect(askButton()).not.toBeInTheDocument();
+  });
+
+  it("is not repeated after a no", () => {
+    mount({ state: "DECLINED", amountCents: 5000 });
+    expect(screen.getByText("Example One did not accept $50.00.")).toBeVisible();
+    expect(askButton()).not.toBeInTheDocument();
+    expect(cancelButton()).not.toBeInTheDocument();
+  });
+
+  it("gives way to the answer, which says who accepted the new amount", async () => {
+    askCleanerPayChange.mockResolvedValue({ state: "PENDING" });
+    const paySnapshot = { offeredCompensation: 125 };
+    const { show, row } = mount();
+    fireEvent.click(askButton());
+    expect(await screen.findByText("Question sent.")).toBeVisible();
+    show({ paySnapshot, payProposal: { state: "PENDING", proposalId: "q", amountCents: 5000 } });
+    expect(screen.getByText("Question sent.")).toBeVisible();
+    show({ paySnapshot, payProposal: { state: "ACCEPTED", proposalId: "q", amountCents: 5000 }, payAdjustment: { amountCents: 5000, acceptedByCleaner: true } });
+    expect(row("Example One").getByText("Accepted")).toBeVisible();
+    expect(screen.queryByText("Question sent.")).not.toBeInTheDocument();
+    show({ paySnapshot, payProposal: { state: "ACCEPTED", proposalId: "q", amountCents: 5000 }, payAdjustment: { amountCents: 6000 } });
+    expect(row("Example One").getByText("Adjusted")).toBeVisible();
+  });
+
+  it("starts from the amount she accepted when the job pays another one later", () => {
+    const accepted = { paySnapshot: { offeredCompensation: 125 }, payAdjustment: { amountCents: 7000, acceptedByCleaner: true } };
+    const { row, show } = setup({ first: accepted });
+    const keepsHerYes = () => expect(row("Example One").getByText("Accepted")).toBeVisible();
+    expect(row("Example One").getByText(/^Agreed: \$70\.00\. The job now pays \$50\.00\./)).toBeVisible();
+    expect(askButton()).toBeEnabled();
+    keepsHerYes();
+    show({ ...accepted, payProposal: { state: "PENDING", proposalId: "q", amountCents: 5000 } });
+    expect(screen.getByText("Waiting for Example One's answer: $50.00")).toBeVisible();
+    keepsHerYes();
+    show({ ...accepted, payProposal: { state: "DECLINED", proposalId: "q", amountCents: 5000 } });
+    expect(screen.getByText("Example One did not accept $50.00.")).toBeVisible();
+    keepsHerYes();
+    cleanup();
+    setup({ first: accepted, job: { cleanerPayout: 140 } });
+    expect(screen.queryByText(/Agreed:/)).not.toBeInTheDocument();
+  });
+
+  it("is read again when the manager comes back to the app, only while it waits", () => {
+    const now = vi.spyOn(Date, "now");
+    const comeBack = () => { now.mockReturnValue(Date.now() + 120_000); fireEvent.focus(window); };
+    now.mockReturnValue(1_000_000);
+    const { onRefresh, show } = mount({ state: "PENDING", proposalId: "q", amountCents: 5000 });
+    onRefresh.mockRejectedValueOnce(new Error("offline"));
+    comeBack();
+    expect(onRefresh).toHaveBeenCalledOnce();
+    show({ payProposal: { state: "DECLINED", proposalId: "q", amountCents: 5000 } });
+    comeBack();
+    expect(onRefresh).toHaveBeenCalledOnce();
+    now.mockRestore();
+  });
+
+  it("is over once she is paid, and says when it could not be sent", async () => {
+    mount({ state: "PENDING", amountCents: 5000 }, { payoutIdsByCleaner: { first: "payout" } });
+    expect(screen.queryByText(/Waiting for/)).not.toBeInTheDocument();
+    cleanup();
+    askCleanerPayChange.mockRejectedValue({ details: { reason: "cleaner-already-paid" } });
+    mount();
+    fireEvent.click(askButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("already marked as paid");
+  });
 });
 
 it("shows each amount and saves one cleaner's new amount with a required reason", async () => {

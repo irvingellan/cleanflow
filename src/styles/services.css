@@ -1328,6 +1328,7 @@
   font-weight: 600;
 }
 
+.dashboard-next-item__reminder.is-confirmed,
 .dashboard-next-item__reminder.is-sent {
   color: var(--cf-success-text);
   background: var(--cf-success-bg);

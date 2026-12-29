@@ -684,6 +684,7 @@
 .hb-reschedule-actions .hb-decline { border-color: var(--cf-risk-text); color: var(--cf-risk-text); background: var(--cf-risk-bg); }
 .hb-reschedule-result, .hb-schedule-feedback { margin: 0; padding: 8px 12px; border-radius: 10px; color: var(--cf-success-text); background: var(--cf-success-bg); }
 .hb-schedule-feedback[role="alert"] { color: var(--cf-warning-text); background: var(--cf-warning-bg); }
+.hb-visit-done { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .hb-jobs li > .hb-reschedule, .hb-jobs li > .hb-reschedule-result { margin-top: 4px; }
 .cf-notice__body > .hb-reschedule, .cf-notice__body > .hb-reschedule-result { margin-top: 8px; }
 .hb-root .cf-notice:has(.hb-reschedule) { grid-template-columns: auto minmax(0,1fr); align-items: start; }

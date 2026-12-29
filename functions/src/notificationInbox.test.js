@@ -157,3 +157,23 @@ it("says how many services one notice speaks for, and only a number it can trust
   const { items } = await query(database, {});
   expect(items.map((item) => item.serviceCount)).toEqual([7, 3, undefined, undefined, undefined]);
 });
+
+it("allows a completed job push only for the pending question", async () => {
+  const { cleanerNotificationTarget } = await import("./notificationInbox.js");
+  const { inboxEventRecord, inboxEventId } = await import("./notificationInboxEvents.js");
+  const event = inboxEventRecord({ eventId: inboxEventId("q"), organizationId, cleanerId, jobId: "job", type: "PAY_QUESTION", proposalId: "q" });
+  const org = databaseFixture({}).database.doc("organizations/" + organizationId);
+  const collection = org.collection;
+  org.collection = name => {
+    const jobs = collection(name);
+    const doc = jobs.doc;
+    jobs.doc = id => ({ ...doc(id), collection: () => ({ where: () => ({}) }) });
+    return jobs;
+  };
+  for (const state of ["PENDING", "DECLINED"]) {
+    const transaction = { get: async ref => ref.path?.endsWith("/job")
+      ? { data: () => ({ organizationId, schemaVersion: 2, assignedCleanerIds: [cleanerId], operationalStatus: "COMPLETED" }) }
+      : { docs: [{ data: () => ({ cleanerId, isActive: true, payProposal: { proposalId: "q", state } }) }] } };
+    expect(Boolean(await cleanerNotificationTarget(transaction, org, event, { organizationId, cleanerId }))).toBe(state === "PENDING");
+  }
+});

@@ -10,10 +10,14 @@ export const managerOperationalNotificationCollection = "managerNotificationDeli
 export const managerOperationalNotificationTypes = Object.freeze({
   interest: "CLEANER_INTERESTED", acknowledgment: "ASSIGNMENT_CONFIRMED",
   automatic: managerInboxTypes.automatic, automaticBatchFilled: managerInboxTypes.automaticBatchFilled,
+  payAccepted: managerInboxTypes.payAccepted,
+  payDeclined: managerInboxTypes.payDeclined,
   rescheduleDeclined: managerInboxTypes.rescheduleDeclined,
 });
 const copies = {
   en: {
+    PAY_ACCEPTED: ["Cleaner accepted the new pay", (cleaner, property) => `${cleaner} accepted the new pay for ${property}.`],
+    PAY_DECLINED: ["Cleaner kept the agreed pay", (cleaner, property) => `${cleaner} did not accept the new pay for ${property}.`],
     CLEANER_INTERESTED: ["👤 Cleaner interested", (cleaner, property) => `${cleaner} is interested in ${property}.`],
     ASSIGNMENT_CONFIRMED: ["✅ Cleaner confirmed", (cleaner, property) => `${cleaner} confirmed ${property}.`],
     AUTO_ASSIGNMENT_CONFIRMED: ["Cleaner assigned automatically", (cleaner, property, when) => `${cleaner} accepted ${property}${when ? ` for ${when}` : ""}.`],
@@ -22,6 +26,8 @@ const copies = {
     cleaner: "A cleaner", property: "a property",
   },
   pt: {
+    PAY_ACCEPTED: ["Cleaner aceitou o novo valor", (cleaner, property) => `${cleaner} aceitou o novo valor de ${property}.`],
+    PAY_DECLINED: ["Cleaner manteve o combinado", (cleaner, property) => `${cleaner} não aceitou o novo valor de ${property}.`],
     CLEANER_INTERESTED: ["👤 Cleaner interessado", (cleaner, property) => `${cleaner} tem interesse em ${property}.`],
     ASSIGNMENT_CONFIRMED: ["✅ Cleaner confirmou", (cleaner, property) => `${cleaner} confirmou ${property}.`],
     AUTO_ASSIGNMENT_CONFIRMED: ["Cleaner atribuída automaticamente", (cleaner, property, when) => `${cleaner} aceitou ${property}${when ? ` para ${when}` : ""}.`],
@@ -30,6 +36,8 @@ const copies = {
     cleaner: "Um cleaner", property: "uma propriedade",
   },
   es: {
+    PAY_ACCEPTED: ["La cleaner aceptó el nuevo pago", (cleaner, property) => `${cleaner} aceptó el nuevo pago de ${property}.`],
+    PAY_DECLINED: ["La cleaner mantuvo lo acordado", (cleaner, property) => `${cleaner} no aceptó el nuevo pago de ${property}.`],
     CLEANER_INTERESTED: ["👤 Cleaner interesado", (cleaner, property) => `${cleaner} está interesado en ${property}.`],
     ASSIGNMENT_CONFIRMED: ["✅ Cleaner confirmó", (cleaner, property) => `${cleaner} confirmó ${property}.`],
     AUTO_ASSIGNMENT_CONFIRMED: ["Cleaner asignada automáticamente", (cleaner, property, when) => `${cleaner} aceptó ${property}${when ? ` para ${when}` : ""}.`],
@@ -52,8 +60,12 @@ export function managerOfferNotificationGeneration(offer) {
 
 export function managerOperationalNotificationEventId({
   organizationId, jobId, eventType, offerId, assignmentId, offerGeneration = "legacy", batchId,
-  cleanerId, scheduleRevision,
+  cleanerId, scheduleRevision, proposalId,
 }) {
+  if ([managerInboxTypes.payAccepted, managerInboxTypes.payDeclined].includes(eventType)) {
+    if (![organizationId, jobId, cleanerId, proposalId].every(validInboxSegment)) throw new Error("Invalid pay notification.");
+    return inboxEventId(organizationId, jobId, eventType, cleanerId, proposalId);
+  }
   const automatic = eventType === managerOperationalNotificationTypes.automatic;
   const filled = eventType === managerOperationalNotificationTypes.automaticBatchFilled;
   if (eventType === managerOperationalNotificationTypes.rescheduleDeclined) {
@@ -153,6 +165,24 @@ export function createRescheduleDeclineNotice(transaction, organization, job, {
   createManagerInboxItem(transaction, organization, { eventId, jobId: job.id, type: eventType, automaticOffer: notice });
 }
 
+export function createPayResponseNotice(transaction, organization, job, {
+  organizationId, cleanerId, proposalId, eventType, cleanerName, propertyName,
+}) {
+  if (organization.path !== "organizations/" + organizationId || job.path !== organization.path + "/jobs/" + job.id) {
+    throw new Error("Manager pay notification scope is invalid.");
+  }
+  const eventId = managerOperationalNotificationEventId({
+    organizationId, jobId: job.id, eventType, cleanerId, proposalId,
+  });
+  const notice = automaticOfferNotice(eventType, { cleanerLabel: cleanerName });
+  transaction.create(job.collection(managerOperationalNotificationCollection).doc(eventId), {
+    eventId, eventType, cleanerId, proposalId,
+    propertyName: safeName(propertyName, null), ...(notice ? { automaticOffer: notice } : {}),
+    deliveryProvider: "fcm", deliveryStatus: "PENDING", createdAt: FieldValue.serverTimestamp(),
+  });
+  createManagerInboxItem(transaction, organization, { eventId, jobId: job.id, type: eventType, automaticOffer: notice });
+}
+
 function safeName(value, fallback) {
   return typeof value === "string" && value.trim()
     ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) : fallback;
@@ -204,7 +234,8 @@ export async function processManagerOperationalNotification({
     const data = snapshot.data();
     let expected;
     try { expected = managerOperationalNotificationEventId({ ...data, organizationId, jobId }); } catch { return null; }
-    const validCleanerId = [managerOperationalNotificationTypes.automatic, managerOperationalNotificationTypes.rescheduleDeclined]
+    const validCleanerId = [managerOperationalNotificationTypes.automatic, managerOperationalNotificationTypes.rescheduleDeclined,
+      managerInboxTypes.payAccepted, managerInboxTypes.payDeclined]
       .includes(data.eventType) ? validInboxSegment : validSegment;
     if (eventId !== expected || data.eventId !== eventId || data.deliveryProvider !== "fcm"
       || ([managerOperationalNotificationTypes.acknowledgment, managerOperationalNotificationTypes.automatic].includes(data.eventType)

@@ -36,7 +36,7 @@ describe("cleaner agenda projection", () => {
       organizationId: "org", cleanerId: "ana", jobId: "j1", jobStatus: "ASSIGNED",
       scheduledDate: "2026-11-06", scheduledStart: "10:30", propertyName: "Maple Example House",
       address: null, notes: "Synthetic task A\nSynthetic task B",
-      scheduleRevision: 2, reschedule: null, kind: "ASSIGNED", serviceType: "STANDARD", acknowledged: true, offerStatus: null, offeredCompensation: null,
+      scheduleRevision: 2, visitConfirmed: false, reschedule: null, kind: "ASSIGNED", serviceType: "STANDARD", acknowledged: true, offerStatus: null, offeredCompensation: null,
       checklist: { status: "NONE", started: false }, checklistStatus: "NONE", checklistStarted: false,
     });
     expect(JSON.stringify([...entries.values()])).not.toMatch(/250|150|private/);
@@ -302,4 +302,16 @@ describe("cleaner agenda projection", () => {
     expect(entries.get("bia")).not.toHaveProperty("checklist");
     expect(sameEntry(entries.get("ana"), { ...entries.get("ana"), checklistStarted: false })).toBe(false);
   });
+});
+
+it("projects only pending unpaid proposal amounts", () => {
+  const fields = { proposalId: "q", amountCents: 8000, fromCents: 6000 };
+  const project = extra => computeAgendaEntries({ organizationId: "org", jobId: "j", job: job(extra), now,
+    assignments: [{ cleanerId: "ana", isActive: true, payProposal: { ...fields, state: "PENDING", byUid: "private" } }] }).get("ana");
+  expect(project({}).payProposal).toEqual(fields);
+  expect(project({ operationalStatus: "OFFERED" }).payProposal).toBeUndefined();
+  for (const marker of [{ payoutId: "p" }, { payoutPaidAt: {} }, { payoutIdsByCleaner: { ana: "p" } }]) {
+    expect(project(marker).payProposal).toBeUndefined();
+    expect(sameEntry(project({}), project(marker))).toBe(false);
+  }
 });

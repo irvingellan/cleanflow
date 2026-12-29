@@ -81,13 +81,13 @@ function formatCorrectionPrice(pricing, language, translate) {
 }
 
 /** The reason is shown only when the manager wrote it. The server's own notes are fixed English text. */
-function correctionSummary({ kind, before = {}, after = {}, reason }, { t, language, translate }) {
+function correctionSummary({ kind, acceptedByCleaner, before = {}, after = {}, reason }, { t, language, translate }) {
   const amount = (cents) => Number.isSafeInteger(cents) ? formatPrice(cents / 100, translate) : t.unknown;
   const minutes = (value) => Number.isInteger(value) ? formatWorkedMinutes(value) : t.unknown;
   switch (kind) {
     case "CLIENT_PRICE": return { title: t.clientPrice, reason,
       change: `${formatCorrectionPrice(before, language, translate)} → ${formatCorrectionPrice(after, language, translate)}` };
-    case "PAY_ADJUSTMENT": return { title: t.history, reason, change: `${amount(before.payoutCents)} → ${amount(after.payoutCents)}` };
+    case "PAY_ADJUSTMENT": return { title: t.history, reason: acceptedByCleaner ? t.accepted : reason, change: `${amount(before.payoutCents)} → ${amount(after.payoutCents)}` };
     case "PAY_ADJUSTMENT_CLEARED": return { title: t.adjustmentCleared, change: amount(before.payoutCents) };
     case "CLEANER_PAY": return { title: t.recalculated, change: `${amount(before.payoutCents)} → ${amount(after.payoutCents)}` };
     case "WORKED_TIME": return { title: t.hours, change: `${minutes(before.minutes)} → ${minutes(after.minutes)}` };

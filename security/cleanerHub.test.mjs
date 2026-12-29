@@ -2362,6 +2362,42 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   await assertFails(cleanerDb(uidB).doc(`${root}/cleanerAgenda/cleaner-a__${jobId}`).get());
 });
 
+test("only the asked cleaner can accept a server-owned pay proposal", async () => {
+  const { askCleanerPayChange, answerMyPayProposal } = functionsIndex;
+  const jobId = "pay-question-job";
+  await link("cleaner-a");
+  await link("cleaner-b");
+  await createJob(jobId, { operationalStatus: "COMPLETED", assignedCleanerIds: ["cleaner-a", "cleaner-b"], cleanerPayout: 120 });
+  const job = admin.doc(`${root}/jobs/${jobId}`);
+  const offer = job.collection("offers").doc("cleaner-a");
+  const own = job.collection("assignments").doc("cleaner-a");
+  const teammate = job.collection("assignments").doc("cleaner-b");
+  await offer.set({ jobId, organizationId: org, cleanerId: "cleaner-a", status: "ACCEPTED", offeredCompensation: 60 });
+  await own.set({ jobId, organizationId: org, cleanerId: "cleaner-a", isActive: true, source: "OFFER", sourceOfferId: "cleaner-a" });
+  await teammate.set({ jobId, organizationId: org, cleanerId: "cleaner-b", isActive: true, source: "MANAGER_DIRECT",
+    paySnapshot: { offeredCompensation: 60 } });
+  const entry = async id => (await admin.doc(`${root}/cleanerAgenda/${id}__${jobId}`).get()).data();
+  await sync(jobId);
+  const before = await entry("cleaner-b");
+  const { proposalId } = await askCleanerPayChange.run(managerRequest({ jobId, assignmentId: "cleaner-a", amountCents: 8500 }));
+  await sync(jobId);
+  assert.deepEqual((await entry("cleaner-a")).payProposal, { proposalId, amountCents: 8500, fromCents: 6000 });
+  assert.deepEqual(await entry("cleaner-b"), before);
+  for (const browser of [environment.authenticatedContext("manager").firestore(), cleanerDb(uidA)]) {
+    await assertFails(browser.doc(own.path).update({ payProposal: { state: "ACCEPTED" } }));
+  }
+  const data = { jobId, proposalId, decision: "ACCEPTED" };
+  await assert.rejects(answerMyPayProposal.run(cleanerRequest(uidB, data)), { code: "failed-precondition" });
+  assert.equal((await own.get()).get("payAdjustment"), undefined);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await answerMyPayProposal.run(cleanerRequest(uidA, data)), { state: "ACCEPTED", proposalId });
+  }
+  assert.equal((await job.collection("corrections").get()).size, 1);
+  await sync(jobId);
+  assert.equal((await entry("cleaner-a")).offeredCompensation, 85);
+  assert.equal((await entry("cleaner-a")).payProposal, undefined);
+});
+
 test("a pay adjustment is server-owned, stays private and never reaches a paid cleaner, an offer or a teammate", async () => {
   const { adjustCleanerPay } = functionsIndex;
   const jobId = "pay-adjustment-job";

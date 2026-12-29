@@ -1,5 +1,9 @@
 export default {
   en: {
+    "dashboard.visitConfirmedOne": "Cleaner confirmed",
+    "dashboard.visitConfirmed": "Cleaners confirmed",
+    "jobs.visitConfirmed": "Confirmed {time}",
+    "jobs.autoReminder": "Reminded by the app {time}",
     "compact.previewSurface": "Synthetic preview screen",
     "jobs.moreActions": "More actions",
     "jobs.intentConfirmInterested": "Confirm interested cleaner", "jobs.intentReviewInterested": "Review interested cleaners", "jobs.intentAwaitingResponses": "See offers awaiting replies", "jobs.intentSeeOffers": "See offers",
@@ -81,6 +85,10 @@ export default {
     "clients.title": "Clients", "clients.new": "New client", "clients.loading": "Loading clients…", "clients.error": "Unable to load clients.", "clients.empty": "No clients found.", "clients.createTitle": "New client", "clients.name": "Client name", "clients.save": "Save client", "clients.creating": "Saving…", "clients.nameRequired": "Enter a client name.", "clients.createError": "Unable to create client.", "clients.view": "View {client}", "clients.details": "Client details", "clients.linkedProperties": "Linked properties", "clients.propertiesLoading": "Loading linked properties…", "clients.propertiesError": "Unable to load linked properties.", "clients.noLinkedProperties": "No linked properties.", "clients.upcomingService": "Upcoming job", "clients.upcomingServices": "Upcoming jobs", "clients.noUpcomingService": "No upcoming job", "clients.recentHistory": "Recent history", "clients.historyLoading": "Loading client history…", "clients.historyError": "Unable to load client history.", "clients.noRecentHistory": "No recent jobs.",
   },
   pt: {
+    "dashboard.visitConfirmedOne": "Cleaner confirmou",
+    "dashboard.visitConfirmed": "Cleaners confirmaram",
+    "jobs.visitConfirmed": "Confirmou em {time}",
+    "jobs.autoReminder": "Avisada pelo app em {time}",
     "compact.previewSurface": "Tela da prévia sintética",
     "jobs.moreActions": "Mais ações",
     "jobs.intentConfirmInterested": "Confirmar cleaner interessada", "jobs.intentReviewInterested": "Revisar interessadas", "jobs.intentAwaitingResponses": "Ver ofertas aguardando resposta", "jobs.intentSeeOffers": "Ver ofertas",
@@ -163,6 +171,10 @@ export default {
     "dashboard.needsAttentionDescription": "Principais prioridades operacionais entre atribuições, interesse de cleaners e problemas.",
   },
   es: {
+    "dashboard.visitConfirmedOne": "La cleaner confirmó",
+    "dashboard.visitConfirmed": "Las cleaners confirmaron",
+    "jobs.visitConfirmed": "Confirmó el {time}",
+    "jobs.autoReminder": "Avisada por la app el {time}",
     "compact.previewSurface": "Pantalla de vista previa sintética",
     "jobs.moreActions": "Más acciones",
     "jobs.intentConfirmInterested": "Confirmar cleaner interesada", "jobs.intentReviewInterested": "Revisar interesadas", "jobs.intentAwaitingResponses": "Ver ofertas esperando respuesta", "jobs.intentSeeOffers": "Ver ofertas",

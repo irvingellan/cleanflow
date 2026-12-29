@@ -277,3 +277,12 @@ describe("committed manager operational notification events", () => {
     }
   });
 });
+
+it("keeps pay responses free of amounts", async () => {
+  const { managerOperationalFcmMessages } = await import("./managerOperationalNotifications.js");
+  for (const type of ["PAY_ACCEPTED", "PAY_DECLINED"]) {
+    const messages = managerOperationalFcmMessages(["en", "pt", "es"].map(language => ({ data: () => ({ language }) })),
+      "event", type, { automaticOffer: { cleanerLabel: "Alex" }, propertyName: "Site" });
+    for (const { data } of messages) expect(data.body).toMatch(/^Alex .*Site\.$/);
+  }
+});

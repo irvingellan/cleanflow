@@ -337,3 +337,19 @@ describe("Notification Inbox", () => {
     expect(within(screen.getByRole("region", { name: "Avisos" })).getByRole("status")).toHaveTextContent("Nenhum aviso novo");
   });
 });
+
+it("names pay notices", () => {
+  const notices = ["PAY_QUESTION", "PAY_ACCEPTED", "PAY_DECLINED"].map((type, id) => ({
+    ...items[0], id: String(id), type, automaticOffer: { cleanerLabel: "Example" },
+  }));
+  render(<NotificationInbox inbox={{ state: "ready", items: notices, refresh: vi.fn(), loadedUnreadCount: 1 }} language="en" onOpen={vi.fn()} />);
+  for (const title of ["Question about your pay", "New pay accepted", "New pay not accepted"]) expect(screen.getByText(title)).toBeTruthy();
+});
+
+it.each([["pt", "Serviço amanhã", "Lembrete de amanhã", "Ana, Bia e mais 1"], ["en", "Job tomorrow", "Tomorrow's reminder", "Ana, Bia, and 1 more"]])("renders visit notices in %s", (language, visit, summary, names) => {
+  const notices = [{ ...items[0], type: "VISIT_TOMORROW" }, { ...items[1], type: "CLEANERS_REMINDED", reached: 1, notReached: 3, names: ["Ana", "Bia"] }];
+  render(<NotificationInbox inbox={{ state: "ready", items: notices, refresh: vi.fn(), loadedUnreadCount: 1 }} language={language} onOpen={vi.fn()} />);
+  expect(screen.getByText(visit)).toBeTruthy();
+  expect(screen.getByText(summary)).toBeTruthy();
+  expect(screen.getByText(new RegExp(names))).toBeTruthy();
+});

@@ -11,6 +11,7 @@ import { JobIssuesSection } from "./JobIssuesSection.jsx";
 import { JobDetailsSection } from "./JobDetailsSection.jsx";
 import { JobPriceCorrections } from "./JobPriceCorrection.jsx";
 import { JobChecklistSection } from "./JobChecklistSection.jsx";
+import { jobReminderState } from "./cleanerReminderLog.js";
 import { JobReminderPreview } from "./JobReminderPreview.jsx";
 import { JobAssignmentRoster } from "./JobAssignmentRoster.jsx";
 import { JobOffersSection } from "./JobOffersSection.jsx";
@@ -448,7 +449,8 @@ export function JobDetail({
   const isHistorical = Boolean(job.archivedAt) || isCompleted;
   const primaryIntent = isHistorical
     ? null
-    : isLoadingChecklistRun || hasChecklistRunError
+    // Whoever already said they are coming needs no reminder.
+    : isLoadingChecklistRun || hasChecklistRunError || (!checklistRun && jobReminderState(job) === "confirmed")
       ? { intent: "checklist", label: "jobs.intent.checklist" }
       : checklistRun
         ? { intent: "checklist", label: checklistRun.status === "READY_FOR_REVIEW"

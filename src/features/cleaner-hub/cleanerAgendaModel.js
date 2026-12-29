@@ -10,6 +10,10 @@ const serviceDateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
+const serviceTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
 export function localDateKey(date = new Date()) {
   const parts = serviceDateFormatter.formatToParts(date);
   const part = (type) => parts.find((entry) => entry.type === type).value;
@@ -50,6 +54,16 @@ export function buildCleanerAgenda(entries = [], { now = new Date() } = {}) {
     .filter((entry) => !entry.scheduledDate || entry.scheduledDate >= today)
     .sort(byTime);
   return { today: todayList, upcoming, completed, offers, openCount: todayList.length + upcoming.length };
+}
+
+/**
+ * Who has a service tomorrow, or today until it starts, is asked whether they are coming.
+ * A new time is answered first.
+ */
+export function isVisitAsked(entry, today, now = new Date()) {
+  if (entry.kind !== "ASSIGNED" || entry.jobStatus !== "ASSIGNED" || entry.reschedule?.state === "PENDING") return false;
+  if (entry.scheduledDate === today) return !entry.scheduledStart || serviceTimeFormatter.format(now) < entry.scheduledStart;
+  return entry.scheduledDate === addDaysToKey(today, 1);
 }
 
 export function findAgendaEntry(entries, jobId) {

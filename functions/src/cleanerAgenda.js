@@ -127,6 +127,9 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
   for (const cleanerId of roster) {
     const assignment = assignments.find(item => item?.cleanerId === cleanerId && item.isActive === true
       && belongsToJob(item, organizationId, jobId));
+    const proposal = assignment?.payProposal;
+    const pendingPay = proposal?.state === "PENDING" && assignedStatuses.includes(job.operationalStatus)
+      && !job.payoutId && !job.payoutPaidAt && !job.payoutIdsByCleaner?.[cleanerId];
     const reschedule = projectCleanerReschedule({
       job, cleanerId, organizationId, jobId, scheduleRevision: job.scheduleRevision, assignment, history: scheduleHistory,
     });
@@ -150,7 +153,11 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
     entries.set(cleanerId, {
       ...baseEntry(organizationId, jobId, cleanerId, job),
       kind: agendaKinds.assigned,
+      visitConfirmed: job.visitConfirmations?.[cleanerId]?.scheduleRevision === revision(job.scheduleRevision),
       ...holderDetails,
+      ...(pendingPay && { payProposal: {
+        proposalId: proposal.proposalId, amountCents: proposal.amountCents, fromCents: proposal.fromCents,
+      } }),
       acknowledged: Boolean(assignment?.cleanerAcknowledgedAt),
       offerStatus: null,
       ...pay,
@@ -214,12 +221,13 @@ export function agendaEntryId(cleanerId, jobId) {
 
 const comparedFields = [
   "organizationId", "cleanerId", "jobId", "kind", "jobStatus", "scheduledDate", "scheduledStart", "completedDate",
-  "propertyName", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "payAdjusted", "offerExpiresAtMs",
+  "propertyName", "visitConfirmed", "scheduleRevision", "acknowledged", "offerStatus", "offeredCompensation", "offeredFirstSlotExtraCents", "offeredPayEstimated", "payAdjusted", "offerExpiresAtMs",
   "offerDistributionMode", "confirmationMode", "replacementOfferId", "checklistStatus", "checklistStarted", "serviceType", "address", "notes",
 ];
 
 export function sameEntry(previous, next) {
-  return Boolean(previous) && isDeepStrictEqual(previous.reschedule, next.reschedule)
+  return Boolean(previous) && isDeepStrictEqual(previous.payProposal, next.payProposal)
+    && isDeepStrictEqual(previous.reschedule, next.reschedule)
     && isDeepStrictEqual(previous.offeredPay, next.offeredPay)
     && isDeepStrictEqual(previous.workedTime, next.workedTime)
     && comparedFields.every((field) => (previous[field] ?? null) === (next[field] ?? null));
