@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { JobDetail } from "./JobDetail.jsx";
-import { buildServiceLifecycleFixtures } from "../../../scripts/serviceLifecycleFixtures.mjs";
+import { buildServiceLifecycleFixtures, serviceLifecycleNow } from "../../../scripts/serviceLifecycleFixtures.mjs";
 
 vi.mock("../cleaners/cleanerService.js", () => ({ getCleanerContactsById: vi.fn().mockResolvedValue({}) }));
 
@@ -24,7 +24,11 @@ function setup(id = "unassigned", overrides = {}) {
 }
 
 describe("Job Detail progressive disclosure", () => {
-  afterEach(() => window.localStorage.removeItem("cleanflow-language"));
+  beforeEach(() => { vi.useFakeTimers({ now: new Date(serviceLifecycleNow), toFake: ["Date"] }); });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.localStorage.removeItem("cleanflow-language");
+  });
 
   it("starts with seven closed groups and secondary intents closed, while primary facts remain visible", () => {
     const { container, mutation } = setup("in-progress");

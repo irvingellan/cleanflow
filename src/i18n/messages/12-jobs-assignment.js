@@ -1,5 +1,7 @@
 export default {
   en: {
+  "jobs.intent.hours": "Add hours",
+  "jobs.intentApproveHours": "Approve hours",
   "jobs.assignCleanerDirectly": "Assign cleaner",
   "jobs.cleanerPickerResults": "Matching cleaners",
   "jobs.cleanerPickerSelected": "Selected for assignment: {name}",
@@ -27,6 +29,8 @@ export default {
   "jobs.reminderChecklistLink": "Cleaning checklist: {url}",
   },
   pt: {
+  "jobs.intent.hours": "Lançar horas",
+  "jobs.intentApproveHours": "Aprovar horas",
   "jobs.assignCleanerDirectly": "Atribuir cleaner",
   "jobs.cleanerPickerResults": "Cleaners encontradas",
   "jobs.cleanerPickerSelected": "Selecionada para atribuição: {name}",
@@ -54,6 +58,8 @@ export default {
   "jobs.reminderChecklistLink": "Checklist da limpeza: {url}",
   },
   es: {
+  "jobs.intent.hours": "Registrar horas",
+  "jobs.intentApproveHours": "Aprobar horas",
   "jobs.assignCleanerDirectly": "Asignar cleaner",
   "jobs.cleanerPickerResults": "Cleaners encontradas",
   "jobs.cleanerPickerSelected": "Seleccionada para asignación: {name}",

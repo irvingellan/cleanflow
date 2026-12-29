@@ -223,6 +223,30 @@ test("cleaners and managers maintain availability blocks without changing assign
   assert.equal((await job.collection("assignments").where("isActive", "==", true).get()).size, 1);
 });
 
+test("a cleaner who already has a service on a day talks to the manager instead of saving time off", async () => {
+  await link("cleaner-a");
+  await link("cleaner-b");
+  const jobId = "time-off-job";
+  await createJob(jobId);
+  await assignCleanerDirectly.run(managerRequest({ jobId, cleanerId: "cleaner-a" }));
+  await sync(jobId);
+  const blocks = admin.collection(`${root}/cleanerUnavailability`);
+  const refused = error => error.code === "failed-precondition" && error.details?.reason === "assigned-service" && error.details.count === 1;
+  const only = days => ({ startDate: dateKey(days), endDate: dateKey(days) });
+  for (const period of [only(3), { startDate: dateKey(1), endDate: dateKey(5) }, { ...only(3), startTime: "06:00", endTime: "07:00" }]) {
+    await assert.rejects(setMyUnavailability.run(cleanerRequest(uidA, period)), refused);
+  }
+  assert.equal((await blocks.get()).size, 0);
+  // Free days, a teammate and the manager are not held by it.
+  assert.equal((await setMyUnavailability.run(cleanerRequest(uidA, only(4)))).block.createdBy, "CLEANER");
+  assert.equal((await setMyUnavailability.run(cleanerRequest(uidB, only(3)))).block.createdBy, "CLEANER");
+  assert.equal((await setCleanerUnavailability.run(managerRequest({ ...only(3), cleanerId: "cleaner-a" }))).block.createdBy, "MANAGER");
+  // Once the service is with somebody else, the days are free again.
+  await admin.doc(`${root}/jobs/${jobId}`).update({ assignedCleanerIds: ["cleaner-c"] });
+  await sync(jobId);
+  assert.equal((await setMyUnavailability.run(cleanerRequest(uidA, { startDate: dateKey(1), endDate: dateKey(5) }))).block.createdBy, "CLEANER");
+});
+
 test("the manager can maintain periods for an inactive profile while cleaner access stays revoked", async () => {
   await link("cleaner-a");
   await admin.doc(root + "/cleaners/cleaner-a").update({ active: false });

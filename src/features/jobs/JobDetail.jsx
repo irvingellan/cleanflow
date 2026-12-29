@@ -1,6 +1,8 @@
 import { adjustedGrossMargin, cleanerPayRows } from "../pricing/cleanerPayRows.js";
 import { JobCleanerPay } from "../pricing/JobCleanerPay.jsx";
 import { JobWorkedTime } from "../pricing/JobWorkedTime.jsx";
+import { assignmentsMissingHours, mayMissHours } from "../pricing/workedTimeRoster.js";
+import { localDateKey } from "../cleaner-hub/cleanerAgendaModel.js";
 import { offerPayForRecipient } from "../../../functions/src/offerPay.js";
 import { JobDetailSection, revealJobDetailSection } from "./JobDetailSection.jsx";
 import { useEffect, useRef, useState } from "react";
@@ -333,6 +335,7 @@ export function JobDetail({
     canManageOffers, canEditRoster, isLoadingOffers, hasOffersError,
   });
   const interestSectionRef = useRef(null);
+  const workedTimeSectionRef = useRef(null);
   const lifecyclePresentation = serviceLifecyclePresentation({
     job, checklistRun, capability: checklistCapability,
     offers, offersLoading: isLoadingOffers, offersError: hasOffersError,
@@ -445,10 +448,19 @@ export function JobDetail({
   });
 
   // Suggestions are presentation, not a second authorization/state machine.
-  // Nothing comes next for a completed or archived service: its saved checklist opens from the overview.
+  // A completed service only waits for its hours; an archived one for nothing. Its saved checklist opens from the overview.
   const isHistorical = Boolean(job.archivedAt) || isCompleted;
-  const primaryIntent = isHistorical
-    ? null
+  const isLoadingTeam = isLoadingAssignments || isLoadingOffers;
+  const missingHours = assignmentsMissingHours({ job, assignments: activeAssignments, roster: summaryCleanerIds, offers });
+  const needsHours = isAssignmentAware
+    && (isLoadingTeam || hasAssignmentsError ? mayMissHours(job, summaryCleanerIds) : missingHours.length > 0);
+  const hoursIntent = { intent: "hours", label: missingHours.some(({ reportedWork }) => reportedWork) ? "jobs.intentApproveHours" : "jobs.intent.hours" };
+  // The day passed and nobody opened the checklist: a reminder helps no one, the manager closes it.
+  const isOverdue = canUseCompletionControls && !isLoadingChecklistRun && !hasChecklistRunError && !checklistRun
+    && Boolean(job.scheduledDate) && job.scheduledDate < localDateKey();
+  const primaryIntent = isHistorical || isOverdue
+    ? !job.archivedAt && needsHours ? hoursIntent
+      : isHistorical ? null : { intent: "completion", label: "jobs.intent.completion" }
     // Whoever already said they are coming needs no reminder.
     : isLoadingChecklistRun || hasChecklistRunError || (!checklistRun && jobReminderState(job) === "confirmed")
       ? { intent: "checklist", label: "jobs.intent.checklist" }
@@ -468,8 +480,9 @@ export function JobDetail({
             ? { intent: "reminder", label: "jobs.intent.reminder" }
             : { intent: "completion", label: "jobs.intent.completion" };
   // The step depends on these. Until they load, its button would change under the finger.
-  const isLoadingPrimaryIntent = isLoadingChecklistRun
-    || (isLoadingOffers && !checklistRun && ["UNASSIGNED", "OFFERED"].includes(job.operationalStatus));
+  const isLoadingPrimaryIntent = isCompleted || isOverdue ? isLoadingTeam
+    : isLoadingChecklistRun
+      || (isLoadingOffers && !checklistRun && ["UNASSIGNED", "OFFERED"].includes(job.operationalStatus));
 
   function focusIntentSection(ref) {
     // Wait for an existing form/preview to render; ignore a switched/unmounted Job.
@@ -500,6 +513,10 @@ export function JobDetail({
         onOpenChecklistRun?.();
       }
       else focusIntentSection(checklistSectionRef);
+      return;
+    }
+    if (intent === "hours") {
+      focusIntentSection(workedTimeSectionRef);
       return;
     }
     if (intent === "interest") {
@@ -851,6 +868,7 @@ export function JobDetail({
         key={job.id}
         primary={primaryIntent}
         isLoadingPrimary={isLoadingPrimaryIntent}
+        hasMoreActions={!isHistorical}
         scheduleLoading={scheduleBlock === "jobs.scheduleCheckingChecklist"}
         onIntent={chooseJobIntent}
         notice={intentNotice ? translate(intentNotice.key) : null}
@@ -1169,6 +1187,7 @@ export function JobDetail({
 
       <JobWorkedTime job={job} assignments={activeAssignments} roster={summaryCleanerIds} offers={offers}
         names={summaryCleanerNames} language={language} checklistStatus={checklistRun?.status}
+        isChecklistKnown={!isLoadingChecklistRun && !hasChecklistRunError} sectionRef={workedTimeSectionRef}
         loading={isLoadingAssignments} failed={hasAssignmentsError} onRetry={onRetryTeam} onRefresh={onRefreshWorkedTime} />
 
       <JobFinancialSection

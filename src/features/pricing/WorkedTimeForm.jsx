@@ -20,8 +20,12 @@ function split(total) {
     : { hours: "", minutes: "" };
 }
 
-/** `detail` goes right under the reported hours, e.g. the manager's view of the app's own record. */
-export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detail = null, allowSave = true, manager = false, touchUp = false, paid = false, buttons = managerButtons }) {
+/**
+ * `detail` goes right under the reported hours, e.g. the manager's view of the app's own record.
+ * `completesJob`: this save also completes the service, so the button says it.
+ */
+export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detail = null, allowSave = true, manager = false, completesJob = false,
+  touchUp = false, paid = false, buttons = managerButtons }) {
   const [draft, setDraft] = useState(null);
   const [result, setResult] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -100,9 +104,15 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
     }
   }
 
+  // The manager approves what a cleaner sent, or simply saves what she typed herself.
+  const managerAction = reportedMinutes == null && !correcting
+    ? completesJob ? t.saveAndComplete : t.saveHours
+    : completesJob ? t.approveAndComplete : t.approve;
+
   return <>
     <p role="status" className="worked-time__note">{reportedMinutes == null ? t.unreported : `${t.waiting} · ${reported(reportedMinutes)}`}</p>
     {detail}
+    {manager && canEdit && !correcting && reportedMinutes == null && <p className="worked-time__note">{t.typeThem}</p>}
     {canEdit && <form onSubmit={submit} className="worked-time-form">
       {manager ? <div className="worked-time-form__fields">
         <label>{t.hours}<input type="number" inputMode="numeric" min="0" max="24" step="1"
@@ -117,9 +127,10 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
       {tooShort && <p role="alert">{t.sameTime}</p>}
       <p>{touchUp && manager ? t.touchUp : t.rounding}</p>
       {confirming && <p role="status">{t.confirmSubmission}</p>}
+      {completesJob && <p>{t.completesJob}</p>}
       <div className="worked-time__actions">
         <button type="submit" className={buttons.primary} disabled={saving || invalid}>
-          {saving ? t.saving : manager ? t.approve : confirming ? t.send : t.save}
+          {saving ? t.saving : manager ? managerAction : confirming ? t.send : t.save}
         </button>
         {confirming && <button type="button" className={buttons.secondary} disabled={saving}
           onClick={() => { setConfirming(false); setError(false); }}>{t.cancel}</button>}

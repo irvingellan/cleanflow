@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { JobDetail } from "./JobDetail.jsx";
 import * as jobService from "./jobService.js";
@@ -133,6 +133,65 @@ describe("JobDetail of a service that repeats", () => {
   it("says nothing about it where the screen around it cannot follow a change", () => {
     renderJobDetail("ASSIGNED", job, {}, team);
     expect(screen.queryByText("Repeats")).not.toBeInTheDocument();
+  });
+});
+
+describe("the next step once the day of the service has passed", () => {
+  // 2026-12-23, 2 PM in California.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T22:00:00Z") }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const hourly = { schemaVersion: 2, assignedCleanerIds: ["c1"], scheduledDate: "2026-12-22", pay: { mode: "HOURLY", rateCents: 2500 } };
+  const fixed = { ...hourly, pay: { mode: "FIXED", amountCents: 9000 } };
+  const confirmed = { visitConfirmations: { c1: { scheduleRevision: 0 } } };
+  const assignment = { id: "a1", cleanerId: "c1", isActive: true };
+  const team = (changes = {}) => ({ assignments: [{ ...assignment, ...changes }], knownCleaners: [{ id: "c1", name: "Demo Cleaner" }] });
+  const nextStep = () => screen.queryByRole("button", { name: /^Next step:/ });
+
+  it.each([
+    ["an hourly service nobody opened", "ASSIGNED", hourly, team(), "Add hours"],
+    ["the same service with a confirmed cleaner", "ASSIGNED", { ...hourly, ...confirmed }, team(), "Add hours"],
+    ["a fixed price", "ASSIGNED", fixed, team(), "Complete job"],
+    ["a fixed price with a cleaner who earns by the hour", "ASSIGNED", fixed, team({ paySnapshot: { offeredPay: { mode: "HOURLY" } } }), "Add hours"],
+    ["a checklist somebody opened", "ASSIGNED", hourly, { ...team(), run: { status: "DRAFT" } }, "Open existing checklist"],
+    ["a completed service without hours", "COMPLETED", hourly, team(), "Add hours"],
+    ["a completed service with hours to approve", "COMPLETED", hourly, team({ reportedWork: { minutes: 90 } }), "Approve hours"],
+    ["the team that could not be loaded", "COMPLETED", hourly, { hasAssignmentsError: true }, "Add hours"],
+    ["the day itself", "ASSIGNED", { ...hourly, scheduledDate: "2026-12-23" }, team(), "Prepare reminder"],
+  ])("%s", (_case, status, job, checklist, label) => {
+    renderJobDetail(status, job, {}, checklist);
+    expect(nextStep()).toHaveAccessibleName(`Next step: ${label}`);
+  });
+
+  it.each([
+    ["with its hours", { ...hourly, approvedAssignments: { a1: "c1" } }, team({ approvedWork: { minutes: 90 }, payoutCents: 3750 })],
+    ["already paid", { ...hourly, payoutPaidAt: "2026-12-22" }, team()],
+    ["at a fixed price", fixed, team()],
+    ["with its hours, while the team loads", { ...hourly, approvedAssignments: { a1: "c1" } }, { isLoadingAssignments: true }],
+    ["that was deleted", { ...hourly, archivedAt: "2026-12-22" }, team()],
+  ])("nothing is left on a completed service %s", (_case, job, checklist) => {
+    renderJobDetail("COMPLETED", job, {}, checklist);
+    expect(nextStep()).toBeNull();
+  });
+
+  it("goes to the hours, and a completed service offers nothing else there", async () => {
+    renderJobDetail("COMPLETED", hourly, {}, team());
+    fireEvent.click(nextStep());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Hours to approve" }).closest("section")).toHaveFocus());
+    expect(screen.queryByText("More actions")).toBeNull();
+  });
+
+  it.each(["ASSIGNED", "COMPLETED"])("waits for the team of a service that is %s before naming the step", (status) => {
+    renderJobDetail(status, hourly, {}, { isLoadingAssignments: true });
+    expect(nextStep()).toHaveAccessibleName("Next step: Loading…");
+    expect(nextStep()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("opens the completion of a fixed price", async () => {
+    renderJobDetail("ASSIGNED", fixed, {}, team());
+    fireEvent.click(nextStep());
+    expect(await screen.findByText("This job has no checklist. Mark it completed?")).toBeVisible();
+    expect(screen.getByText("More actions")).toBeVisible();
   });
 });
 
