@@ -26,7 +26,17 @@ export function PropertyCleanerAccess({ property, onSave }) {
   useEffect(() => { if (!editing) setForm(formFrom(property)); }, [property, editing]);
 
   const filled = cleanerAccessFields.filter((field) => form[field].trim());
+  const hasInternalNotes = Boolean(property.keyCodeInfo || property.garageParking || property.accessInstructions);
+  // Switched on with every field empty, the cleaner still has no way in.
+  const showsNothing = !editing && form.shared && filled.length === 0;
   const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+
+  const copyInternalNotes = () => setForm((current) => ({
+    ...current,
+    door: current.door || property.keyCodeInfo || "",
+    parking: current.parking || property.garageParking || "",
+    note: current.note || property.accessInstructions || "",
+  }));
 
   async function save() {
     setSaving(true);
@@ -49,7 +59,9 @@ export function PropertyCleanerAccess({ property, onSave }) {
     <div className="cf-block__header">
       <div>
         <h3 id="property-access-title">{translate("propertyAccess.title")}</h3>
-        <p className="cf-block__subtitle">{translate(form.shared ? "propertyAccess.sharedOn" : "propertyAccess.sharedOff")}</p>
+        <p className="cf-block__subtitle">
+          {translate(showsNothing ? "propertyAccess.sharedEmpty" : form.shared ? "propertyAccess.sharedOn" : "propertyAccess.sharedOff")}
+        </p>
       </div>
       {!editing && <button className="button" type="button" onClick={() => { setEditing(true); setStatus(null); }}>
         {translate("propertyAccess.edit")}
@@ -58,6 +70,8 @@ export function PropertyCleanerAccess({ property, onSave }) {
     {!editing && filled.length > 0 && <dl className="detail-list property-access__list">
       {filled.map((field) => <div key={field} data-field={field}><dt>{translate(`propertyAccess.field.${field}`)}</dt><dd>{form[field]}</dd></div>)}
     </dl>}
+    {showsNothing && hasInternalNotes && <button className="button button--text" type="button"
+      onClick={() => { copyInternalNotes(); setEditing(true); setStatus(null); }}>{translate("propertyAccess.copyInternal")}</button>}
     {editing && <div className="property-access__form">
       <label className="cleaner-push-alerts__row">
         <input type="checkbox" role="switch" checked={form.shared} onChange={(event) => set("shared", event.target.checked)} />
@@ -73,13 +87,8 @@ export function PropertyCleanerAccess({ property, onSave }) {
           : <input type="text" maxLength={400} value={form[field]} onChange={(event) => set(field, event.target.value)} autoComplete="off" />}
       </label>)}
       <p className="cf-block__subtitle">{translate("propertyAccess.alsoShared")}</p>
-      {(property.keyCodeInfo || property.garageParking || property.accessInstructions) && (
-        <button className="button button--text" type="button" onClick={() => setForm((current) => ({
-          ...current,
-          door: current.door || property.keyCodeInfo || "",
-          parking: current.parking || property.garageParking || "",
-          note: current.note || property.accessInstructions || "",
-        }))}>{translate("propertyAccess.copyInternal")}</button>
+      {hasInternalNotes && (
+        <button className="button button--text" type="button" onClick={copyInternalNotes}>{translate("propertyAccess.copyInternal")}</button>
       )}
       <div className="button-row">
         <button className="button button--primary" type="button" disabled={saving} onClick={save}>

@@ -115,11 +115,11 @@ export function CleanerSelectionOption({ name, inputName, cleanerId, context, la
 
 export function CleanerSelectionStatus({ status, result, language }) {
   const key = status === "loading" || status === "unavailable" ? status
-    : result.historyPartial || result.schedulePartial ? "partial" : null;
+    : result.schedulePartial ? "partial" : result.historyPartial ? "historyWindow" : null;
   const availabilityMissing = status === "unavailable" || result.availabilityUnavailable;
   if (!key && !availabilityMissing && !result.jobContextUnavailable) return null;
   return <div className="form-hint cleaner-selection-status" role="status">
-    {key && <p>{cleanerSelectionMessage(language, "cleanerSelection." + key)}</p>}
+    {key && <p>{cleanerSelectionMessage(language, "cleanerSelection." + key, { count: result.historyLimit })}</p>}
     {result.jobContextUnavailable && <p>{cleanerSelectionMessage(language, "cleanerSelection.jobContextUnavailable")}</p>}
     {availabilityMissing && <p>{cleanerSelectionMessage(language, "cleanerSelection.availabilityUnavailable")}</p>}
   </div>;

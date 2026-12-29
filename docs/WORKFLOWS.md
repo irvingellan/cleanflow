@@ -48,6 +48,65 @@ The reading rules are code, not an AI model: the same text always gives the same
 and nothing leaves the device. They can misread a message, so the review is the control.
 It does not assign cleaners, move or cancel existing Jobs, or create houses.
 
+## Services that repeat
+
+**CURRENT** — a manager can create every service of a client that comes back each week,
+every two, three or four weeks, or once a month, up to 60 services at a time.
+
+1. In the new-service form she chooses how often and until when. The days are listed, and
+   a tap takes one out. A day on which the house already has a service starts out. All of
+   them are created in one transaction, or none is. The guest name goes only on the first.
+2. Each one is an ordinary Job: moving, changing or deleting one leaves the others alone.
+   "Every four weeks" is 13 services a year and "once a month" is 12 ("the 1st Friday"),
+   so both exist.
+3. The page of any of its services has a "Repeats" section. There she can put the same
+   cleaner on the next ones, create more dates, or stop. A service that does not repeat
+   can start a repetition there, and serves as the model for the new ones.
+4. The same cleaner joins the next services through `assignCleanerToRepeat`, all or none.
+   Her days off start out, and a day on which she has another service says so. She gets
+   one notice ("7 services confirmed"), not seven, and one when they are cancelled together.
+5. Stopping archives the next services, with one reason, except the ones the manager
+   takes out. It can also just end, and leave its services as they are.
+6. A repetition that ends within two weeks, or ended up to two weeks ago, shows on Home
+   and in that section, so a client is not forgotten when the dates run out.
+7. While nobody is on it, a repetition is one decision, so Home shows one card for it: its
+   next service, and how many wait for a cleaner. A service of today or tomorrow, one that
+   was already offered and one of a past day keep their own card.
+
+It does not create services by itself, change the time or the price of the next ones, or
+replace a cleaner across the repetition.
+
+## Pasting a list of properties
+
+**CURRENT** — a manager can register many Properties and their Clients at once with
+"Paste list", from the Properties list or the new-property form. It is meant for the
+first day of a company, and for a Client who hands over several houses.
+
+1. The list is read on the device: rows copied from a spreadsheet, a file exported by
+   another app, "label: value" text, or one property per line with or without the
+   Client's name above. The titles say what each column is, in English, Portuguese or
+   Spanish; without titles, its content does. "Columns" shows what was understood, and
+   the manager changes it there. The text is never stored or sent.
+2. Every property is compared with the registered ones. The same name at the same
+   address, or for the same Client, is already registered and is not offered again.
+   The same address under another name, the same name elsewhere and a repeated row are
+   shown unmarked, to be checked.
+3. A Client is matched by name. A name that is not registered yet becomes a new Client,
+   once, with the phone and e-mail of the list. Properties without a Client ask one
+   question for all of them. A registered Client keeps the contacts saved before.
+4. Amounts come only from a column that says so. An hourly rate or an amount that is
+   not clear is left out, and the row says it. Codes and keys go to the manager-only
+   field of the Property; the review says they will be saved and does not show them.
+5. The manager corrects any row and adds the marked ones. Each is an ordinary Property
+   and Client, saved as their own forms save them. Nothing is added while the registered
+   Properties or Clients cannot be read. Adding goes on if the manager opens another
+   screen, and coming back shows its progress.
+6. Undo archives the Properties just added and then the Clients added with them. If one
+   could not be archived, the screen names it.
+
+As with the schedule, the reading rules are code, not an AI model. It does not change a
+registered Property or Client, and it does not create Jobs.
+
 ## Offer → interest → Assignment
 
 **CURRENT:** a manager creates a Job, selects multiple cleaners, and creates
@@ -82,6 +141,13 @@ with a recorded completion timestamp for that property. One extra record per
 query detects a truncated result. Counts describe the records consulted.
 These hints preserve the existing selection and assignment rules. Only active
 managers can read the underlying organization-scoped Jobs.
+
+**Taking a cleaner off to offer the service to another.** "Remove" asks first, then
+leads to the next step in the same place. The service leaves her app, she gets a
+notice, and her manual invitation closes with it ("Reopen" undoes that). The manager
+then offers the service to other cleaners. A first-to-confirm service starts a new
+round: only the cleaners picked now can accept, and whoever left or declined is listed
+last. "Replace" shows only when somebody else said she is interested.
 
 **First-to-confirm offers:** a cleaner can explicitly confirm a live automatic
 invite in the Cleaner Hub or through her own offer link. The same explicit
@@ -316,6 +382,12 @@ Cleaner reports worked hours
 Elapsed time does not automatically define pay. Client-billable hours and
 Cleaner-payable hours are independent business concepts.
 
+The manager does not depend on that report. From the service day on she can type
+the hours herself, and sees the pay before saving. Once the day has passed, "Add
+hours" is the suggested next step. Saving the last hours also completes a service
+that has no checklist, because only completed services count in the weekly close
+and the invoice. A service with a checklist still ends through the checklist.
+
 ## Payout workflow
 
 **CURRENT:** a manager can record a payout for an eligible completed legacy
@@ -357,13 +429,15 @@ payment processing are not currently implemented.
 ## Recording unavailable days
 
 An active cleaner can add or remove a period from Account in My Schedule.
-The form accepts inclusive dates and an optional time range on one day. The
-Hub warns about assigned or in-progress work in that period. Jobs with an
-unknown start time may overlap a partial-day block. Recording a block leaves
+The form accepts inclusive dates and an optional time range on one day. The server
+refuses a period on a day when she already has a service, even for part of that
+day, and the form asks her to talk to the manager. Recording a block leaves
 the Job, its roster, its offers and its notifications unchanged.
 
 An active manager can also add or remove periods from the cleaner's profile.
-This includes inactive profiles and never grants Hub access. When the manager
+This includes inactive profiles and never grants Hub access. On a day with a service
+the period is saved, and the notice opens each service so that it can be offered to
+another cleaner. When the manager
 opens a picker, the app reads current and future periods for that Job date
 once. A known start time is compared with each partial-day period. With no
 start time, the picker shows the possible conflict and its hours. The bulk offer picker initially hides confirmed conflicts. The manager can
@@ -589,3 +663,14 @@ The app records payments made outside CleanFlow.
 **Remove approval** retains the cleaner's submitted time and clears the
 approval and derived client hours. It remains available for unpaid work and
 for the separate roster changes that require approval removal.
+
+## The day before
+
+1. **08:00.** Each cleaner with a job tomorrow gets one reminder. The manager
+   gets one notice that says how many were reached and who was not, to message
+   on WhatsApp.
+2. **During the day.** In My Schedule the cleaner answers "I confirm" on each
+   job of today and tomorrow. A new time is answered first. Who cannot go tells
+   the manager: there is no decline here.
+3. **19:00.** The manager's reminder says how many jobs of tomorrow are still
+   without a confirmation, once every job has a cleaner.

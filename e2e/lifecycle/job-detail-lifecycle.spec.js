@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { serviceLifecycleNow } from "../../scripts/serviceLifecycleFixtures.mjs";
 
 // Offer first: an unassigned service suggests offering it, and an offered one
 // points at the offers awaiting replies (docs/PILOT_FEEDBACK_UX_V1.md, FB03).
@@ -63,6 +64,7 @@ function savedChecklistButton(page) {
 
 async function openFixture(page, scenario, width) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+  await page.clock.setFixedTime(new Date(serviceLifecycleNow));
   const failures = { errors: [], externalRequests: [], sdkRequests: [] };
   page.on("pageerror", (error) => failures.errors.push(error.message));
   await page.route("**/*", (route) => {
@@ -287,8 +289,11 @@ for (const width of [1440, 390]) {
 test("existing primary intentions still open their existing safe paths", async ({ page }) => {
   const failures = await openFixture(page, "unassigned", 1440);
   await page.locator(".job-intents__next button").click();
-  await expect(page.locator(".offers-section")).toBeFocused();
-  await expectNoDomainCalls(page, failures);
+  expect(await page.evaluate(() => window.__lifecycleHarness.readCalls)).toEqual([
+    { name: "onOfferToCleaners", argumentCount: 0 },
+  ]);
+  await expectNoDomainCalls(page, failures, { allowRead: true });
+  await page.evaluate(() => { window.__lifecycleHarness.readCalls.length = 0; });
   await page.getByText("Mais ações", { exact: true }).click();
   await page.getByRole("button", { name: "Escolher intenção: Atribuir / trocar cleaner" }).click();
   await expect(page.getByRole("radio", { name: "Demo Cleaner Alpha" })).toBeVisible();

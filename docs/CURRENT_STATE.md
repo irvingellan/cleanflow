@@ -1,5 +1,40 @@
 # CleanFlow — Current State
 
+## 2026-12-26 — Services that repeat · review candidate
+
+A manager can create a client's weekly, fortnightly or monthly services at once, put the same
+cleaner on them, add dates near the end, and stop. Behavior:
+[Services that repeat](WORKFLOWS.md#services-that-repeat). Code: `src/features/repeating-services/`
+and `functions/src/managerDirectAssignmentService.js`. A new Function, `assignCleanerToRepeat`,
+must be deployed before Hosting; `syncCleanerAgendaOnJobWrite` and `listNotificationInbox` change so
+that several services arrive in one notice. No Rule or index changed, and the new fields (`repeat`
+on a Job, `noticeGroup` and `serviceCount` on a notice) are optional. Verified with unit tests, the
+emulators and the synthetic harness in Chromium and Playwright WebKit. Not verified on a physical
+device or with real push delivery.
+
+## 2026-12-26 — Paste a list of properties · review candidate
+
+A manager can paste a list and register its Properties and new Clients together, after
+reviewing them. Behavior: [Pasting a list of properties](WORKFLOWS.md#pasting-a-list-of-properties).
+Code: `src/features/property-paste/`; the card with the pasted text is shared with
+`src/features/schedule-paste/`. Frontend only: no Function, Rule, index or stored field changed,
+and the records are saved by the existing `createClient` and `createProperty`. Verified with unit
+tests and the synthetic harness (`e2e/pilot-feedback/paste-properties.spec.js`) in Chromium and
+Playwright WebKit. Not verified on a physical device or with a company's real list.
+
+## 2026-12-26 — Cleaner app: first services and pay with cents · review candidate
+
+A cleaner who opened the app before she had any service stayed on an empty "Today" after her
+first ones arrived. The agenda now chooses its list when they arrive. Her pay is written with
+the cents ("$80.00"), as in the rest of the product. Frontend only.
+
+## 2026-12-26 — Offering a service: one tap less · review candidate
+
+The suggested next step of a service nobody was offered yet opens the list of cleaners. It used to
+scroll to the Offers section, where the same button had to be tapped again. When the history of a
+house is longer than the 40 cleanings the list reads, the list says so instead of warning that a
+search limit was reached. Frontend only.
+
 ## 2026-12-23 — Paste schedule · review candidate
 
 A manager can paste a message, a copied table or notes and create the services found in it,

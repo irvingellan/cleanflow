@@ -246,6 +246,39 @@ describe("assignment horizon", () => {
   });
 });
 
+describe("a repetition without a cleaner", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 28, 12)); // before its first date
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const weekly = (scheduledDate) => ({
+    id: scheduledDate, propertyName: "Cedar House", scheduledDate, operationalStatus: "UNASSIGNED",
+    repeat: { seriesId: "weekly", frequency: "WEEKLY", weekdays: [5] },
+  });
+  const show = (language, openInRepeat) => {
+    localStorage.setItem("cleanflow-language", language);
+    render(<TranslationProvider><DashboardHarness dashboardData={{ attentionJobs: [weekly("2027-01-01"), weekly("2027-01-08")], openInRepeat }} /></TranslationProvider>);
+    return screen.getAllByRole("button", { name: /Cedar House/ });
+  };
+
+  it.each([
+    ["en", "Every Friday: 9 jobs without a cleaner"],
+    ["pt", "Toda sexta-feira: 9 serviços sem cleaner"],
+    ["es", "Todos los viernes: 9 servicios sin cleaner"],
+  ])("says in %s how many services wait for the same decision, only on the next one", (language, text) => {
+    const [next, following] = show(language, { "2027-01-01": 9 });
+    expect(next).toHaveTextContent(text);
+    expect(following).not.toHaveTextContent(text);
+  });
+
+  it("reads like any other service when it speaks only for itself", () => {
+    const [next] = show("en", {});
+    expect(next).toHaveTextContent("No offers have been sent.");
+  });
+});
+
 describe("days on Home", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -289,11 +322,13 @@ describe("days on Home", () => {
     const { container } = show({ next48HoursJobs: [
       { ...job, id: "a", operationalStatus: "UNASSIGNED" }, { ...job, id: "b", operationalStatus: "OFFERED" },
       { ...assigned, id: "c" }, { ...assigned, id: "d", cleanerReminders: { ana: { scheduleRevision: 1 } } },
+      { ...assigned, id: "e", visitConfirmations: { ana: { scheduleRevision: 1 } } },
+      { ...assigned, id: "f", assignedCleanerIds: ["ana", "bia"], visitConfirmations: { ana: { scheduleRevision: 1 }, bia: { scheduleRevision: 1 } } },
     ] });
     const rows = [...container.querySelectorAll(".cf-timeline__row")];
     const text = (selector) => rows.map((row) => row.querySelector(selector)?.textContent);
     expect(text(".dashboard-next-item__cleaner").slice(0, 2)).toEqual([undefined, "No cleaner yet"]);
-    expect(text(".dashboard-next-item__reminder")).toEqual([undefined, undefined, "Reminder pending", "Reminder sent"]);
+    expect(text(".dashboard-next-item__reminder")).toEqual([undefined, undefined, "Reminder pending", "Reminder sent", "Cleaner confirmed", "Cleaners confirmed"]);
   });
 
   it("writes the date of a finished job once, and both dates when it was finished on another day", () => {

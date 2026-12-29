@@ -1,0 +1,11 @@
+/* One line under a price; the correction is a quiet button at the end of it. */
+.hourly-hint {
+  margin: 6px 0 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.45;
+}
+
+.hourly-hint .button {
+  min-height: 44px;
+}

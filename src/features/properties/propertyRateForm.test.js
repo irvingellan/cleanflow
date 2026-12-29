@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRateRow, propertyRateChanges, rateRowDraft } from "./propertyRateForm.js";
+import { hourlyDefaults, parseRateRow, propertyRateChanges, rateRowDraft } from "./propertyRateForm.js";
 
 describe("Property service rate fields", () => {
   it("round-trips partial rows, zero and team overrides", () => {
@@ -32,5 +32,20 @@ describe("Property service rate fields", () => {
     expect(parseRateRow(draft).error).toBe("invalid");
     draft.cleaner.mode = "bad";
     expect(parseRateRow(draft).error).toBe("invalid");
+  });
+
+  it("turns default prices that are the usual hourly rates into an hourly row", () => {
+    expect(hourlyDefaults({ client: "45", cleaner: "25" })).toEqual({
+      side: "client", amount: "45",
+      row: { client: { mode: "HOURLY", amount: "45" }, cleaner: { mode: "HOURLY", amount: "25", byCleanerCount: {} } },
+    });
+    // The other side keeps its own amount and its own way of paying.
+    expect(hourlyDefaults({ client: "225", cleaner: "25.00" })).toEqual({
+      side: "cleaner", amount: "25.00",
+      row: { client: { mode: "FIXED", amount: "225" }, cleaner: { mode: "HOURLY", amount: "25.00", byCleanerCount: {} } },
+    });
+    expect(hourlyDefaults({ client: "45", cleaner: "" }).row.cleaner).toEqual({ mode: "FIXED", amount: "", byCleanerCount: {} });
+    expect(hourlyDefaults({ client: "225", cleaner: "125" })).toBeNull();
+    expect(hourlyDefaults({ client: "", cleaner: "" })).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignedBlockConflicts, availabilityDateLabel, blockAtScheduledStart } from "./availabilityModel.js";
+import { assignedServicesInPeriod, availabilityDateLabel, blockAtScheduledStart } from "./availabilityModel.js";
 import { availabilityMessage } from "./availabilityMessages.js";
 
 const day = { startDate: "2026-12-01", endDate: "2026-12-01" };
@@ -26,8 +26,8 @@ describe("availability period display and overlap", () => {
     const entries = [job, job, { ...job, scheduledStart: null }, { ...job, jobId: "b", kind: "OFFER" },
       { ...job, jobId: "c", jobStatus: "COMPLETED" }, { ...job, jobId: "d", jobStatus: "IN_PROGRESS", scheduledStart: null },
       { ...job, jobId: "e", kind: "CHANGE" }, { ...job, jobId: "f", jobStatus: "UNASSIGNED" }];
-    expect(assignedBlockConflicts(partial, entries)).toEqual({ blocked: 1, unknown: 1 });
-    expect(assignedBlockConflicts(day, entries)).toEqual({ blocked: 2, unknown: 0 });
+    expect(assignedServicesInPeriod(partial, entries)).toEqual([job, entries[5]]);
+    expect(assignedServicesInPeriod(day, entries)).toEqual([job, entries[5]]);
   });
   it("localizes warning counts in all three supported languages", () => {
     expect(availabilityMessage("en", "conflictMany", { count: 2 })).toMatch(/2 jobs/);

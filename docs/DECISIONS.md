@@ -1298,6 +1298,37 @@ targets or a build step in the deploy path).
 **Evidence.** The two tests above, the byte-identical stylesheet check recorded
 in each pull request, and `docs/performance/REFACTOR_BASELINE.md`.
 
+## DEC-060 — The app reminds tomorrow's cleaners and asks them to confirm
+
+Date: 2026-12-28
+
+**Context.** The manager sent every reminder by hand the day before, and a sent
+message did not say whether the cleaner was coming.
+
+**Decision.** At 08:00 the app reminds each cleaner with a job tomorrow and asks
+for an explicit confirmation, per job and schedule revision. The question is under
+today's jobs too, and ends when the job starts. The manager gets one notice with
+who was reached. WhatsApp stays the manager's own, for those without phone
+notifications: the app never sends it.
+
+**Consequences.** The 07:00 summary counts only today's reminders, because the app
+sends tomorrow's an hour later. A changed time asks for a new confirmation. The
+19:00 reminder counts what is still unconfirmed.
+
+## DEC-061 — A cleaner sees the day she was paid, never the payment record
+
+Date: 2026-12-28
+
+**Context.** Cleaners had to ask the manager whether a service was already paid.
+Payment records hold more than that: method, reference, proof and other services.
+
+**Decision.** The server writes only the local payment date (`paidOn`) in the
+cleaner's own agenda entry, and only when the payment is `PAID`, is hers and lists
+the service. The app shows it beside the amount. Without a payment it says nothing.
+
+**Consequences.** A payment made before this change appears once its service is
+saved again. A payment taken back removes the date.
+
 ## DEC-062 — The client's document is an invoice that carries the company
 
 Date: 2026-12-28
@@ -1320,3 +1351,50 @@ of the week. She calls the extra charge "Additional Cleaning Fee". There is no t
 **Consequences.** The document has no number and no record of its own yet, so the
 app does not know which services were already on an invoice, nor whether it was
 paid. The screen names the services of the chosen dates that are still to happen.
+
+## DEC-063 — A cleaner is asked before the agreed pay changes
+
+Date: 2026-12-28
+
+**Context.** The manager can change the pay of a job after a cleaner accepted it.
+The agreed amount stays, and until now the only way to change it was an adjustment
+the cleaner found out about later. The manager wants the app to ask first.
+
+**Decision.** From the job, the manager asks the cleaner to accept the new fixed
+amount. The cleaner answers in the app. Only accepting changes the pay, and the
+history says that the cleaner accepted.
+
+**Consequences.** While there is no answer, or with a no, the agreed amount is what
+is paid. A new question, taking it back or a direct adjustment closes the pending
+one. Hourly pay and paid cleaners are out. The direct adjustment stays for whoever
+does not use the app.
+
+## DEC-064 — Supplies are asked only in guest turnovers
+
+Date: 2026-12-28
+
+**Context.** Every checklist asked about 15 supplies. The manager pointed out that a
+move-in, a deep clean or a touch-up does not leave the house ready for the next
+guests, so nobody restocks it.
+
+**Decision.** A new checklist of any type other than `STANDARD` has no
+`inventoryItems` and none of the three restock lines. A line the manager reworded for
+that house stays. A service without a type counts as `STANDARD`.
+
+**Consequences.** Supplies added for one house are also left out of its other service
+types. A blank draft follows the rule; a checklist with any answer or photo never
+changes. The manager's review and the client's report leave out the restock number
+when there is nothing to count.
+
+## DEC-065 — A cleaner cannot take time off on a day she already has a service
+
+Date: 2026-12-28
+
+**Context.** The form warned about the service and saved the day off anyway, so a
+service could stay with someone who would not come.
+
+**Decision.** The server refuses it, and the cleaner talks to the manager, who can
+save the period and take her off the service. A start time says nothing about how long
+a service lasts, so part of a day counts as the day.
+
+**Consequences.** Blocks saved before this stay. The manager's own form never refuses.

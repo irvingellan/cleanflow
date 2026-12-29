@@ -3,8 +3,11 @@ import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../services/firebase/client.js";
 import { managerOrganizationId } from "../../services/firebase/config.js";
 
-export async function approveWorkedTime(jobId, assignmentId, minutes) {
-  const { data } = await httpsCallable(functions, "approveWorkedTime", { timeout: 15_000 })({ jobId, assignmentId, minutes });
+/** `completeJob`: the same save completes a service that has no checklist. */
+export async function approveWorkedTime(jobId, assignmentId, minutes, { completeJob = false } = {}) {
+  const { data } = await httpsCallable(functions, "approveWorkedTime", { timeout: 15_000 })({
+    jobId, assignmentId, minutes, ...(completeJob && { completeJob: true }),
+  });
   return data;
 }
 

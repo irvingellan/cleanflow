@@ -57,3 +57,24 @@ export function getAssignmentAcknowledgmentState(assignment, offers = []) {
   }
   return !hasTimestamp && !hasOfferId ? "AWAITING_CONFIRMATION" : null;
 }
+
+/**
+ * Offers of cleaners who had the service and are no longer on it: the ones they accepted, and the interest that the
+ * removal itself closed. It writes both records in one save, so equal times tell it from an interest the manager refused.
+ */
+export function takenOffOfferIds(job, offers, assignments) {
+  const roster = getAssignedCleanerIds(job);
+  const instant = (value) => value?.toMillis?.() ?? Date.parse(value);
+  const closedByRemoval = (offer) => offer.managerDecision && assignments.some(({ isActive, cleanerId, removedAt }) =>
+    isActive === false && cleanerId === offer.cleanerId && instant(removedAt) === instant(offer.managerDecisionAt));
+  return new Set(offers.filter((offer) => !roster.includes(offer.cleanerId)
+    && (offer.status === "ACCEPTED" || closedByRemoval(offer))).map((offer) => offer.id));
+}
+
+/** What is already known about a cleaner when choosing whom to invite, as text keys: who left, who said no. */
+export function earlierAnswers(offers, assignments) {
+  return new Map([
+    ...offers.filter(({ status }) => status === "DECLINED").map(({ cleanerId }) => [cleanerId, "offers.answeredNo"]),
+    ...assignments.filter(({ isActive }) => isActive === false).map(({ cleanerId }) => [cleanerId, "offers.takenOff"]),
+  ]);
+}

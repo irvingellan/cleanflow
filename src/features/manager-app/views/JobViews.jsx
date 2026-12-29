@@ -6,6 +6,8 @@ import { CreateCleaningForm } from "../../jobs/JobForm.jsx";
 import { JobsPage } from "../../jobs/JobsPage.jsx";
 import { createJobListFilters } from "../../jobs/jobListFilters.js";
 import { AssignedCleanerJob, IssueForm, IssueSuccess, OfferCleaners } from "../../jobs/JobWorkflowViews.jsx";
+import { earlierAnswers } from "../../jobs/assignmentPresentation.js";
+import { invitedCleanerIds } from "../../jobs/automaticOffers.js";
 import { PasteSchedulePage } from "../../schedule-paste/PasteSchedulePage.jsx";
 import { PullToRefresh } from "../PullToRefresh.jsx";
 import { forgetPastedResult } from "../../schedule-paste/usePastedSchedule.js";
@@ -309,6 +311,12 @@ export function JobViews({
           onSaveDataProvenance={saveJobDataProvenance}
           currentUid={currentUid}
           onOpenJob={openRelatedJob}
+          onRepeatChange={({ deletedIds }) => {
+            deletedIds.forEach(removeJobFromWorklist);
+            refreshJobs();
+            if (!deletedIds.includes(selectedJob.id)) refreshWorkedTime().catch(() => {});
+            else if (isStillOpen()) returnToJobs();
+          }}
           canRestore={canManageExcludedRecords}
           onArchive={async (archiveReason) => { await archiveJobRecord(archiveReason); removeJobFromWorklist(selectedJob.id); if (isStillOpen()) returnToJobs(); }}
           onRestore={restoreJobRecord}
@@ -352,7 +360,8 @@ export function JobViews({
           hasError={hasCleanerError}
           canOfferAutomatically={!isLoadingAssignments && !isLoadingOffers && !hasAssignmentsError && !hasOffersError
             && jobOffers.length === 0 && jobAssignments.length === 0}
-          existingOfferCleanerIds={jobOffers.map((offer) => offer.cleanerId || offer.id)}
+          existingOfferCleanerIds={invitedCleanerIds(selectedJob, jobOffers)}
+          earlierAnswers={earlierAnswers(jobOffers, jobAssignments)}
           property={properties.find((candidate) => candidate.id === selectedJob.propertyId) || null}
           onBack={returnToJobDetail}
           onOpenJob={openRelatedJob}

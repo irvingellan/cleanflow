@@ -144,10 +144,12 @@ export function ClientReportView({ token, report, isLoading, errorKind, onRetry,
               <dt><span className="client-report__summary-icon" aria-hidden="true"><Icon name="camera" size={18} /></span>{translate("clientReport.summaryPhotos")}</dt>
               <dd>{jump("client-report-photos", summary.photoCount, photos.length > 0)}</dd>
             </div>
-            <div className={summary.restockCount > 0 ? "is-attention" : ""}>
-              <dt><span className="client-report__summary-icon" aria-hidden="true"><Icon name="package" size={18} /></span>{translate("clientReport.summaryRestock")}</dt>
-              <dd>{jump("client-report-attention", summary.restockCount, restock.length > 0)}</dd>
-            </div>
+            {report.inventoryItems?.length > 0 && (
+              <div className={summary.restockCount > 0 ? "is-attention" : ""}>
+                <dt><span className="client-report__summary-icon" aria-hidden="true"><Icon name="package" size={18} /></span>{translate("clientReport.summaryRestock")}</dt>
+                <dd>{jump("client-report-attention", summary.restockCount, restock.length > 0)}</dd>
+              </div>
+            )}
           </dl>
         )}
 

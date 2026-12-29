@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationProvider } from "../../i18n/translations.js";
 import { JobDetail } from "./JobDetail.jsx";
 import { SandboxLifecyclePreview } from "./SandboxLifecyclePreview.jsx";
-import { buildServiceLifecycleFixtures } from "../../../scripts/serviceLifecycleFixtures.mjs";
+import { buildServiceLifecycleFixtures, serviceLifecycleNow } from "../../../scripts/serviceLifecycleFixtures.mjs";
 
 vi.mock("../cleaners/cleanerService.js", () => ({ getCleanerContactsById: vi.fn().mockResolvedValue({}) }));
 
@@ -19,6 +19,9 @@ function renderScenario(id, overrides = {}) {
 }
 
 describe("Job Detail lifecycle integration", () => {
+  beforeEach(() => { vi.useFakeTimers({ now: new Date(serviceLifecycleNow), toFake: ["Date"] }); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it("orders compact context, next action, rail, cleaner, saved progress and closed details", () => {
     const { container, mutation } = renderScenario("in-progress");
     // The next action comes right after the heading: on a phone it was below the first screen.

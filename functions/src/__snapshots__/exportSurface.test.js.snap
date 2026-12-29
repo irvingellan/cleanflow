@@ -27,6 +27,18 @@ exports[`Functions export surface > keeps the name, trigger and options of every
     },
   ],
   [
+    "answerMyPayProposal",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
     "approveChecklistRun",
     {
       "callableTrigger": {},
@@ -51,7 +63,31 @@ exports[`Functions export surface > keeps the name, trigger and options of every
     },
   ],
   [
+    "askCleanerPayChange",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
     "assignCleanerDirectly",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
+    "assignCleanerToRepeat",
     {
       "callableTrigger": {},
       "labels": {},
@@ -105,6 +141,18 @@ exports[`Functions export surface > keeps the name, trigger and options of every
   ],
   [
     "completeJobWithoutChecklist",
+    {
+      "callableTrigger": {},
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+    },
+  ],
+  [
+    "confirmMyVisit",
     {
       "callableTrigger": {},
       "labels": {},
@@ -824,6 +872,25 @@ exports[`Functions export surface > keeps the name, trigger and options of every
       "region": [
         "us-central1",
       ],
+    },
+  ],
+  [
+    "sendCleanerVisitReminders",
+    {
+      "labels": {},
+      "maxInstances": 20,
+      "platform": "gcfv2",
+      "region": [
+        "us-central1",
+      ],
+      "scheduleTrigger": {
+        "retryConfig": {
+          "retryCount": 0,
+        },
+        "schedule": "0 8 * * *",
+        "timeZone": "America/Los_Angeles",
+      },
+      "timeoutSeconds": 120,
     },
   ],
   [

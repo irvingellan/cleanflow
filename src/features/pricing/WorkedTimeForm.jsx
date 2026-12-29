@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { hourlyAmountCents } from "../../../functions/src/hourlyAmount.js";
 import { leaveOnScroll } from "../../components/leaveOnScroll.js";
 import { formatPrice } from "../../lib/presentation.js";
 import { workedTimeMessages } from "./workedTimeMessages.js";
@@ -21,8 +22,13 @@ function split(total) {
     : { hours: "", minutes: "" };
 }
 
-/** `detail` goes right under the reported hours, e.g. the manager's view of the app's own record. */
-export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detail = null, allowSave = true, manager = false, touchUp = false, paid = false, buttons = managerButtons }) {
+/**
+ * `detail` goes right under the reported hours, e.g. the manager's view of the app's own record.
+ * `completesJob`: this save also completes the service, so the button says it.
+ * `rateCents`: what an hour is worth, to show the pay of the typed hours before saving.
+ */
+export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detail = null, allowSave = true, manager = false, completesJob = false,
+  rateCents = null, touchUp = false, paid = false, buttons = managerButtons }) {
   const [draft, setDraft] = useState(null);
   const [result, setResult] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -76,6 +82,10 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
   // The server rounds to 5 minutes, so a cleaner's 1 or 2 minutes would become 0 h.
   const tooShort = !manager && !empty && total !== null && total < 3;
   const invalid = empty || total === null || total > 1440 || tooShort;
+  // The server saves multiples of 5 minutes: the manager sees that total and its pay, never the raw one.
+  const savedTotal = Math.round(total / 5) * 5;
+  const pay = manager && rateCents !== null && !invalid ? hourlyAmountCents(rateCents, savedTotal) : null;
+  const typesFirst = manager && canEdit && reportedMinutes == null;
   const change = field => event => setDraft({ ...value, [field]: manager ? event.target.value : event.target.value.slice(0, 5) });
 
   async function submit(event) {
@@ -101,8 +111,15 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
     }
   }
 
+  // The manager approves what a cleaner sent, or simply saves what she typed herself.
+  const managerAction = reportedMinutes == null && !correcting
+    ? completesJob ? t.saveAndComplete : t.saveHours
+    : completesJob ? t.approveAndComplete : t.approve;
+
   return <>
-    <p role="status" className="worked-time__note">{reportedMinutes == null ? t.unreported : `${t.waiting} · ${reported(reportedMinutes)}`}</p>
+    {!(typesFirst && correcting) && <p role="status" className="worked-time__note">
+      {reportedMinutes != null ? `${t.waiting} · ${reported(reportedMinutes)}` : typesFirst ? t.typeThem : t.unreported}
+    </p>}
     {detail}
     {canEdit && <form onSubmit={submit} className="worked-time-form">
       {manager ? <div className="worked-time-form__fields">
@@ -114,13 +131,15 @@ export function WorkedTimeForm({ language, work, onSave, onRemoveApproval, detai
         <label>{t.startedAt}<input type="time" step="60" value={value.start} onChange={change("start")} disabled={saving || confirming} /></label>
         <label>{t.endedAt}<input type="time" step="60" value={value.end} onChange={change("end")} disabled={saving || confirming} /></label>
       </div>}
-      {!empty && !tooShort && total > 0 && <p>{t.total}: {formatWorkedMinutes(total)}{!manager && endsNextDay(value.start, value.end) && ` (${t.nextDay})`}</p>}
+      {!empty && !tooShort && total > 0 && <p>{t.total}: {formatWorkedMinutes(manager ? savedTotal : total)}{pay !== null && ` · ${formatPrice(pay / 100)}`}
+        {!manager && endsNextDay(value.start, value.end) && ` (${t.nextDay})`}</p>}
       {tooShort && <p role="alert">{t.sameTime}</p>}
-      <p>{touchUp && manager ? t.touchUp : t.rounding}</p>
+      {touchUp && manager ? <p>{t.touchUp}</p> : !empty && savedTotal !== total && <p>{t.rounding}</p>}
       {confirming && <p role="status">{t.confirmSubmission}</p>}
+      {completesJob && <p>{t.completesJob}</p>}
       <div className="worked-time__actions">
         <button type="submit" className={buttons.primary} disabled={saving || invalid}>
-          {saving ? t.saving : manager ? t.approve : confirming ? t.send : t.save}
+          {saving ? t.saving : manager ? managerAction : confirming ? t.send : t.save}
         </button>
         {confirming && <button type="button" className={buttons.secondary} disabled={saving}
           onClick={() => { setConfirming(false); setError(false); }}>{t.cancel}</button>}

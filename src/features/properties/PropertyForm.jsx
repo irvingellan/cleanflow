@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
+import { defaultServiceType } from "../../../functions/src/serviceTypes.js";
 import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { BackButton, DetailItem, FormGroup, StateCard } from "../../components/UiPrimitives.jsx";
 import { getActiveClients } from "../clients/clientService.js";
 import { useTranslation } from "../../i18n/translations.js";
 import { createEmptyPropertyForm, optionalPrice, optionalText } from "./propertyForm.js";
 import { PropertyServiceRates } from "./PropertyServiceRates.jsx";
-import { propertyRateChanges } from "./propertyRateForm.js";
+import { hourlyDefaults, parseRateRow, propertyRateChanges } from "./propertyRateForm.js";
+import { HourlyHint } from "../pricing/HourlyHint.jsx";
 import { pricingMessage } from "../pricing/pricingMessages.js";
 import { serviceTypeLabel } from "../jobs/serviceTypeMessages.js";
+import { propertyPasteMessage } from "../property-paste/propertyPasteMessages.js";
 
-export function PropertyForm({ preselectedClient, onBack, onSaved }) {
+export function PropertyForm({ preselectedClient, onBack, onSaved, onPasteList = null }) {
   const { language, translate } = useTranslation();
   const [rateDrafts, setRateDrafts] = useState({});
   const [formValues, setFormValues] = useState(() =>
@@ -87,6 +90,12 @@ export function PropertyForm({ preselectedClient, onBack, onSaved }) {
       <h2 id="property-create-title" className="panel__title">
         {translate("properties.createTitle")}
       </h2>
+      {!preselectedClient && onPasteList && (
+        <p className="form-page__shortcut">
+          {propertyPasteMessage(language, "formHint")}
+          <button className="button button--text" type="button" disabled={isSaving} onClick={onPasteList}>{propertyPasteMessage(language, "open")}</button>
+        </p>
+      )}
 
       <form className="cleaning-form" noValidate onSubmit={saveProperty}>
         <div className="form-page__columns">
@@ -122,6 +131,10 @@ export function PropertyForm({ preselectedClient, onBack, onSaved }) {
                 {translate("properties.defaultCleanerPrice")}
                 <MoneyInput name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} onChange={updateField} />
               </label>
+              <DefaultHourlyHint values={formValues} draft={rateDrafts[defaultServiceType]} onMove={(row) => {
+                setRateDrafts((drafts) => ({ ...drafts, [defaultServiceType]: row }));
+                setFormValues((values) => ({ ...values, defaultClientPrice: "", defaultCleanerPrice: "" }));
+              }} />
             </FormGroup>
 
             <PropertyServiceRates
@@ -300,6 +313,12 @@ export function PropertyEditForm({ property, onBack, onSaved }) {
                 {translate("properties.defaultCleanerPrice")}
                 <MoneyInput name="defaultCleanerPrice" value={formValues.defaultCleanerPrice} onChange={updateField} />
               </label>
+              <DefaultHourlyHint values={formValues} draft={rateDrafts[defaultServiceType]} saved={property.serviceRates?.[defaultServiceType]}
+                onMove={(row) => {
+                  setIsSaved(false);
+                  setRateDrafts((drafts) => ({ ...drafts, [defaultServiceType]: row }));
+                  setFormValues((values) => ({ ...values, defaultClientPrice: "", defaultCleanerPrice: "" }));
+                }} />
             </FormGroup>
 
             <PropertyServiceRates
@@ -555,6 +574,16 @@ export function PropertyClientLinkForm({ property, onBack, onLinked }) {
       )}
     </section>
   );
+}
+
+/** An hourly rate typed as the default price would make every new turnover here a fixed $45.00. One tap moves it to the row. */
+function DefaultHourlyHint({ values, draft, saved, onMove }) {
+  const own = draft ? parseRateRow(draft) : { row: saved };
+  const suggestion = hourlyDefaults({ client: values.defaultClientPrice, cleaner: values.defaultCleanerPrice });
+  // The defaults only count while the turnover has no price of its own.
+  if (!suggestion || own.error || Object.keys(own.row || {}).length) return null;
+  return <HourlyHint side={suggestion.side} mode="FIXED" amount={suggestion.amount} showsIn=".property-rates__edit"
+    onUseHourly={() => onMove(suggestion.row)} />;
 }
 
 function propertyToEditForm(property) {

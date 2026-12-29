@@ -1,4 +1,4 @@
-import { isJobFilled, manualOfferAvailability } from "../jobs/offerSlots.js";
+import { isJobFilled, manualOfferAvailability, rosterCleanerIds } from "../jobs/offerSlots.js";
 import { jobReminderState } from "../jobs/cleanerReminderLog.js";
 import { pendingScheduleConfirmationCount, scheduleConfirmationMessage } from "../jobs/scheduleConfirmation.js";
 import { DayHeading } from "../../components/DayHeading.jsx";
@@ -26,6 +26,9 @@ import {
   formatTimeOfDay,
 } from "../../lib/presentation.js";
 import { useTranslation } from "../../i18n/translations.js";
+import { EndingRepeats } from "../repeating-services/EndingRepeats.jsx";
+import { normalizeRepeat } from "../repeating-services/repeatDates.js";
+import { repeatLabel, repeatMessage } from "../repeating-services/repeatMessages.js";
 import { DashboardEarnings } from "./DashboardEarnings.jsx";
 
 export function Dashboard({
@@ -40,6 +43,7 @@ export function Dashboard({
   notices,
   onOpenNotice,
   onShowInbox,
+  endingRepeats = [],
   earnings,
   onOpenEarnings,
 }) {
@@ -71,6 +75,7 @@ export function Dashboard({
   const openIssues = dashboardData?.openIssues || [];
   const offersByJob = dashboardData?.offersByJob || {};
   const pendingOffersByJob = dashboardData?.pendingOffersByJob || {};
+  const openInRepeat = dashboardData?.openInRepeat || {};
   const cleanerNamesById = dashboardData?.cleanerNamesById || {};
   const next48HoursJobs = dashboardData?.next48HoursJobs || [];
   const recentlyCompletedJobs = dashboardData?.recentlyCompletedJobs || [];
@@ -112,8 +117,9 @@ export function Dashboard({
     isUrgent,
     job,
     label: assignmentAttentionLabel(job, translate),
-    detail:
-      job.operationalStatus === "UNASSIGNED"
+    detail: openInRepeat[job.id]
+      ? repeatMessage(language, "homeOpen", { rule: repeatLabel(normalizeRepeat(job.repeat), language), count: openInRepeat[job.id] })
+      : job.operationalStatus === "UNASSIGNED"
         ? translate("dashboard.noOffers")
         : translate("dashboard.noInterestedCleaners"),
     status: formatOperationalStatus(job.operationalStatus, translate),
@@ -320,6 +326,8 @@ export function Dashboard({
             )}
           </section>
 
+          <EndingRepeats services={endingRepeats} onOpen={onOpenJob} />
+
           {reviewNotices.length > 0 && (
             <section className="cf-block" aria-labelledby="home-notices-title">
               <div className="cf-block__header">
@@ -466,6 +474,10 @@ function finishedAt(job, language) {
   return formatTimeOfDay(finished, language);
 }
 
+const reminderTexts = {
+  confirmed: "dashboard.visitConfirmed", sent: "dashboard.reminderSent", pending: "dashboard.reminderPending",
+};
+
 function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
   const { language, translate } = useTranslation();
   const pendingConfirmations = pendingScheduleConfirmationCount(job);
@@ -493,7 +505,7 @@ function DashboardNextJob({ job, cleanerNamesById, offers, onOpen }) {
           {scheduleConfirmationMessage(language, "pendingCount", { count: pendingConfirmations })}
         </span>}
         {reminder && <span className={`dashboard-next-item__reminder is-${reminder}`}>
-          {translate(reminder === "sent" ? "dashboard.reminderSent" : "dashboard.reminderPending")}
+          {translate(reminderTexts[reminder], { count: rosterCleanerIds(job).length })}
         </span>}
         {/* Dashboard Offers are filtered: empty cannot prove no Offer history. */}
         <CompactServiceLifecycle job={job} offers={offers?.length ? offers : undefined} descriptionId={`dashboard-lifecycle-${job.id}`} />

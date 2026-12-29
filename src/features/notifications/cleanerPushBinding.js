@@ -145,7 +145,17 @@ export function cleanerPushDisplay(payload, currentBinding) {
     pt: "Abra o CleanFlow para ver seus avisos.",
     es: "Abre CleanFlow para ver tus avisos.",
   }[language] || "Open CleanFlow to see your notifications.";
-  if (currentBinding.noticeVersion === 2 && data.noticeType === "RESCHEDULED") {
+  if (currentBinding.noticeVersion === 2 && data.noticeType === "PAY_QUESTION") {
+    body = {
+      pt: "A gerente tem uma pergunta sobre um serviço. Abra Minha agenda para responder.",
+      es: "La gerente tiene una pregunta sobre un servicio. Abre Mi agenda para responder.",
+    }[language] || "The manager has a question about a job. Open My Schedule to answer.";
+  } else if (currentBinding.noticeVersion === 2 && data.noticeType === "VISIT_TOMORROW") {
+    body = {
+      pt: "Você tem serviço amanhã. Abra Minha agenda para confirmar.",
+      es: "Tienes un servicio mañana. Abre Mi agenda para confirmar.",
+    }[language] || "You have a service tomorrow. Open My Schedule to confirm.";
+  } else if (currentBinding.noticeVersion === 2 && data.noticeType === "RESCHEDULED") {
     body = {
       pt: "Um serviço mudou de horário. Abra Minha agenda para confirmar.",
       es: "Cambió el horario de un servicio. Abre Mi agenda para confirmar.",

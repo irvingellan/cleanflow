@@ -8,7 +8,7 @@ import { LoadingList } from "../../components/LoadingList.jsx";
 import { playEntrance } from "../../components/shell/screenEntrance.js";
 import { markNavigation, takeNavigationMark, useBackGesture } from "../../components/shell/screenNavigation.js";
 import { savedCleanerLanguage, saveCleanerLanguage } from "../../i18n/cleanerLanguage.js";
-import { dayHeading, formatDate, formatServiceTime, formatTimeOfDay, removedServiceLabel } from "../../lib/presentation.js";
+import { dayHeading, formatDate, formatDateRange, formatServiceTime, formatTimeOfDay, removedServiceLabel } from "../../lib/presentation.js";
 import { FIRST_ACCEPT_WINS } from "../jobs/automaticOffers.js";
 import { serviceTypeLabel, serviceTypeMessage } from "../jobs/serviceTypeMessages.js";
 import { HubIcon } from "./HubIcon.jsx";
@@ -31,6 +31,7 @@ import {
   entriesInMonth,
   findAgendaEntry,
   formatAccessCodeInput,
+  isVisitAsked,
   localDateKey,
   normalizeAccessCodeInput,
   normalizeJobAccess,
@@ -38,8 +39,10 @@ import {
 import { detectHubLanguage, hubLanguages, hubOfferPay, hubTranslate } from "./cleanerHubMessages.js";
 import { AvailabilityPanel } from "../availability/AvailabilityPanel.jsx";
 import { availabilityMessage } from "../availability/availabilityMessages.js";
+import { PayQuestion } from "./PayQuestion.jsx";
 import { RescheduleResponse } from "./RescheduleResponse.jsx";
 import { useCleanerHub } from "./useCleanerHub.js";
+import { VisitConfirmation } from "./VisitConfirmation.jsx";
 import "./cleanerHub.css";
 
 // Cleaner Hub V1 — "Minha agenda", connected to real CleanFlow Assignments.
@@ -175,11 +178,17 @@ function monthLabel(t, month) {
 
 const checklistChipStates = ["available", "started", "submitted"];
 
-function AgendaResponse({ t, entry, onAnswer, propertyName }) {
-  if (entry.kind !== "ASSIGNED" || !entry.reschedule) return null;
-  return <RescheduleResponse key={entry.reschedule.scheduleRevision} language={t.lang}
-    propertyName={propertyName} reschedule={entry.reschedule} disabled={entry.rescheduleBusy}
-    onAnswer={onAnswer && (decision => onAnswer(entry, decision))} />;
+/** What this service still asks the cleaner: a new time first, then whether they are coming. */
+function AgendaResponse({ t, entry, today, onAnswer, propertyName }) {
+  if (entry.kind !== "ASSIGNED") return null;
+  return (
+    <>
+      {entry.reschedule && <RescheduleResponse key={entry.reschedule.scheduleRevision} language={t.lang}
+        propertyName={propertyName} reschedule={entry.reschedule} disabled={entry.rescheduleBusy}
+        onAnswer={onAnswer && (decision => onAnswer(entry, decision))} />}
+      <VisitConfirmation t={t} entry={entry} today={today} />
+    </>
+  );
 }
 
 function ScheduleFeedback({ t, feedback }) {
@@ -195,8 +204,19 @@ function ScheduleFeedback({ t, feedback }) {
   </p>;
 }
 
+/** The day the manager recorded her payment. Nothing is said while there is none. */
+function PaidOn({ t, date }) {
+  if (!date) return null;
+  return (
+    <span className="hb-paid-on">
+      <HubIcon name="check" size={14} />
+      {t("hb.job.paidOn", { date: formatDateRange(date, date, t.lang, { hasYear: false }) })}
+    </span>
+  );
+}
+
 /** `dated` is for lists without a title for each day: there the card says its own date. */
-function JobCard({ t, entry, onOpen, onAnswer, dated = false }) {
+function JobCard({ t, entry, today, onOpen, onAnswer, dated = false }) {
   const offer = entry.kind === "OFFER";
   const taken = offer && entry.offerStatus === "ALREADY_TAKEN";
   const checklist = offer ? null : checklistSituation(entry);
@@ -225,6 +245,7 @@ function JobCard({ t, entry, onOpen, onAnswer, dated = false }) {
             {address && entry.propertyName && address !== entry.propertyName && <span className="hb-job-property">{entry.propertyName}</span>}
             <span className="hb-job-meta">
               {amount && <strong>{amount}</strong>}
+              <PaidOn t={t} date={entry.paidOn} />
               <span>{t(offer ? offerStatusKey(entry) : `hb.st.${assignedStatusKey(entry)}`)}</span>
               {checklist && entry.jobStatus !== "COMPLETED" && checklistChipStates.includes(checklist.state) && (
                 <span data-checklist-state={checklist.state}>{t(`hb.clst.${checklist.state}.chip`)}</span>
@@ -234,7 +255,7 @@ function JobCard({ t, entry, onOpen, onAnswer, dated = false }) {
           <HubIcon name="chevronR" size={18} />
         </span>
       </button>
-      {onAnswer && <AgendaResponse t={t} entry={entry} onAnswer={onAnswer} />}
+      {onAnswer && <AgendaResponse t={t} entry={entry} today={today} onAnswer={onAnswer} />}
     </li>
   );
 }
@@ -252,7 +273,7 @@ function DayGroups({ t, entries, today, onOpen, onAnswer }) {
     return (
       <section key={day || "none"} className="hb-day" aria-labelledby={titleId}>
         <DayHeading id={titleId} title={title} detail={detail} note={ago} />
-        <JobCards t={t} entries={entries.filter((entry) => (entry.scheduledDate || "") === day)} onOpen={onOpen} onAnswer={onAnswer} />
+        <JobCards t={t} entries={entries.filter((entry) => (entry.scheduledDate || "") === day)} today={today} onOpen={onOpen} onAnswer={onAnswer} />
       </section>
     );
   });
@@ -316,7 +337,7 @@ function Scheduled({ t, entries, today, live, onOpen, onAnswer, navigation, setN
           <h3 className="hb-month-title">{monthLabel(t, key)} <span className="mw-sec tnum">· {entriesInMonth(entries, key).length}</span></h3>
           {key
             ? <DayGroups t={t} entries={entriesInMonth(entries, key)} today={today} onOpen={onOpen} onAnswer={onAnswer} />
-            : <JobCards t={t} entries={entriesInMonth(entries, key)} onOpen={onOpen} onAnswer={onAnswer} />}
+            : <JobCards t={t} entries={entriesInMonth(entries, key)} today={today} onOpen={onOpen} onAnswer={onAnswer} />}
         </section>
       ))}
     </div>
@@ -331,7 +352,11 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
   const pendingOffers = schedule.offers.filter((entry) => entry.offerStatus === "PENDING").length;
   const openJobs = [...schedule.today, ...schedule.upcoming];
   const pendingChanges = openJobs.filter(entry => entry.reschedule?.state === "PENDING");
+  const payQuestions = [...openJobs, ...schedule.completed].filter((entry) => entry.payProposal || entry.payAnswer);
   const pendingChecklists = openJobs.filter((entry) => checklistSituation(entry).pending);
+  // Whoever works today opens the schedule on today, so what tomorrow still asks goes below it.
+  const tomorrowToConfirm = segment !== "today" ? [] : schedule.upcoming.filter((entry) => isVisitAsked(entry, today)
+    && (!entry.visitConfirmed || entry.visitState === "confirmed"));
   const listArea = useRef(null);
   const shownSegment = useRef(segment);
   useLayoutEffect(() => {
@@ -346,11 +371,15 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
         <p className="mw-sec">{t("hb.helloSub", { count: schedule.openCount })}</p>
       </header>
       <ScheduleFeedback t={t} feedback={hub.scheduleFeedback} />
-      {pendingChanges.length === 0 && installCard}
+      {payQuestions.map((entry) => (
+        <PayQuestion key={entry.jobId} t={t} entry={entry}
+          place={[entry.propertyName, dayLabel(t, entry.scheduledDate, today), t.time(entry.scheduledStart)].filter(Boolean).join(" · ")} />
+      ))}
+      {pendingChanges.length === 0 && !payQuestions.some((entry) => entry.payProposal) && installCard}
       {pendingChanges.map(entry => (
         <section key={entry.jobId} data-reschedule-banner={entry.jobId}
           aria-label={[inboxMessage(t.lang, "inbox.reschedule.title"), entry.propertyName].filter(Boolean).join(" · ")}>
-          <AgendaResponse t={t} entry={entry} propertyName={entry.propertyName} onAnswer={hub.answerReschedule} />
+          <AgendaResponse t={t} entry={entry} today={today} propertyName={entry.propertyName} onAnswer={hub.answerReschedule} />
         </section>
       ))}
       <FreshnessBanner t={t} freshness={freshness} onRetry={hub.retryStartup} online={hub.online} />
@@ -389,6 +418,7 @@ function Agenda({ t, hub, name, installCard = null, segment, setSegment, go, tod
                 <p>{t(segment === "completed" ? "hb.empty.completed" : freshness.state === "live" ? "hb.empty.live" : "hb.empty.notDefinitive")}</p>
               </div>
             )}
+        {tomorrowToConfirm.length > 0 && <DayGroups t={t} entries={tomorrowToConfirm} today={today} onAnswer={hub.answerReschedule} onOpen={(entry) => go({ type: "job", jobId: entry.jobId })} />}
       </div>
       {pendingOffers > 0 && segment !== "completed" && (
         <button type="button" className="hb-offerlink" onClick={() => go({ type: "tab", tab: "offers" })}>
@@ -568,6 +598,7 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
     return <RemovedService t={t} label={removedLabel} message={declined ? inboxMessage(t.lang, "inbox.reschedule.declined") : null} />;
   }
   const status = assignedStatusKey(entry);
+  const amount = hubOfferPay(entry, t.lang);
   const situation = checklistSituation(entry);
   const actionKey = checklistActionStates[situation.state];
   const hasRunStatus = situation.state !== "none" && situation.state !== "unknown";
@@ -598,12 +629,16 @@ function JobView({ t, hub, entry, jobId, today, removedLabel }) {
         <span className={`hb-status is-${status}`}><HubIcon name={statusIcons[status]} size={14} />{t(`hb.st.${status}`)}</span>
       </div>
       {hub.scheduleFeedback?.jobId === jobId && ["error", "stale"].includes(hub.scheduleFeedback.state) && <ScheduleFeedback t={t} feedback={hub.scheduleFeedback} />}
-      <AgendaResponse t={t} entry={entry} onAnswer={hub.answerReschedule} />
+      <PayQuestion t={t} entry={entry} />
+      <AgendaResponse t={t} entry={entry} today={today} onAnswer={hub.answerReschedule} />
       <dl className="hb-facts">
         <WhenFact t={t} entry={entry} today={today} />
         {entry.address && <Fact icon="pin" label={t("hb.job.address")}><MapLink t={t} address={entry.address} /></Fact>}
         <Fact half icon="clipboard" label={serviceTypeMessage(t.lang, "field")}>{serviceTypeLabel(t.lang, entry.serviceType)}</Fact>
-        <Fact half icon="dollar" label={t(entry.payAdjusted ? "hb.job.yourPay" : "hb.job.agreedPay")}>{hubOfferPay(entry, t.lang) || t("hb.job.payNotSet")}</Fact>
+        <Fact half icon="dollar" label={t(entry.payAdjusted || (entry.paidOn && !amount) ? "hb.job.yourPay" : "hb.job.agreedPay")}>
+          {amount || (!entry.paidOn && t("hb.job.payNotSet"))}
+          <PaidOn t={t} date={entry.paidOn} />
+        </Fact>
       </dl>
       <JobInstructions t={t} notes={entry.notes} />
       <section className={`hb-checkcard is-${situation.state}`} data-checklist-state={situation.state} aria-labelledby="hb-checklist-title">
@@ -1049,14 +1084,16 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
     if (!mark?.still) playEntrance(main.current, mark?.kind === "back" ? "back" : view.type === "tab" ? "beside" : "forward");
   }, [view, onboarded]);
 
-  // First visit defaults to Upcoming when nothing is scheduled today.
-  const firstSnapshot = useRef(true);
+  // Her first services choose the list: Scheduled when none of them is today. An empty agenda
+  // chooses nothing, because a new cleaner may open the app before her first service exists.
+  const firstServices = useRef(true);
+  const servicesToday = hub.schedule.today.length;
+  const servicesLater = hub.schedule.upcoming.length;
   useEffect(() => {
-    if (firstSnapshot.current && active && hub.freshness.lastVerifiedAt) {
-      firstSnapshot.current = false;
-      if (!hub.schedule.today.length && hub.schedule.upcoming.length) setSegment("upcoming");
-    }
-  }, [active, hub.freshness.lastVerifiedAt, hub.schedule.today.length, hub.schedule.upcoming.length]);
+    if (!firstServices.current || !active || !hub.freshness.lastVerifiedAt || !(servicesToday || servicesLater)) return;
+    firstServices.current = false;
+    if (!servicesToday) setSegment((current) => (current === "today" ? "upcoming" : current));
+  }, [active, hub.freshness.lastVerifiedAt, servicesToday, servicesLater]);
 
   async function signOut() {
     setSigningOut(true);
@@ -1064,6 +1101,12 @@ export function CleanerHubApp({ hubOptions, initialCode = "" }) {
   }
 
   function openInboxTarget(destination) {
+    if (destination?.kind === "SCHEDULE") {
+      setSegment(hub.schedule.upcoming.length || !hub.schedule.today.length ? "upcoming" : "today");
+      setScheduledNavigation({ mode: "all", month: "" });
+      go({ type: "tab", tab: "agenda" });
+      return true;
+    }
     if (!["JOB", "OFFER"].includes(destination?.kind) || typeof destination.jobId !== "string") return false;
     const targetType = destination.kind === "JOB" ? "job" : "offer";
     go({ type: targetType, jobId: destination.jobId, wasAutomatic: true });

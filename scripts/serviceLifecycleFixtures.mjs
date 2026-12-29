@@ -14,7 +14,9 @@ const scenarioDefinitions = [
   { id: "open-issue", label: "In progress · Open issue" },
 ];
 
-const instant = "2026-10-03T12:00:00.000Z";
+/** The moment these scenarios describe. Tests set their clock to it: the page suggests other steps once the day passes. */
+export const serviceLifecycleNow = "2026-10-03T12:00:00.000Z";
+const instant = serviceLifecycleNow;
 const savedInstant = "2026-10-03T12:07:00.000Z";
 const date = () => new Date(instant);
 const marker = () => ({

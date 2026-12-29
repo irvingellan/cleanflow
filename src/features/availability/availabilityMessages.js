@@ -24,10 +24,11 @@ const messages = {
   times: ["Informe as duas horas. A hora final deve ser posterior à inicial.", "Enter both times. The end must be after the start.", "Indica ambas horas. La hora final debe ser posterior a la inicial."],
   added: ["Período adicionado.", "Period added.", "Período agregado."],
   removed: ["Período removido.", "Period removed.", "Período eliminado."],
-  conflictOne: ["Você tem 1 serviço neste período. Fale com a gerente.", "You have 1 job in this period. Talk to your manager.", "Tienes 1 servicio en este período. Habla con tu gerente."],
-  conflictMany: ["Você tem {count} serviços neste período. Fale com a gerente.", "You have {count} jobs in this period. Talk to your manager.", "Tienes {count} servicios en este período. Habla con tu gerente."],
-  unknownOne: ["Você tem 1 serviço sem horário nesse dia. Confira com a gerente.", "You have 1 job without a start time that day. Check with your manager.", "Tienes 1 servicio sin hora ese día. Consulta con tu gerente."],
-  unknownMany: ["Você tem {count} serviços sem horário nesse dia. Confira com a gerente.", "You have {count} jobs without a start time that day. Check with your manager.", "Tienes {count} servicios sin hora ese día. Consulta con tu gerente."],
+  conflictOne: ["Você já tem 1 serviço nestas datas. Para folgar, fale com a gerente.", "You already have 1 job on these dates. To take time off, talk to the manager.", "Ya tienes 1 servicio en estas fechas. Para pedir tiempo libre, habla con la gerente."],
+  conflictMany: ["Você já tem {count} serviços nestas datas. Para folgar, fale com a gerente.", "You already have {count} jobs on these dates. To take time off, talk to the manager.", "Ya tienes {count} servicios en estas fechas. Para pedir tiempo libre, habla con la gerente."],
+  assignedService: ["Já existe um serviço seu nestas datas. Para folgar, fale com a gerente.", "You already have a job on these dates. To take time off, talk to the manager.", "Ya tienes un servicio en estas fechas. Para pedir tiempo libre, habla con la gerente."],
+  managerConflictOne: ["Esta cleaner já tem 1 serviço nestas datas. Abra o serviço para tirar a cleaner e oferecer a outra.", "This cleaner already has 1 job on these dates. Open the job to remove them and offer it to another cleaner.", "Esta cleaner ya tiene 1 servicio en estas fechas. Abre el servicio para quitar a la cleaner y ofrecerlo a otra."],
+  managerConflictMany: ["Esta cleaner já tem {count} serviços nestas datas. Abra cada serviço para tirar a cleaner e oferecer a outra.", "This cleaner already has {count} jobs on these dates. Open each job to remove them and offer it to another cleaner.", "Esta cleaner ya tiene {count} servicios en estas fechas. Abre cada servicio para quitar a la cleaner y ofrecerlo a otra."],
 };
 
 export function availabilityMessage(language, key, values = {}) {

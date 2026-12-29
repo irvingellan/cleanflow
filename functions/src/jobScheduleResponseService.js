@@ -3,11 +3,13 @@ import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { requireMission2Writes } from "./mission2WriteControl.js";
 import { checklistWorkStarted } from "./checklistWork.js";
+import { rosterCleanerIds } from "./cleanerAgenda.js";
 import { assertSessionForMutation } from "./cleanerHubAccess.js";
 import {
   automaticOfferBatch, automaticOfferState, checklistContextRevision, FIRST_ACCEPT_WINS, isAutomaticOfferJob, validRosterId,
 } from "./firstAcceptWins.js";
 import { createRescheduleDeclineNotice } from "./managerOperationalNotifications.js";
+import { addCalendarDays, localDateKey } from "./managerReminders.js";
 import {
   cleanerInbox, cleanerInboxTypes, inboxEventVersion, isInboxId,
 } from "./notificationInboxEvents.js";
@@ -163,5 +165,35 @@ export function respondToRescheduleForCleaner(database, {
       });
     }
     return { state: decision, scheduleRevision };
+  });
+}
+
+/** She confirms a service of today or tomorrow that is still hers, at the time she sees on screen. */
+export function assertVisit(job, organizationId, cleanerId, scheduleRevision, today) {
+  if (!Number.isSafeInteger(scheduleRevision) || jobScheduleRevision(job) !== scheduleRevision
+    || job?.operationalStatus !== "ASSIGNED" || job.startedAt || job.archivedAt
+    || (job.organizationId != null && job.organizationId !== organizationId)
+    || !rosterCleanerIds(job).includes(cleanerId)
+    || ![today, addCalendarDays(today, 1)].includes(job.scheduledDate)
+    || currentScheduleConfirmation(job, cleanerId, scheduleRevision)?.state === "PENDING") throw staleSchedule();
+}
+
+export function confirmVisitForCleaner(database, { organizationId, cleanerId, uid, sessionId, jobId, scheduleRevision, now = () => new Date() }) {
+  if (![organizationId, cleanerId, uid, jobId].every(validRosterId)) throw staleSchedule();
+  const ref = database.collection("organizations").doc(organizationId).collection("jobs").doc(jobId);
+  return database.runTransaction(async transaction => {
+    await assertSessionForMutation(transaction, database, { organizationId, cleanerId, uid, sessionId });
+    const job = (await transaction.get(ref)).data();
+    assertVisit(job, organizationId, cleanerId, scheduleRevision, localDateKey(now()));
+    await requireMission2Writes(transaction, database);
+    if (job.visitConfirmations?.[cleanerId]?.scheduleRevision !== scheduleRevision) {
+      transaction.update(ref, {
+        visitConfirmations: {
+          ...job.visitConfirmations,
+          [cleanerId]: { confirmedAt: FieldValue.serverTimestamp(), scheduleRevision },
+        },
+      });
+    }
+    return { jobId, scheduleRevision, visitConfirmed: true };
   });
 }

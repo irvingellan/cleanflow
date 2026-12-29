@@ -48,7 +48,7 @@ const {
 } = functionsIndex;
 const { addCalendarDays, localDateKey } = await import("../functions/src/managerReminders.js");
 const { rebuildCleanerAgenda, syncCleanerAgendaForJob } = await import("../functions/src/cleanerAgenda.js");
-const { recordCleanerJobInboxEvents } = await import("../functions/src/cleanerNotificationEvents.js");
+const { recordCleanerJobInboxEvents, recordCleanerOfferInboxEvent } = await import("../functions/src/cleanerNotificationEvents.js");
 const { cleanerAccountUid, hashCleanerAccessCode, normalizeCleanerAccessCode, redeemCleanerAccessCode: redeemAccessCode } = await import("../functions/src/cleanerHubAccess.js");
 
 const admin = getFirestore();
@@ -221,6 +221,30 @@ test("cleaners and managers maintain availability blocks without changing assign
   assert.deepEqual(await listMyUnavailability.run(cleanerRequest(uidA, {})), { blocks: [] });
   assert.deepEqual((await job.get()).data(), before);
   assert.equal((await job.collection("assignments").where("isActive", "==", true).get()).size, 1);
+});
+
+test("a cleaner who already has a service on a day talks to the manager instead of saving time off", async () => {
+  await link("cleaner-a");
+  await link("cleaner-b");
+  const jobId = "time-off-job";
+  await createJob(jobId);
+  await assignCleanerDirectly.run(managerRequest({ jobId, cleanerId: "cleaner-a" }));
+  await sync(jobId);
+  const blocks = admin.collection(`${root}/cleanerUnavailability`);
+  const refused = error => error.code === "failed-precondition" && error.details?.reason === "assigned-service" && error.details.count === 1;
+  const only = days => ({ startDate: dateKey(days), endDate: dateKey(days) });
+  for (const period of [only(3), { startDate: dateKey(1), endDate: dateKey(5) }, { ...only(3), startTime: "06:00", endTime: "07:00" }]) {
+    await assert.rejects(setMyUnavailability.run(cleanerRequest(uidA, period)), refused);
+  }
+  assert.equal((await blocks.get()).size, 0);
+  // Free days, a teammate and the manager are not held by it.
+  assert.equal((await setMyUnavailability.run(cleanerRequest(uidA, only(4)))).block.createdBy, "CLEANER");
+  assert.equal((await setMyUnavailability.run(cleanerRequest(uidB, only(3)))).block.createdBy, "CLEANER");
+  assert.equal((await setCleanerUnavailability.run(managerRequest({ ...only(3), cleanerId: "cleaner-a" }))).block.createdBy, "MANAGER");
+  // Once the service is with somebody else, the days are free again.
+  await admin.doc(`${root}/jobs/${jobId}`).update({ assignedCleanerIds: ["cleaner-c"] });
+  await sync(jobId);
+  assert.equal((await setMyUnavailability.run(cleanerRequest(uidA, { startDate: dateKey(1), endDate: dateKey(5) }))).block.createdBy, "CLEANER");
 });
 
 test("the manager can maintain periods for an inactive profile while cleaner access stays revoked", async () => {
@@ -698,14 +722,21 @@ test("FB08: one spot filled closes the other invitations for links, open tabs an
   await assertFails(cleanerDb(uidB).doc(ownEntryPath).get());
   assert.equal((await admin.collection(`${root}/jobs/job-fill/assignments`).get()).size, 1);
 
-  // Removing the assignment reopens the spot for the remaining invitations.
+  // Removing the assignment reopens the spot for the remaining invitations and closes the one of whoever left.
   const managerDb = environment.authenticatedContext("manager", { firebase: { sign_in_provider: "password" } }).firestore();
   const job = (await admin.doc(`${root}/jobs/job-fill`).get()).data();
   const batch = managerDb.batch();
   batch.update(managerDb.doc(`${root}/jobs/job-fill/assignments/assign-cleaner-a`), { isActive: false, removedAt: new Date(), removedByUid: "manager" });
+  batch.update(managerDb.doc(`${root}/jobs/job-fill/offers/cleaner-a`), {
+    managerDecision: "NOT_SELECTED", managerDecisionAt: serverTimestamp(), managerDecisionByUid: "manager",
+  });
   batch.update(managerDb.doc(`${root}/jobs/job-fill`), { assignedCleanerIds: [], operationalStatus: "OFFERED", checklistContextRevision: job.checklistContextRevision + 1 });
   await assertSucceeds(batch.commit());
   assert.equal((await requestPublicOffer("GET", tokens["cleaner-b"])).code, 200);
+  assert.equal((await requestPublicOffer("GET", tokens["cleaner-a"])).code, 410);
+  await sync("job-fill");
+  assert.deepEqual(await agendaFor("cleaner-a"), []);
+  assert.deepEqual((await agendaFor("cleaner-b")).map(({ kind, offerStatus }) => [kind, offerStatus]), [["OFFER", "INTERESTED"]]);
 });
 
 test("FB08: a Job with two spots keeps the second spot open, then closes the rest", async () => {
@@ -1399,6 +1430,95 @@ test("manager roster correction closes the batch and cannot remove another organ
   assert.ok(empty.offerDistributionClosedAt.isEqual(closedAt));
   assert.deepEqual(await offers(), originalOffers);
   assert.equal((await accept(jobId, uidC)).state, "already-taken");
+});
+
+test("a spot freed by the manager is offered again only to the cleaners chosen now", async () => {
+  const jobId = "auto-offered-again";
+  await createJob(jobId, { cleanerPayout: 150 });
+  const job = jobDocument(jobId);
+  const invitation = job.collection("offers").doc("cleaner-b");
+  for (const [cleanerId] of automaticCleaners) await link(cleanerId);
+  const offerTo = (...cleanerIds) => createAutomaticJobOffers.run(managerRequest({ jobId, cleanerIds }));
+  await offerTo("cleaner-a", "cleaner-b", "cleaner-c");
+  assert.equal((await respondToMyOffer.run(cleanerRequest(uidB, { jobId, status: "DECLINED" }))).state, "answered");
+  assert.equal((await accept(jobId, uidA)).state, "assigned");
+  await assert.rejects(offerTo("cleaner-b"), { code: "failed-precondition" });
+
+  const [first] = (await job.collection("assignments").where("isActive", "==", true).get()).docs;
+  await removeAutomaticCleanerAssignment.run(managerRequest({ jobId, assignmentId: first.id }));
+  const before = await functionDatabase.doc(invitation.path).get();
+  const declined = (await invitation.get()).data();
+  assert.deepEqual(await offerTo("cleaner-b"), { jobId, count: 1 });
+
+  const open = (await job.get()).data();
+  assert.deepEqual([open.operationalStatus, open.assignedCleanerIds, open.offerDistributionClosedAt, open.firstAcceptClaim],
+    ["OFFERED", [], undefined, undefined]);
+  const again = (await invitation.get()).data();
+  assert.deepEqual([again.status, again.respondedAt, again.offeredCompensation], ["PENDING", undefined, 150]);
+  // A new invitation notifies again, can be sent as a link, and the earlier answer stays on record.
+  const delivery = { organizationId: org, jobId, offerId: "cleaner-b", before, after: await functionDatabase.doc(invitation.path).get() };
+  assert.equal(await recordCleanerOfferInboxEvent(functionDatabase, delivery), 1);
+  assert.equal(await recordCleanerOfferInboxEvent(functionDatabase, delivery), 0);
+  const managerDb = environment.authenticatedContext("manager", managerRequest().auth.token).firestore();
+  await assertSucceeds(managerDb.doc(invitation.path).update({ publicOfferTokenHash: "a".repeat(64) }));
+  await assertFails(managerDb.doc(job.collection("offers").doc("cleaner-c").path).update({ publicOfferTokenHash: "c".repeat(64) }));
+  assert.deepEqual(again.earlierInvitations, [
+    { status: "DECLINED", createdAt: declined.createdAt, respondedAt: declined.respondedAt },
+  ]);
+
+  await sync(jobId);
+  assert.deepEqual((await agendaFor("cleaner-b")).map(({ kind, offerStatus }) => [kind, offerStatus]), [["OFFER", "PENDING"]]);
+  // Neither the cleaner who left nor the one who never answered the first time can take it.
+  for (const [cleanerId, uid] of [["cleaner-a", uidA], ["cleaner-c", uidC]]) {
+    assert.deepEqual(await agendaFor(cleanerId), []);
+    assert.equal((await accept(jobId, uid)).state, "unavailable");
+  }
+
+  await offerTo("cleaner-c");
+  await assert.rejects(offerTo("cleaner-b"), { code: "already-exists" });
+  assert.equal((await accept(jobId, uidB)).state, "assigned");
+  assert.equal((await accept(jobId, uidC)).state, "already-taken");
+  const filled = (await job.get()).data();
+  assert.deepEqual([filled.operationalStatus, filled.assignedCleanerIds], ["ASSIGNED", ["cleaner-b"]]);
+  assert.ok(filled.offerDistributionClosedAt);
+});
+
+test("offering a freed team spot again keeps whoever stayed and respects a private replacement offer", async () => {
+  const jobId = "auto-team-offered-again";
+  await createJob(jobId, { requiredCleanerCount: 2 });
+  const job = jobDocument(jobId);
+  for (const [cleanerId] of automaticCleaners) await link(cleanerId);
+  const offerTo = (...cleanerIds) => createAutomaticJobOffers.run(managerRequest({ jobId, cleanerIds }));
+  await offerTo("cleaner-a");
+  assert.equal((await accept(jobId, uidA)).state, "assigned");
+  // The manager's own choice closed the invitations, and stays on the team.
+  await assignCleanerDirectly.run(managerRequest({ jobId, cleanerId: "cleaner-b" }));
+  const [a] = (await job.collection("assignments").where("cleanerId", "==", "cleaner-a").get()).docs;
+  await removeAutomaticCleanerAssignment.run(managerRequest({ jobId, assignmentId: a.id }));
+
+  await assert.rejects(offerTo("cleaner-b"), { code: "already-exists" });
+  const replacement = "replacement-" + "r".repeat(20);
+  await job.collection("offers").doc(replacement).set({
+    organizationId: org, jobId, cleanerId: "cleaner-a", cleanerName: "Ana Example", status: "PENDING",
+    offerKind: "MANUAL_REPLACEMENT", replacementOfferId: replacement, scheduleRevision: 1,
+    publicOfferExpiresAt: Timestamp.fromMillis(Date.now() + 86400000), createdAt: Timestamp.now(),
+  });
+  await job.update({ scheduleRevision: 1, manualReplacementOffer: {
+    offerId: replacement, cleanerId: "cleaner-a", scheduleRevision: 1, issuedScheduleRevision: 1,
+  } });
+  await assert.rejects(offerTo("cleaner-c"), { code: "failed-precondition" });
+  await job.collection("offers").doc(replacement).update({ status: "DECLINED" });
+
+  await offerTo("cleaner-c");
+  const open = (await job.get()).data();
+  assert.deepEqual([open.operationalStatus, open.assignedCleanerIds, open.offerDistributionClosedAt], ["ASSIGNED", ["cleaner-b"], undefined]);
+  assert.equal((await accept(jobId, uidC, { scheduleRevision: 1 })).state, "assigned");
+  assert.deepEqual((await job.get()).get("assignedCleanerIds"), ["cleaner-b", "cleaner-c"]);
+
+  const [c] = (await job.collection("assignments").where("cleanerId", "==", "cleaner-c").get()).docs;
+  await removeAutomaticCleanerAssignment.run(managerRequest({ jobId, assignmentId: c.id }));
+  await job.update({ startedAt: Timestamp.now() });
+  await assert.rejects(offerTo("cleaner-a"), { code: "failed-precondition" });
 });
 
 test("manager roster correction preserves a saved Checklist while Job status is still assigned", async () => {
@@ -2362,6 +2482,105 @@ test("worked time follows the roster, lets only the manager correct an unpaid ap
   await assertFails(cleanerDb(uidB).doc(`${root}/cleanerAgenda/cleaner-a__${jobId}`).get());
 });
 
+test("the manager types the hours of a past service nobody opened, and the same save completes it", async () => {
+  const { reportMyWorkedTime, approveWorkedTime, syncCleanerAgendaOnJobWrite } = functionsIndex;
+  assert.ok(syncCleanerAgendaOnJobWrite);
+  await link("cleaner-a");
+  await link("cleaner-b");
+  const createHourlyJob = async (jobId, extra = {}) => {
+    await createJob(jobId, { assignedCleanerIds: ["cleaner-a", "cleaner-b"], operationalStatus: "ASSIGNED",
+      scheduledDate: dateKey(-1), checklistContextRevision: 4,
+      pay: { mode: "HOURLY", rateCents: 2500 }, billing: { mode: "HOURLY", hourlyRateCents: 4500 }, ...extra });
+    const job = admin.doc(`${root}/jobs/${jobId}`);
+    for (const cleanerId of ["cleaner-a", "cleaner-b"]) {
+      await job.collection("assignments").doc(cleanerId).set({
+        jobId, organizationId: org, cleanerId, isActive: true, source: "MANAGER_DIRECT",
+        paySnapshot: { offeredPay: { mode: "HOURLY", rateCents: 2500 } },
+      });
+    }
+    return job;
+  };
+  const save = (jobId, assignmentId, minutes, extra = {}) =>
+    approveWorkedTime.run(managerRequest({ jobId, assignmentId, minutes, ...extra }));
+  const state = async job => {
+    const data = (await job.get()).data();
+    return [data.operationalStatus, data.checklistContextRevision, Boolean(data.completedAt)];
+  };
+
+  const past = await createHourlyJob("past-hours-job");
+  // The cleaner still needs to start the work or send the checklist.
+  await assert.rejects(reportMyWorkedTime.run(cleanerRequest(uidA, { jobId: past.id, minutes: 180 })), { code: "failed-precondition" });
+  await assert.rejects(approveWorkedTime.run(cleanerRequest(uidA, { jobId: past.id, assignmentId: "cleaner-a", minutes: 180, completeJob: true })),
+    { code: "permission-denied" });
+  assert.deepEqual(await state(past), ["ASSIGNED", 4, false]);
+  assert.deepEqual(await save(past.id, "cleaner-a", 180, { completeJob: true }), { minutes: 180, payoutCents: 7500, completed: true });
+  assert.deepEqual(await state(past), ["COMPLETED", 5, true]);
+  const completedAt = (await past.get()).data().completedAt;
+  // The second cleaner of the team, and a repeated tap, find it already completed.
+  assert.deepEqual(await save(past.id, "cleaner-b", 120, { completeJob: true }), { minutes: 120, payoutCents: 5000 });
+  assert.deepEqual(await save(past.id, "cleaner-a", 180, { completeJob: true }), { minutes: 180, payoutCents: 7500 });
+  assert.deepEqual(await state(past), ["COMPLETED", 5, true]);
+  assert.ok((await past.get()).data().completedAt.isEqual(completedAt));
+  assert.equal((await past.get()).data().billing.hours.approvedMinutes, 300);
+
+  // Without the explicit choice only the hours are saved.
+  const hoursOnly = await createHourlyJob("past-hours-only-job");
+  assert.deepEqual(await save(hoursOnly.id, "cleaner-a", 60), { minutes: 60, payoutCents: 2500 });
+  assert.deepEqual(await state(hoursOnly), ["ASSIGNED", 4, false]);
+
+  // A checklist keeps its own way of finishing: a stale screen cannot skip it.
+  const withChecklist = await createHourlyJob("past-hours-checklist-job");
+  await withChecklist.collection("checklistRuns").doc("initial").set({ jobId: withChecklist.id, organizationId: org, status: "DRAFT" });
+  await assert.rejects(save(withChecklist.id, "cleaner-a", 60, { completeJob: true }),
+    error => error.code === "failed-precondition" && error.details?.reason === "checklist-run-exists");
+  assert.equal((await withChecklist.collection("assignments").doc("cleaner-a").get()).data().approvedWork, undefined);
+  assert.deepEqual(await save(withChecklist.id, "cleaner-a", 60), { minutes: 60, payoutCents: 2500 });
+  assert.deepEqual(await state(withChecklist), ["ASSIGNED", 4, false]);
+
+  // Nothing can be typed before the service day.
+  const future = await createHourlyJob("future-hours-job", { scheduledDate: dateKey(1) });
+  for (const extra of [{}, { completeJob: true }]) {
+    await assert.rejects(save(future.id, "cleaner-a", 60, extra), { code: "failed-precondition" });
+  }
+  assert.deepEqual(await state(future), ["ASSIGNED", 4, false]);
+});
+
+test("only the asked cleaner can accept a server-owned pay proposal", async () => {
+  const { askCleanerPayChange, answerMyPayProposal } = functionsIndex;
+  const jobId = "pay-question-job";
+  await link("cleaner-a");
+  await link("cleaner-b");
+  await createJob(jobId, { operationalStatus: "COMPLETED", assignedCleanerIds: ["cleaner-a", "cleaner-b"], cleanerPayout: 120 });
+  const job = admin.doc(`${root}/jobs/${jobId}`);
+  const offer = job.collection("offers").doc("cleaner-a");
+  const own = job.collection("assignments").doc("cleaner-a");
+  const teammate = job.collection("assignments").doc("cleaner-b");
+  await offer.set({ jobId, organizationId: org, cleanerId: "cleaner-a", status: "ACCEPTED", offeredCompensation: 60 });
+  await own.set({ jobId, organizationId: org, cleanerId: "cleaner-a", isActive: true, source: "OFFER", sourceOfferId: "cleaner-a" });
+  await teammate.set({ jobId, organizationId: org, cleanerId: "cleaner-b", isActive: true, source: "MANAGER_DIRECT",
+    paySnapshot: { offeredCompensation: 60 } });
+  const entry = async id => (await admin.doc(`${root}/cleanerAgenda/${id}__${jobId}`).get()).data();
+  await sync(jobId);
+  const before = await entry("cleaner-b");
+  const { proposalId } = await askCleanerPayChange.run(managerRequest({ jobId, assignmentId: "cleaner-a", amountCents: 8500 }));
+  await sync(jobId);
+  assert.deepEqual((await entry("cleaner-a")).payProposal, { proposalId, amountCents: 8500, fromCents: 6000 });
+  assert.deepEqual(await entry("cleaner-b"), before);
+  for (const browser of [environment.authenticatedContext("manager").firestore(), cleanerDb(uidA)]) {
+    await assertFails(browser.doc(own.path).update({ payProposal: { state: "ACCEPTED" } }));
+  }
+  const data = { jobId, proposalId, decision: "ACCEPTED" };
+  await assert.rejects(answerMyPayProposal.run(cleanerRequest(uidB, data)), { code: "failed-precondition" });
+  assert.equal((await own.get()).get("payAdjustment"), undefined);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await answerMyPayProposal.run(cleanerRequest(uidA, data)), { state: "ACCEPTED", proposalId });
+  }
+  assert.equal((await job.collection("corrections").get()).size, 1);
+  await sync(jobId);
+  assert.equal((await entry("cleaner-a")).offeredCompensation, 85);
+  assert.equal((await entry("cleaner-a")).payProposal, undefined);
+});
+
 test("a pay adjustment is server-owned, stays private and never reaches a paid cleaner, an offer or a teammate", async () => {
   const { adjustCleanerPay } = functionsIndex;
   const jobId = "pay-adjustment-job";
@@ -2648,4 +2867,16 @@ test("a payout and a concurrent approval correction settle on one amount", async
   await assert.rejects(removeWorkedTimeApproval.run(approval()), { code: "failed-precondition" });
   await assertFails(manager.doc(job.path).update({ payoutIdsByCleaner: {} }));
   assert.deepEqual((await assignment.get()).data(), final);
+});
+
+test("agenda sync adds only the recipient's payment date", async () => {
+  const jobId = "paid-service";
+  await createJob(jobId, { operationalStatus: "COMPLETED", assignedCleanerIds: ["a", "b"] });
+  await sync(jobId);
+  await admin.doc(`${root}/payouts/payment`).set({
+    status: "PAID", cleanerId: "a", jobIds: [jobId], paidAt: new Date("2026-12-27T07:30:00Z"),
+  });
+  await admin.doc(`${root}/jobs/${jobId}`).update({ payoutIdsByCleaner: { a: "payment" } });
+  assert.equal((await sync(jobId)).written, 1);
+  assert.equal((await admin.doc(`${root}/cleanerAgenda/a__${jobId}`).get()).data().paidOn, "2026-12-26");
 });

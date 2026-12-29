@@ -39,6 +39,15 @@ describe("current checklist source context", () => {
     expect(checklistSnapshotNeedsRefresh(legacy, next)).toBe(false);
   });
 
+  it("refreshes a draft that still asks about supplies outside a guest turnover", () => {
+    const current = buildChecklistRunSnapshot({ job: { ...job, serviceType: "MOVE_IN_OUT" }, property });
+    const before = { ...current, resolvedDefinition: { ...current.resolvedDefinition,
+      inventoryItems: original.resolvedDefinition.inventoryItems } };
+    expect(checklistSnapshotNeedsRefresh(before, current)).toBe(true);
+    expect(checklistSnapshotNeedsRefresh(current, current)).toBe(false);
+    expect(checklistSnapshotNeedsRefresh(original, original)).toBe(false);
+  });
+
   it("gives both entry points the same definition and records the Hub creator", () => {
     const options = { organizationId: "sample-org", jobId: "job-a", actorUid: "manager" };
     const manager = newChecklistRun(original, options);

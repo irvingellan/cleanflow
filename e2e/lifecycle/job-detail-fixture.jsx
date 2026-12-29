@@ -34,7 +34,7 @@ function scenarioFixture(id) {
 }
 
 const mutationNames = [
-  "onOfferToCleaners", "onCreateChecklistRun", "onIssueChecklistCapability",
+  "onCreateChecklistRun", "onIssueChecklistCapability",
   "onPrepareChecklistReminder", "onRevokeChecklistCapability", "onCreatePublicOfferLink",
   "onAssignCleaner", "onAssignCleanerDirectly", "onRemoveAssignment", "onReplaceAssignment",
   "onStartCleaning", "onCompleteCleaning", "onUpdatePrices", "onUpdateDetails",
@@ -42,7 +42,7 @@ const mutationNames = [
   "onArchive", "onRestore",
 ];
 const readNames = [
-  "onBack", "onRefreshOffers", "onRefreshIssues", "onRefreshChecklistRun",
+  "onBack", "onOfferToCleaners", "onRefreshOffers", "onRefreshIssues", "onRefreshChecklistRun",
   "onOpenChecklistRun", "onRefreshChecklistCapability",
 ];
 

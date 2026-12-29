@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { managerInboxTypes } from "./notificationInboxEvents.js";
 import { rosterCleanerIds } from "./offerSlots.js";
 
 export const pilotReminderTimezone = "America/Los_Angeles";
@@ -30,6 +31,11 @@ const reminderCopy = {
     allOrganized: "Everything is organized. Tap to review.",
     attention: (count) => `${count} ${count === 1 ? "needs" : "need"} attention. Tap to review in CleanFlow.`,
     organized: "Everything is organized. Tap to review.",
+    unconfirmed: (count) => `${count} not confirmed yet. Tap to review.`,
+    remindedTitle: (reached) => (reached ? "🔔 Tomorrow's reminder sent" : "🔔 Tomorrow's reminder: not delivered"),
+    reminded: (count) => `${count} ${count === 1 ? "cleaner" : "cleaners"} notified.`,
+    notReached: (count) => `${count} without a phone notification: message them on WhatsApp.`,
+    followConfirmations: "Tap to see who confirms.",
   },
   pt: {
     [managerReminderTypes.TOMORROW_19]: (count) => `🔔 Amanhã: ${count} limpezas`,
@@ -40,6 +46,11 @@ const reminderCopy = {
     allOrganized: "Tudo organizado. Toque para revisar.",
     attention: (count) => `${count} ${count === 1 ? "precisa" : "precisam"} de atenção. Toque para revisar no CleanFlow.`,
     organized: "Todas estão organizadas. Toque para revisar.",
+    unconfirmed: (count) => `${count} ainda sem confirmação. Toque para revisar.`,
+    remindedTitle: (reached) => (reached ? "🔔 Lembrete de amanhã enviado" : "🔔 Lembrete de amanhã: não chegou"),
+    reminded: (count) => `${count} ${count === 1 ? "cleaner avisada" : "cleaners avisadas"}.`,
+    notReached: (count) => `${count} sem aviso no celular: mande pelo WhatsApp.`,
+    followConfirmations: "Toque para acompanhar quem confirma.",
   },
   es: {
     [managerReminderTypes.TOMORROW_19]: (count) => `🔔 Mañana: ${count} limpiezas`,
@@ -50,6 +61,11 @@ const reminderCopy = {
     allOrganized: "Todo está organizado. Toca para revisar.",
     attention: (count) => `${count} ${count === 1 ? "requiere" : "requieren"} atención. Toca para revisar en CleanFlow.`,
     organized: "Todo está organizado. Toca para revisar.",
+    unconfirmed: (count) => `${count} sin confirmar. Toca para revisar.`,
+    remindedTitle: (reached) => (reached ? "🔔 Recordatorio de mañana enviado" : "🔔 Recordatorio de mañana: no llegó"),
+    reminded: (count) => `${count} ${count === 1 ? "cleaner avisada" : "cleaners avisadas"}.`,
+    notReached: (count) => `${count} sin aviso en el celular: escribe por WhatsApp.`,
+    followConfirmations: "Toca para ver quién confirma.",
   },
 };
 
@@ -123,7 +139,12 @@ export function buildManagerReminder({ type, jobs, tomorrowJobs = [], now = new 
   const scheduledJobs = jobs.filter((job) => isReminderJob(job, targetDate));
   const attentionCount = scheduledJobs.filter((job) => !hasAssignedCleaner(job)).length;
   const reminder = { type, targetDate, timezone: timeZone, jobCount: scheduledJobs.length, attentionCount };
-  if (type !== managerReminderTypes.TODAY_07) return reminder;
+  if (type !== managerReminderTypes.TODAY_07) {
+    // Without a cleaner is the bigger problem, so the evening asks for one thing at a time.
+    const unconfirmedCount = attentionCount ? 0 : scheduledJobs.filter((job) => job.operationalStatus === "ASSIGNED"
+      && rosterCleanerIds(job).some((id) => job.visitConfirmations?.[id]?.scheduleRevision !== (job.scheduleRevision ?? 0))).length;
+    return { ...reminder, ...(unconfirmedCount ? { unconfirmedCount } : {}) };
+  }
 
   // The 07:00 morning summary also previews tomorrow and what still needs doing.
   const tomorrowDate = addCalendarDays(targetDate, 1);
@@ -133,7 +154,8 @@ export function buildManagerReminder({ type, jobs, tomorrowJobs = [], now = new 
     tomorrowDate,
     tomorrowJobCount: upcomingJobs.length,
     tomorrowAttentionCount: upcomingJobs.filter((job) => !hasAssignedCleaner(job)).length,
-    toRemindCount: [...scheduledJobs, ...upcomingJobs].reduce((total, job) => total + cleanersToRemind(job).length, 0),
+    // The app itself reminds tomorrow's cleaners an hour later.
+    toRemindCount: scheduledJobs.reduce((total, job) => total + cleanersToRemind(job).length, 0),
   };
 }
 
@@ -157,6 +179,16 @@ export async function calculateManagerReminder({
 
 export function managerReminderPayload(reminder, language = "pt") {
   const copy = reminderCopy[language] || reminderCopy.pt;
+  if (reminder.type === managerInboxTypes.reminded) {
+    const { reached, notReached } = reminder;
+    return {
+      title: copy.remindedTitle(reached),
+      body: [reached && copy.reminded(reached), notReached ? copy.notReached(notReached) : copy.followConfirmations]
+        .filter(Boolean).join(" "),
+      eventType: "MANAGER_REMINDER",
+      link: "/",
+    };
+  }
   if (reminder.type === managerReminderTypes.TODAY_07) {
     const withoutCleaner = (reminder.attentionCount || 0) + (reminder.tomorrowAttentionCount || 0);
     const todos = [
@@ -172,7 +204,8 @@ export function managerReminderPayload(reminder, language = "pt") {
   }
   return {
     title: copy[reminder.type](reminder.jobCount),
-    body: reminder.attentionCount ? copy.attention(reminder.attentionCount) : copy.organized,
+    body: reminder.attentionCount ? copy.attention(reminder.attentionCount)
+      : reminder.unconfirmedCount ? copy.unconfirmed(reminder.unconfirmedCount) : copy.organized,
     eventType: "MANAGER_REMINDER",
     link: "/",
   };

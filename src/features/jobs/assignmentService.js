@@ -21,7 +21,7 @@ import {
 } from "./jobCompatibility.js";
 import { isAutomaticOfferJob } from "./automaticOffers.js";
 import { buildAssignmentChecklistContextRevisionUpdate } from "./checklistContextRevision.js";
-import { isJobFilled, managerDecisionOf, maxCleanersPerJob, requiredCleanerCount } from "./offerSlots.js";
+import { isJobFilled, managerDecisionOf, maxCleanersPerJob, offerManagerDecisions, requiredCleanerCount } from "./offerSlots.js";
 
 const organizationId = "cleanflow-demo";
 const assignmentSchemaVersion = 1;
@@ -160,7 +160,13 @@ export function buildAssignmentCreateData(job, offer) {
 }
 
 export function isActionableOffer(offer) {
-  return offer?.status === "PENDING" || offer?.status === "INTERESTED";
+  return ["PENDING", "INTERESTED"].includes(offer?.status) && !managerDecisionOf(offer);
+}
+
+/** How the invitation of a cleaner who is taken off a service closes. The answer is kept and "Reopen" undoes it. */
+export function offerDecisionOnRemoval(offer) {
+  if (!isActionableOffer(offer)) return null;
+  return offer.status === "INTERESTED" ? offerManagerDecisions.notSelected : offerManagerDecisions.withdrawn;
 }
 
 export function assignmentRemovalJobUpdate(job, cleanerId, hasActionableOffers) {
@@ -253,12 +259,31 @@ export async function assignCleanerDirectly(jobId, cleanerId, replacementOfferId
   return jobFromSnapshot(await getDoc(jobDocument(jobId)));
 }
 
-async function hasActionableOffers(jobId) {
+async function getActionableOffers(jobId) {
   const snapshot = await getDocs(
     query(offersCollection(jobId), where("status", "in", ["PENDING", "INTERESTED"])),
   );
 
-  return !snapshot.empty;
+  return snapshot.docs.map((offer) => offer.data()).filter(isActionableOffer);
+}
+
+/**
+ * Ends one Assignment and closes that cleaner's manual invitation (its ID is the cleaner's) in the same save.
+ * Left open, the page would suggest whoever was just taken off. Reads, so it comes before other writes.
+ */
+async function endAssignment(transaction, { job, jobId, assignmentReference, cleanerId, actorUid }) {
+  const offerReference = offerDocument(jobId, cleanerId);
+  const managerDecision = isAutomaticOfferJob(job) ? null
+    : offerDecisionOnRemoval((await transaction.get(offerReference)).data());
+  const actor = typeof actorUid === "string" ? actorUid.trim() : "";
+  const endedAt = serverTimestamp();
+
+  transaction.update(assignmentReference, { isActive: false, removedAt: endedAt, ...(actor && { removedByUid: actor }) });
+  if (managerDecision) {
+    transaction.update(offerReference, {
+      managerDecision, managerDecisionAt: endedAt, ...(actor && { managerDecisionByUid: actor }),
+    });
+  }
 }
 
 export async function removeAssignment(jobId, assignmentId, actorUid) {
@@ -273,7 +298,7 @@ export async function removeAssignment(jobId, assignmentId, actorUid) {
   const assignmentReference = assignmentDocument(jobId, assignmentId);
   // Firestore transactions can only read documents; this immediate bounded offer read
   // determines the post-removal parent state without introducing a collection-group query.
-  const jobHasActionableOffers = await hasActionableOffers(jobId);
+  const actionableOffers = await getActionableOffers(jobId);
 
   await runTransaction(db, async (transaction) => {
     const [jobSnapshot, assignmentSnapshot] = await Promise.all([
@@ -292,13 +317,9 @@ export async function removeAssignment(jobId, assignmentId, actorUid) {
       throw assignmentError("assignment-mismatch", "This assignment no longer matches the Job roster.", job);
     }
 
-    const removal = { isActive: false, removedAt: serverTimestamp() };
-    if (typeof actorUid === "string" && actorUid.trim()) {
-      removal.removedByUid = actorUid.trim();
-    }
-
-    transaction.update(assignmentReference, removal);
-    const jobUpdate = assignmentRemovalJobUpdate(job, assignment.cleanerId, jobHasActionableOffers);
+    await endAssignment(transaction, { job, jobId, assignmentReference, cleanerId: assignment.cleanerId, actorUid });
+    const othersCanAnswer = actionableOffers.some((offer) => offer.cleanerId !== assignment.cleanerId);
+    const jobUpdate = assignmentRemovalJobUpdate(job, assignment.cleanerId, othersCanAnswer);
     transaction.update(jobReference, {
       ...jobUpdate,
       ...clearApprovedAssignmentBilling(job),
@@ -346,12 +367,7 @@ export async function replaceAssignment(jobId, assignmentId, replacementOfferId,
       throw assignmentError("invalid-replacement", "The replacement cleaner is not available for this roster.", job);
     }
 
-    const removal = { isActive: false, removedAt: serverTimestamp() };
-    if (typeof actorUid === "string" && actorUid.trim()) {
-      removal.removedByUid = actorUid.trim();
-    }
-
-    transaction.update(assignmentReference, removal);
+    await endAssignment(transaction, { job, jobId, assignmentReference, cleanerId: previousAssignment.cleanerId, actorUid });
     transaction.set(newAssignmentReference, buildAssignmentCreateData(job, replacementOffer));
     const jobUpdate = {
       assignedCleanerIds: replacementCleanerIds(

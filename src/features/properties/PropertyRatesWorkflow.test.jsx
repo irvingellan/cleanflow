@@ -49,6 +49,46 @@ describe("Property service rate workflows", () => {
     })));
   });
 
+  it("asks about a fixed house price that equals the hourly rate", () => {
+    show(<PropertyForm preselectedClient={client} onSaved={vi.fn()} />);
+    edit();
+    const cleanerInputs = within(screen.getByRole("group", { name: "Cleaner pay" }));
+    change(cleanerInputs.getByLabelText("Total cleaner pay for the house, split across the team"), "25");
+    fireEvent.click(cleanerInputs.getByRole("button", { name: "Change to hourly" }));
+    expect(cleanerInputs.getByLabelText("Hourly rate per cleaner")).toHaveValue("25");
+    expect(cleanerInputs.getByLabelText("Pricing")).toHaveValue("HOURLY");
+  });
+
+  it("moves a default price typed as an hourly rate to the hourly row in one tap", async () => {
+    const onSaved = vi.fn();
+    show(<PropertyEditForm property={{ ...property, defaultClientPrice: 45, defaultCleanerPrice: 25 }} onSaved={onSaved} />);
+    expect(screen.getByText(/\$45\.00 is usually the hourly rate\./)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Change to hourly" }));
+    const row = screen.getByRole("row", { name: /^Standard \(guest turnover\)/ });
+    expect(row).toHaveTextContent("$45.00 per hour");
+    expect(row).toHaveTextContent("$25.00 per hour");
+    expect(within(row).getByRole("button", { name: /^Edit prices/ })).toHaveFocus();
+    expect(screen.queryByText(/is usually the hourly rate/)).toBeNull();
+    expect(screen.getByLabelText("Default client price")).toHaveValue(null);
+    save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({
+      serviceRates: { STANDARD: { client: { mode: "HOURLY", amountCents: 4500 }, cleaner: { mode: "HOURLY", amountCents: 2500 } } },
+      changedRateTypes: ["STANDARD"], defaultClientPrice: undefined, defaultCleanerPrice: undefined,
+    })));
+  });
+
+  it("offers the same tap on a new house, and says nothing once the turnover has its own price", () => {
+    const { unmount } = show(<PropertyForm preselectedClient={client} onSaved={vi.fn()} />);
+    expect(screen.queryByText(/is usually the hourly rate/)).toBeNull();
+    change(screen.getByLabelText("Default client price"), "45");
+    expect(screen.getByRole("button", { name: "Change to hourly" })).toBeVisible();
+    unmount();
+    show(<PropertyEditForm onSaved={vi.fn()} property={{
+      ...property, defaultClientPrice: 45, serviceRates: { STANDARD: { client: { mode: "FIXED", amountCents: 22500 } } },
+    }} />);
+    expect(screen.queryByText(/is usually the hourly rate/)).toBeNull();
+  });
+
   it("clears a configured service row independently and keeps explicit zero on another", async () => {
     const onSaved = vi.fn();
     const other = { client: { mode: "FIXED", amountCents: 0 } };

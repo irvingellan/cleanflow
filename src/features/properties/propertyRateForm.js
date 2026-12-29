@@ -1,5 +1,6 @@
 import { PRICING_FIXED, PRICING_HOURLY, centsFromDollars } from "../billing/billingStatementModel.js";
 import { maxCleanersPerJob } from "../jobs/offerSlots.js";
+import { isUsualHourlyRate } from "../pricing/hourlyDefaults.js";
 
 const dollars = (cents) => Number.isSafeInteger(cents) ? String(cents / 100) : "";
 
@@ -40,6 +41,19 @@ export function parseRateRow(draft) {
   }
   if (Object.keys(byCleanerCount).length) row.cleaner.byCleanerCount = byCleanerCount;
   return { row };
+}
+
+/**
+ * Default prices are always fixed. When one of them is the usual hourly rate, this is the row that says so for
+ * the turnover, the only type that uses the defaults. The other side keeps its amount and its way of paying.
+ */
+export function hourlyDefaults(defaults) {
+  const side = ["client", "cleaner"].find((name) => isUsualHourlyRate(name, defaults[name]));
+  if (!side) return null;
+  const rate = (name) => ({
+    mode: isUsualHourlyRate(name, defaults[name]) ? PRICING_HOURLY : PRICING_FIXED, amount: defaults[name],
+  });
+  return { side, amount: defaults[side], row: { client: rate("client"), cleaner: { ...rate("cleaner"), byCleanerCount: {} } } };
 }
 
 export function propertyRateChanges(drafts, original = {}) {

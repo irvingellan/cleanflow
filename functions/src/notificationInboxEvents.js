@@ -7,6 +7,8 @@ export const inboxItemsCollection = "items";
 export const inboxReadCollection = "notificationInboxReadStates";
 
 export const cleanerInboxTypes = Object.freeze({
+  payQuestion: "PAY_QUESTION",
+  visit: "VISIT_TOMORROW",
   offer: "NEW_OFFER",
   automatic: "AUTO_ASSIGNED",
   assigned: "ASSIGNED",
@@ -18,9 +20,12 @@ export const cleanerInboxTypes = Object.freeze({
 });
 
 export const managerInboxTypes = Object.freeze({
+  reminded: "CLEANERS_REMINDED",
   interest: "CLEANER_INTERESTED",
   automatic: "AUTO_ASSIGNMENT_CONFIRMED",
   automaticBatchFilled: "AUTO_OFFER_BATCH_FILLED",
+  payAccepted: "PAY_ACCEPTED",
+  payDeclined: "PAY_DECLINED",
   rescheduleDeclined: "RESCHEDULE_DECLINED",
   confirmed: "ASSIGNMENT_CONFIRMED",
   checklist: "CHECKLIST_READY_FOR_REVIEW",
@@ -93,7 +98,7 @@ export function removedServiceNotice(type, value) {
 }
 
 export function automaticOfferNotice(type, value) {
-  if (![managerInboxTypes.automatic, managerInboxTypes.automaticBatchFilled, managerInboxTypes.rescheduleDeclined].includes(type)) return null;
+  if (![managerInboxTypes.automatic, managerInboxTypes.automaticBatchFilled, managerInboxTypes.rescheduleDeclined, managerInboxTypes.payAccepted, managerInboxTypes.payDeclined].includes(type)) return null;
   const cleanerLabel = type !== managerInboxTypes.automaticBatchFilled && typeof value?.cleanerLabel === "string"
     ? value.cleanerLabel.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) : "";
   const { scheduledDate, scheduledStart } = safeScheduleValues(value);
@@ -113,7 +118,7 @@ export function linkOfferConfirmationNotice(type, value) {
 }
 
 /** Manager event metadata and push outbox are committed by the same source operation. */
-export function createManagerInboxItem(transaction, organization, { eventId, type, jobId, runId, targetDate, automaticOffer, linkConfirmation }) {
+export function createManagerInboxItem(transaction, organization, { eventId, type, jobId, runId, targetDate, automaticOffer, linkConfirmation, summary }) {
   if (!isInboxId(eventId) || !Object.values(managerInboxTypes).includes(type)) {
     throw new Error("Invalid manager inbox event.");
   }
@@ -121,6 +126,7 @@ export function createManagerInboxItem(transaction, organization, { eventId, typ
   const confirmation = linkOfferConfirmationNotice(type, linkConfirmation);
   transaction.create(organization.collection(managerInboxCollection).doc(eventId), inboxEventRecord({
     eventId, organizationId: organization.id, type, jobId,
+    ...(summary ? { summary } : {}),
     ...(runId ? { runId } : {}),
     ...(targetDate ? { targetDate } : {}),
     ...(notice ? { automaticOffer: notice } : {}),
@@ -129,7 +135,7 @@ export function createManagerInboxItem(transaction, organization, { eventId, typ
 }
 
 export function createManagerReminderInboxItem(transaction, organization, reminder, eventId) {
-  createManagerInboxItem(transaction, organization, { eventId, type: reminder.type, targetDate: reminder.targetDate });
+  createManagerInboxItem(transaction, organization, { eventId, type: reminder.type, targetDate: reminder.targetDate, summary: reminder.summary });
 }
 
 export function offerInboxGeneration(offer) {

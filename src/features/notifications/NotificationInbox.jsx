@@ -286,7 +286,8 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
       {items.length > 0 && (
         <ul className="cf-inbox__list">
           {items.map((item) => {
-            const look = noticeLook(item.type);
+            const look = item.type === "CLEANERS_REMINDED" && item.notReached > 0
+              ? { ...noticeLooks.CLEANERS_REMINDED, tone: "attention" } : noticeLook(item.type);
             const removedLabel = ["UNASSIGNED", "CANCELLED"].includes(item.type) && removedServiceLabel(item.removedService, language);
             const automatic = item.openable ? item.automaticOffer : null;
             const linkConfirmation = item.openable && item.linkConfirmation?.confirmationChannel === "WHATSAPP_LINK"
@@ -296,6 +297,8 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
               : null;
             const decision = item.reschedule?.state;
             const isReviewed = item.reviewPending === false;
+            // It opens the earliest service. When that one is no longer hers, the others can still be.
+            const isSeveralAssigned = Boolean(item.serviceCount) && item.type === "ASSIGNED";
             return (
               <li key={item.id} className={`cf-notice cf-tone--${look.tone}${item.read ? "" : " is-unread"}`}>
                 <span className="cf-notice__icon" aria-hidden="true"><Icon name={look.icon} size={20} /></span>
@@ -304,18 +307,23 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
                     {!item.read && <span className="cf-notice__state">{t("inbox.unread")}</span>}
                     {Number.isFinite(item.createdAtMs) && <time dateTime={new Date(item.createdAtMs).toISOString()}>{formatCreatedAt(item.createdAtMs, language, { timeZone: "America/Los_Angeles" })}</time>}
                   </div>
-                  <h3>{t(`inbox.event.${item.type}`)}</h3>
-                  {removedLabel && <RemovedServiceLines t={t} service={item.removedService} language={language} />}
+                  <h3>{item.serviceCount ? t(`inbox.event.${item.type}.several`, { count: item.serviceCount }) : t(`inbox.event.${item.type}`)}</h3>
+                  {item.type === "CLEANERS_REMINDED" && <p>{[
+                    item.reached > 0 && t("inbox.reached", { count: item.reached }),
+                    item.notReached > 0 && t("inbox.missed", { names: missedNames(item, language, t) }),
+                  ].filter(Boolean).join(" ")}</p>}
+                  {removedLabel && <RemovedServiceLines t={t} service={item.removedService} isFirst={Boolean(item.serviceCount)} language={language} />}
                   {item.serviceLabel && <p className="cf-notice__service">{item.serviceLabel}</p>}
+                  {isSeveralAssigned && <p>{t(item.openable ? "inbox.several.onSchedule" : "inbox.several.stillOnSchedule")}</p>}
                   {linkConfirmation ? <p>{linkConfirmation.cleanerLabel
                     ? t("inbox.linkConfirmation.cleaner", { cleaner: linkConfirmation.cleanerLabel })
                     : t("inbox.linkConfirmation.generic")}</p>
-                    : automatic?.cleanerLabel && <p>{t("inbox.automatic.assignee", { cleaner: automatic.cleanerLabel })}</p>}
+                    : automatic?.cleanerLabel && <p>{t(item.type.startsWith("PAY_") ? "inbox.payCleaner" : "inbox.automatic.assignee", { cleaner: automatic.cleanerLabel })}</p>}
                   {schedule && <p className="cf-notice__service">{schedule}</p>}
                   {item.reschedule && <RescheduleResponse key={item.reschedule.scheduleRevision} language={language}
                     reschedule={item.reschedule} disabled={busyId !== null || item.rescheduleBusy}
                     onAnswer={inbox.respondToReschedule ? decision => respond(item, decision) : undefined} />}
-                  {!item.openable && !removedLabel && decision !== "DECLINED" && <p className="cf-notice__unavailable">{t(item.type === "PUSH_TEST" ? "inbox.testNotice" : "inbox.targetUnavailable")}</p>}
+                  {!item.openable && !removedLabel && !isSeveralAssigned && decision !== "DECLINED" && <p className="cf-notice__unavailable">{t(item.type === "PUSH_TEST" ? "inbox.testNotice" : "inbox.targetUnavailable")}</p>}
                 </div>
                 <div className="cf-notice__actions">
                   {item.openable && <button type="button" className={`button${item.read || isReviewed ? "" : " button--primary"}`} disabled={busyId !== null} onClick={() => act("open", item.id)}>
@@ -335,6 +343,11 @@ export function NotificationInbox({ inbox, language, onOpen, restore = null, onR
 }
 
 const noticeLooks = {
+  PAY_QUESTION: { icon: "dollar", tone: "attention", action: "inbox.action.answerPay" },
+  PAY_ACCEPTED: { icon: "dollar", tone: "success", action: "inbox.action.openJob" },
+  PAY_DECLINED: { icon: "dollar", tone: "attention", action: "inbox.action.openJob" },
+  VISIT_TOMORROW: { icon: "calendar", tone: "info", action: "inbox.action.openSchedule" },
+  CLEANERS_REMINDED: { icon: "bell", tone: "info", action: "inbox.action.openDashboard" },
   CLEANER_INTERESTED: { icon: "userCheck", tone: "attention", action: "inbox.action.reviewInterested" },
   CHECKLIST_READY_FOR_REVIEW: { icon: "clipCheck", tone: "attention", action: "inbox.action.reviewChecklist" },
   ASSIGNMENT_CONFIRMED: { icon: "checkCircle", tone: "success", action: "inbox.action.openJob" },
@@ -356,12 +369,20 @@ function noticeLook(type) {
   return noticeLooks[type] || { icon: "bell", tone: "neutral", action: "inbox.open" };
 }
 
-function RemovedServiceLines({ t, service, language }) {
+/** `isFirst`: the notice speaks for several services, and this is the earliest. */
+function RemovedServiceLines({ t, service, isFirst, language }) {
   const { when, where } = removedServiceParts(service, language);
   return (
     <>
-      {when && <p className="cf-notice__when">{t("inbox.removedService.when", { when })}</p>}
+      {when && <p className="cf-notice__when">{t(isFirst ? "inbox.several.from" : "inbox.removedService.when", { when })}</p>}
       {where && <p className="cf-notice__service cf-notice__service--full">{where}</p>}
     </>
   );
+}
+
+/** The notice keeps a few names: the others are counted. */
+function missedNames({ names = [], notReached }, language, t) {
+  if (!names.length) return String(notReached);
+  const others = notReached - names.length;
+  return new Intl.ListFormat(language).format(others > 0 ? [...names, t("inbox.more", { count: others })] : names);
 }

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   assignedCleanerSummary,
   cleanerBesideStatus,
+  earlierAnswers,
   getAssignmentAcknowledgmentState,
+  takenOffOfferIds,
 } from "./assignmentPresentation.js";
 
 const translate = (key, values = {}) =>
@@ -20,6 +22,32 @@ describe("the cleaner beside a status", () => {
   it("leaves the status to say that nobody has it, and explains any other status", () => {
     expect(cleaner({ operationalStatus: "UNASSIGNED" })).toBe("");
     expect(cleaner({ operationalStatus: "OFFERED" })).toBe("jobs.noCleanerYet");
+  });
+});
+
+describe("cleaners who are no longer on the service", () => {
+  const at = (time) => ({ toMillis: () => time });
+  const job = { schemaVersion: 2, operationalStatus: "UNASSIGNED", assignedCleanerIds: [] };
+  const left = (cleanerId, time = 5) => ({ cleanerId, isActive: false, removedAt: at(time) });
+  const closed = (cleanerId, time) => ({ id: cleanerId, cleanerId, status: "INTERESTED", managerDecision: "NOT_SELECTED", managerDecisionAt: at(time) });
+
+  it("tells an invitation closed by the removal from an interest the manager refused", () => {
+    const offers = [closed("ana", 5), closed("bia", 9), closed("cida", 5)];
+    expect([...takenOffOfferIds(job, offers, [left("ana"), left("bia")])]).toEqual(["ana"]);
+  });
+
+  it("covers whoever had accepted, until that cleaner is back", () => {
+    const accepted = { id: "ana", cleanerId: "ana", status: "ACCEPTED" };
+    expect([...takenOffOfferIds(job, [accepted], [])]).toEqual(["ana"]);
+    const back = { ...job, operationalStatus: "ASSIGNED", assignedCleanerIds: ["ana"] };
+    expect([...takenOffOfferIds(back, [accepted, closed("ana", 5)], [left("ana")])]).toEqual([]);
+  });
+
+  it("names what is known when choosing whom to invite", () => {
+    const offers = [{ cleanerId: "ana", status: "DECLINED" }, { cleanerId: "bia", status: "DECLINED" }, { cleanerId: "cida", status: "PENDING" }];
+    const assignments = [left("bia"), left("duda"), { cleanerId: "eva", isActive: true }];
+    expect(Object.fromEntries(earlierAnswers(offers, assignments)))
+      .toEqual({ ana: "offers.answeredNo", bia: "offers.takenOff", duda: "offers.takenOff" });
   });
 });
 

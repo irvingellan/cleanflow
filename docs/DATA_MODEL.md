@@ -127,6 +127,14 @@ Conceptual fields include:
   Checklist Run when created. See [Service types V1](SERVICE_TYPES_V1.md);
 - scheduled date/time, timezone, monotonic `scheduleRevision`, and Job-scoped
   schedule audit history;
+- optional `repeat`: which repetition the Job belongs to (`seriesId`, the id of its first
+  Job) and the rule (`frequency`, `weekdays`, and `weekOfMonth` when monthly). The last
+  Job created also holds `endsOn`, which is how the manager is reminded in time. There
+  is no parent record: each Job stays independent. See
+  [Services that repeat](WORKFLOWS.md#services-that-repeat);
+- optional `noticeGroup`: written with every Job that one manager action changes, so a
+  cleaner gets one Inbox notice for all of them (`counts.{cleanerId}` is how many Jobs
+  the notice is about, and 0 where another Job tells her);
 - `checklistContextRevision`: a monotonic cleaner-capability invalidation value;
 - overall operational status;
 - Job-effective instructions, checklist/evidence references, and notes;
@@ -421,6 +429,9 @@ single-use access code stored only as a hash (`cleanerAccessCodes/{hash}`);
 revocation sets `active: false`. Server-only `cleanerHubAccess/{cleanerId}` holds
 the manager-visible link status.
 
+A completed `ASSIGNED` entry may carry `paidOn`, the local day (YYYY-MM-DD) its own
+cleaner was paid (DEC-061). No other payment detail leaves the manager's side.
+
 `cleanerAgenda/{cleanerId}__{jobId}` is a derived read model, never a source of
 truth. Functions derive each entry from the Job, its active Assignments, its Offers
 and the linked Property in the same organization. Access requires a current
@@ -567,8 +578,9 @@ callables to maintain them on a cleaner’s behalf. The server serializes
 changes for a cleaner using `cleanerUnavailabilityState/{cleanerId}`. This
 internal document records the last change time and is inaccessible from browsers.
 Identical periods share a block. Limits are 366 calendar days per block
-and 30 current or future blocks per cleaner. Existing assignments and offers
-are independent of these records.
+and 30 current or future blocks per cleaner. A block never changes an existing
+assignment or offer. A cleaner cannot save one on a day of her `ASSIGNED` agenda
+entries; the manager can.
 
 ### Approved hourly work
 
@@ -611,3 +623,37 @@ A correction creates a manager-readable, server-written record under
 Every record stores `before`, `after`, `reason`, `byUid`, `at`, and
 `afterPayout`. The Assignment-specific snapshots contain the Assignment ID.
 A paid Assignment retains its approval, recorded amount, and receipt.
+
+## Visit confirmations
+
+A Job stores `visitConfirmations[cleanerId] = { confirmedAt, scheduleRevision }`,
+written only by `confirmMyVisit`. It counts while the revision is the Job's
+current one, so a new time asks again. The cleaner agenda carries only that
+cleaner's own answer, as `visitConfirmed`.
+
+The morning reminder writes the same `cleanerReminders[cleanerId]` as the
+manager's own, with `automatic: true` and `byUid: null`, only when a device
+accepted it. It uses two Inbox types:
+
+- `VISIT_TOMORROW`, for the cleaner: one per day, whatever the number of jobs.
+  It opens the schedule (`SCHEDULE`).
+- `CLEANERS_REMINDED`, for the manager: `reached`, `notReached` and up to five
+  names of who has no phone notification. It opens the dashboard.
+
+## Pay questions
+
+When the manager wants to change a fixed amount a cleaner already accepted, the
+app asks the cleaner first (DEC-063). The active assignment keeps the latest
+question in `payProposal`, written only by the server:
+
+- `proposalId`, `amountCents` (new), `fromCents` (agreed), `byUid`, `askedAt`;
+- `state`: `PENDING`, `ACCEPTED` or `DECLINED`, and `answeredAt` with the answer.
+
+The cleaner's agenda entry carries the ID and both amounts only while the
+question is pending, the cleaner is unpaid and `fromCents` is still what this
+cleaner earns: a new team size can change a shared house price. Accepting writes `payAdjustment`
+and a `PAY_ADJUSTMENT` correction, both with `acceptedByCleaner: true`. From then
+on that is the agreed amount, and the manager can ask again if the job pays another.
+
+It uses three Inbox types: `PAY_QUESTION` for the cleaner, `PAY_ACCEPTED` and
+`PAY_DECLINED` for the manager. No notice or phone notification carries an amount.

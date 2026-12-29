@@ -5,6 +5,21 @@ import { initialChecklistRunId, validChecklistRunJobId } from "./checklistRunSer
 const completableStatuses = new Set(["ASSIGNED", "IN_PROGRESS"]);
 const checklistRunAbandonReason = "MANAGER_COMPLETED_WITHOUT_CHECKLIST";
 
+/** The fields that complete a service, in the same write as whatever completes it. */
+export function jobCompletionUpdate(job) {
+  const revision = Object.prototype.hasOwnProperty.call(job, "checklistContextRevision")
+    ? job.checklistContextRevision
+    : 0;
+  if (!Number.isSafeInteger(revision) || revision < 0 || revision === Number.MAX_SAFE_INTEGER) {
+    throw new HttpsError("failed-precondition", "Job checklist context revision is invalid.", { reason: "revision" });
+  }
+  return {
+    operationalStatus: "COMPLETED",
+    completedAt: FieldValue.serverTimestamp(),
+    checklistContextRevision: revision + 1,
+  };
+}
+
 /**
  * Closes a manager-reviewed service only when no checklist Run exists.
  * Reading the Job and initial Run in one transaction prevents a concurrently
@@ -47,17 +62,7 @@ export async function completeJobWithoutChecklistForManager(database, { organiza
       throw new HttpsError("failed-precondition", "Job is not eligible for completion.", { reason: "status" });
     }
 
-    const revision = Object.prototype.hasOwnProperty.call(job, "checklistContextRevision")
-      ? job.checklistContextRevision
-      : 0;
-    if (!Number.isSafeInteger(revision) || revision < 0 || revision === Number.MAX_SAFE_INTEGER) {
-      throw new HttpsError("failed-precondition", "Job checklist context revision is invalid.", { reason: "revision" });
-    }
-    transaction.update(jobReference, {
-      operationalStatus: "COMPLETED",
-      completedAt: FieldValue.serverTimestamp(),
-      checklistContextRevision: revision + 1,
-    });
+    transaction.update(jobReference, jobCompletionUpdate(job));
 
     return { completed: true, operationalStatus: "COMPLETED" };
   });
@@ -119,12 +124,7 @@ export async function abandonChecklistRunAndCompleteJobForManager(database, {
       throw new HttpsError("failed-precondition", "Only a Draft Checklist Run can be abandoned.", { reason: "checklist-run-status" });
     }
 
-    const revision = Object.prototype.hasOwnProperty.call(job, "checklistContextRevision")
-      ? job.checklistContextRevision
-      : 0;
-    if (!Number.isSafeInteger(revision) || revision < 0 || revision === Number.MAX_SAFE_INTEGER) {
-      throw new HttpsError("failed-precondition", "Job checklist context revision is invalid.", { reason: "revision" });
-    }
+    const completion = jobCompletionUpdate(job);
 
     transaction.update(runReference, {
       status: "ABANDONED",
@@ -139,11 +139,7 @@ export async function abandonChecklistRunAndCompleteJobForManager(database, {
         revokedByUid: actorUid,
       });
     }
-    transaction.update(jobReference, {
-      operationalStatus: "COMPLETED",
-      completedAt: FieldValue.serverTimestamp(),
-      checklistContextRevision: revision + 1,
-    });
+    transaction.update(jobReference, completion);
 
     return { completed: true, operationalStatus: "COMPLETED" };
   });

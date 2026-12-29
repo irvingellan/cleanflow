@@ -4,6 +4,7 @@ import {
   getAssignedCleanerIds,
   normalizeJobRecord,
 } from "../jobs/jobCompatibility.js";
+import { openRepeats } from "../repeating-services/repeatSeries.js";
 
 const attentionJobLimit = 10;
 const issueCandidateJobLimit = 10;
@@ -168,6 +169,10 @@ export async function getOperationalDashboard(observation = {}) {
   const openJobs = visibleJobs(openJobsSnapshot).sort(sortByScheduledDateTime);
   const assignmentHorizonEnd = localDateKey(addLocalDays(todayStart, assignmentHorizonDays));
   const openByHorizon = splitByAssignmentHorizon(openJobs, assignmentHorizonEnd);
+  const repeats = openRepeats(openJobs, today);
+  const speaksForItself = (job) => (repeats.get(job.id)?.nextId ?? job.id) === job.id;
+  // What a card within the horizon already says is not counted again in the planning line.
+  const laterJobs = openByHorizon.later.filter((job) => speaksForItself(job) || repeats.get(job.id).nextDate > assignmentHorizonEnd);
   const inProgressJobs = visibleJobs(inProgressSnapshot).sort(sortByScheduledDateTime);
   const recentlyCompletedJobs = visibleJobs(recentlyCompletedSnapshot)
     .slice(0, recentlyCompletedJobLimit);
@@ -183,7 +188,7 @@ export async function getOperationalDashboard(observation = {}) {
     return completedAt && completedAt >= todayStart && completedAt < tomorrowStart;
   });
   const attentionJobs = composeAttentionJobCandidates(
-    openJobs.slice(0, attentionJobLimit),
+    openJobs.filter(speaksForItself).slice(0, attentionJobLimit),
     next48HoursJobs,
   );
   // A team Job with a spot still open keeps its answers in view (FB08).
@@ -240,10 +245,11 @@ export async function getOperationalDashboard(observation = {}) {
     },
     attentionJobs,
     laterAssignment: {
-      count: openByHorizon.later.length,
+      count: laterJobs.length,
       after: assignmentHorizonEnd,
-      firstDate: openByHorizon.later[0]?.scheduledDate ?? null,
+      firstDate: laterJobs[0]?.scheduledDate ?? null,
     },
+    openInRepeat: Object.fromEntries([...repeats].filter(([id, open]) => open.nextId === id && open.count > 1).map(([id, open]) => [id, open.count])),
     offersByJob: Object.fromEntries(
       offeredJobOffers.map(({ jobId, interestedOffers }) => [jobId, interestedOffers]),
     ),

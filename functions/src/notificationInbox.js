@@ -74,12 +74,13 @@ function targetOfferReference(jobRef, job, event, organizationId) {
 }
 
 function projectAuthorizedTarget(organization, event, identity, job, offer, { forPush = false, now = new Date() } = {}) {
+  if (event.type === cleanerTypes.visit) return { destination: { kind: "SCHEDULE" }, serviceLabel: null };
   // A pilot test names no Job. It may reach an approved device and then stays
   // in the cleaner's Inbox as a read-only record.
   if (event.type === cleanerTypes.pilotTest) {
     return forPush && identity.role === cleanerRole ? { destination: { kind: "INBOX" }, serviceLabel: null } : null;
   }
-  if (event.type === managerTypes.today || event.type === managerTypes.tomorrow) {
+  if (event.type === managerTypes.reminded || event.type === managerTypes.today || event.type === managerTypes.tomorrow) {
     return { destination: { kind: "DASHBOARD" }, serviceLabel: null };
   }
   if (job?.organizationId != null && job.organizationId !== organization.id) return null;
@@ -110,7 +111,7 @@ function projectAuthorizedTarget(organization, event, identity, job, offer, { fo
     return { destination: { kind: "OFFER", jobId: event.jobId }, serviceLabel: safeServiceLabel(job) };
   }
   if (!rosterIncludesCleaner) return null;
-  if (forPush && (job.operationalStatus === "COMPLETED" || !currentCleanerPushEvent(job, event))) return null;
+  if (forPush && event.type !== cleanerTypes.payQuestion && (job.operationalStatus === "COMPLETED" || !currentCleanerPushEvent(job, event))) return null;
   return { destination: { kind: "JOB", jobId: event.jobId }, serviceLabel: safeServiceLabel(job) };
 }
 
@@ -127,6 +128,12 @@ function currentCleanerPushEvent(job, event) {
 async function authorizedTarget(transaction, organization, event, identity, options = {}) {
   const normalized = { ...identity, role: options.forPush ? cleanerRole : identity.role };
   if (!validInboxEvent(event, event?.eventId, normalized) || organization.id !== identity.organizationId) return null;
+  if (options.forPush && event.type === cleanerTypes.visit) {
+    if (!Array.isArray(event.jobIds) || !event.jobIds.length || event.jobIds.length > 20 || !event.jobIds.every(validInboxSegment)) return null;
+    const jobs = await transaction.getAll(...event.jobIds.map(id => organization.collection("jobs").doc(id)));
+    if (!jobs.some(doc => validVisitJob(doc.data(), organization.id, identity.cleanerId, event.targetDate))) return null;
+    return projectAuthorizedTarget(organization, event, normalized);
+  }
 
   const jobRef = targetJobReference(organization, event, options.forPush);
   // A deleted Job has no reference data, but may still have a valid cancellation.
@@ -136,6 +143,17 @@ async function authorizedTarget(transaction, organization, event, identity, opti
   const offer = offerRef ? (await transaction.get(offerRef)).data() : null;
   const target = projectAuthorizedTarget(organization, event, normalized, job, offer, options);
   if (!target || !options.forPush) return target;
+  if (event.type === cleanerTypes.payQuestion) {
+    if (!validInboxSegment(event.proposalId) || !["ASSIGNED", "IN_PROGRESS", "COMPLETED"].includes(job.operationalStatus)) return null;
+    const active = await transaction.get(jobRef.collection("assignments").where("isActive", "==", true));
+    const own = active.docs.filter(doc => doc.data().cleanerId === identity.cleanerId);
+    if (own.length !== 1) return null;
+    const assignment = own[0].data();
+    if (!assignment.isActive || (assignment.organizationId != null && assignment.organizationId !== organization.id)
+      || (assignment.jobId != null && assignment.jobId !== event.jobId)) return null;
+    const proposal = assignment.payProposal;
+    return proposal?.state === "PENDING" && proposal.proposalId === event.proposalId ? target : null;
+  }
   if (event.type === cleanerTypes.rescheduled && job.operationalStatus === "ASSIGNED") {
     const decision = currentScheduleConfirmation(job, identity.cleanerId, event.scheduleRevision);
     if (!decision) return target;
@@ -311,6 +329,7 @@ export async function listNotificationInboxForRequest(database, { organizationId
       return {
         id,
         type: event.type,
+        ...(managerCanOpen && event.type === managerTypes.reminded ? event.summary : {}),
         createdAtMs: event.createdAt.toMillis(),
         priority: event.priority,
         read: Boolean(records.get(receiptRefs[index].path)?.readAt),
@@ -320,6 +339,9 @@ export async function listNotificationInboxForRequest(database, { organizationId
         ...(linkConfirmation ? { linkConfirmation } : {}),
         // Reading the notice is not approving the service: the Home keeps asking until then.
         ...(isReview ? { reviewPending: jobs[index].operationalStatus !== "COMPLETED" && !jobs[index].archivedAt } : {}),
+        // One notice for several services of a repetition.
+        ...(identity.role === cleanerRole && Number.isSafeInteger(event.serviceCount) && event.serviceCount > 1
+          ? { serviceCount: event.serviceCount } : {}),
         // The Hub can share a decision across its screens only for this current assignment.
         ...(reschedule ? { jobId: event.jobId, reschedule } : {}),
         ...(removedService ? { removedService } : {}),
@@ -358,4 +380,9 @@ export async function changeNotificationInboxItemForRequest(database, { organiza
     }
     return open ? { state: "opened", destination: target.destination } : { state: "read" };
   });
+}
+
+export function validVisitJob(job, organizationId, cleanerId, targetDate) {
+  return job?.operationalStatus === "ASSIGNED" && !job.startedAt && !job.archivedAt && job.scheduledDate === targetDate
+    && (job.organizationId == null || job.organizationId === organizationId) && notificationRoster(job).includes(cleanerId);
 }

@@ -11,9 +11,10 @@ import { normalizeCleanerSearchText as searchText } from "../cleaners/cleanerSea
 import { assignedCleanerSummary } from "../jobs/assignmentPresentation.js";
 import { RecordServicesLine } from "../jobs/RecordServicesLine.jsx";
 import { servicesByRecord } from "../jobs/recordServices.js";
+import { propertyPasteMessage } from "../property-paste/propertyPasteMessages.js";
 
-export function PropertyDirectory({ properties, isLoading, hasError, onRetry, onSelect, onCreate, canManageExcluded, showExcluded, onToggleExcluded, services = null }) {
-  const { translate } = useTranslation();
+export function PropertyDirectory({ properties, isLoading, hasError, onRetry, onSelect, onCreate, onPasteList, canManageExcluded, showExcluded, onToggleExcluded, services = null }) {
+  const { language, translate } = useTranslation();
   const [search, setSearch] = useState("");
   const servicesByProperty = useMemo(
     () => servicesByRecord(services?.jobs ?? [], services?.today, (job) => [job.propertyId]),
@@ -39,6 +40,10 @@ export function PropertyDirectory({ properties, isLoading, hasError, onRetry, on
         </div>
         <div className="cf-page-header__actions">
           {canManageExcluded && <button className="button button--small" type="button" onClick={onToggleExcluded}>{translate(showExcluded ? "archive.hideExcluded" : "archive.showExcluded")}</button>}
+          <button className="button" type="button" onClick={onPasteList}>
+            <Icon name="clipboard" size={18} />
+            {propertyPasteMessage(language, "open")}
+          </button>
           <button className="button button--primary" type="button" onClick={onCreate}>
             <Icon name="plus" size={18} />
             {translate("properties.new")}

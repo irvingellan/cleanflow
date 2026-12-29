@@ -18,3 +18,13 @@ describe("section 12 reminder log", () => {
     expect(jobReminderState({ operationalStatus: "ASSIGNED", assignedCleanerId: "legacy", scheduleRevision: 0, cleanerReminders: { legacy: { scheduleRevision: 0 } } })).toBe("sent");
   });
 });
+
+it("requires every current confirmation", () => {
+  const record = { scheduleRevision: 2, confirmedAt: "t" };
+  const job = { operationalStatus: "ASSIGNED", assignedCleanerIds: ["a", "b"], scheduleRevision: 2, visitConfirmations: { a: record } };
+  expect(jobReminderState(job)).toBe("pending");
+  job.visitConfirmations.b = record;
+  expect(jobReminderState(job)).toBe("confirmed");
+  job.scheduleRevision++;
+  expect(jobReminderState(job)).toBe("pending");
+});

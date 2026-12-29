@@ -5,6 +5,7 @@ import {
   checklistAgendaSummary,
   rosterCleanerIds,
   sameEntry,
+  syncCleanerAgendaForJob,
 } from "./cleanerAgenda.js";
 
 const now = new Date("2026-11-03T12:00:00Z");
@@ -36,7 +37,7 @@ describe("cleaner agenda projection", () => {
       organizationId: "org", cleanerId: "ana", jobId: "j1", jobStatus: "ASSIGNED",
       scheduledDate: "2026-11-06", scheduledStart: "10:30", propertyName: "Maple Example House",
       address: null, notes: "Synthetic task A\nSynthetic task B",
-      scheduleRevision: 2, reschedule: null, kind: "ASSIGNED", serviceType: "STANDARD", acknowledged: true, offerStatus: null, offeredCompensation: null,
+      scheduleRevision: 2, visitConfirmed: false, reschedule: null, kind: "ASSIGNED", serviceType: "STANDARD", acknowledged: true, offerStatus: null, offeredCompensation: null,
       checklist: { status: "NONE", started: false }, checklistStatus: "NONE", checklistStarted: false,
     });
     expect(JSON.stringify([...entries.values()])).not.toMatch(/250|150|private/);
@@ -302,4 +303,90 @@ describe("cleaner agenda projection", () => {
     expect(entries.get("bia")).not.toHaveProperty("checklist");
     expect(sameEntry(entries.get("ana"), { ...entries.get("ana"), checklistStarted: false })).toBe(false);
   });
+});
+
+it("projects only pending unpaid proposal amounts", () => {
+  const fields = { proposalId: "q", amountCents: 8000, fromCents: 6000 };
+  const project = (extra, own) => computeAgendaEntries({ organizationId: "org", jobId: "j", job: job(extra), now,
+    assignments: [{ cleanerId: "ana", isActive: true, payProposal: { ...fields, state: "PENDING", byUid: "private" }, ...own }] }).get("ana");
+  const agreed = offeredCompensation => ({ source: "MANAGER_DIRECT", paySnapshot: { offeredCompensation } });
+  expect(project({}).payProposal).toEqual(fields);
+  expect(project({}, agreed(60)).payProposal).toEqual(fields);
+  // The server refuses an answer about an amount that is not hers any more.
+  expect(project({}, agreed(75)).payProposal).toBeUndefined();
+  expect(project({ operationalStatus: "OFFERED" }).payProposal).toBeUndefined();
+  for (const marker of [{ payoutId: "p" }, { payoutPaidAt: {} }, { payoutIdsByCleaner: { ana: "p" } }]) {
+    expect(project(marker).payProposal).toBeUndefined();
+    expect(sameEntry(project({}), project(marker))).toBe(false);
+  }
+});
+
+describe("completed service payment", () => {
+  const paidAt = new Date("2026-12-27T07:30:00Z");
+  const payout = { cleanerId: "a", jobIds: ["j"], paidAt, status: "PAID" };
+  const modern = { schemaVersion: 2, assignedCleanerIds: ["a", "b"], payoutIdsByCleaner: { a: "p" } };
+  const legacy = { assignedCleanerId: "a", payoutId: "p", payoutPaidAt: paidAt };
+  function entries(fields, record) {
+    return computeAgendaEntries({
+      organizationId: "org", jobId: "j", job: { operationalStatus: "COMPLETED", ...fields },
+      payouts: new Map([["p", record]]),
+    });
+  }
+
+  it("keeps the local date only for the recipient and detects removal", () => {
+    const result = entries(modern, payout);
+    expect(result.get("a").paidOn).toBe("2026-12-26");
+    expect(result.get("b")).not.toHaveProperty("paidOn");
+    expect(sameEntry(result.get("a"), entries(modern).get("a"))).toBe(false);
+  });
+
+  it.each([{ cleanerId: "b" }, { jobIds: ["k"] }, { organizationId: "other" },
+    { status: "VOID" }, { paidAt: undefined }, { paidAt: new Date(NaN) }])("rejects %j", override => {
+    for (const fields of [modern, legacy]) {
+      expect(entries(fields, { ...payout, ...override }).get("a")).not.toHaveProperty("paidOn");
+    }
+  });
+
+  it("reads the single payment of an older record of a team Job, for its own recipient only", () => {
+    const result = entries({ ...modern, payoutIdsByCleaner: undefined, payoutId: "p", payoutPaidAt: now }, payout);
+    expect(result.get("a").paidOn).toBe("2026-12-26");
+    expect(result.get("b")).not.toHaveProperty("paidOn");
+    expect(entries({ ...modern, payoutIdsByCleaner: undefined, payoutId: "p", payoutPaidAt: now }).get("a")).not.toHaveProperty("paidOn");
+  });
+
+  it("uses the legacy marker date only for missing records", () => {
+    expect(entries(legacy).get("a").paidOn).toBe("2026-12-26");
+    expect(entries({ ...legacy, payoutPaidAt: now }, payout).get("a").paidOn).toBe("2026-12-26");
+  });
+});
+
+it("reads no payout for an unpaid job and rewrites only when paidOn changes", async () => {
+  const job = { schemaVersion: 2, operationalStatus: "COMPLETED", assignedCleanerIds: ["a"] };
+  let previous;
+  const reads = [];
+  function ref(path) {
+    return {
+      path, collection: name => ref(path + "/" + name), doc: ref, where: () => ref(path),
+    };
+  }
+  const transaction = {
+    get({ path }) {
+      reads.push(path);
+      if (path === "j") return { exists: true, data: () => job };
+      if (path === "p") return { exists: true, data: () => ({
+        cleanerId: "a", status: "PAID", jobIds: ["j"], paidAt: now,
+      }) };
+      if (path.endsWith("/cleanerAgenda") && previous) return { docs: [{ data: () => previous }] };
+      return { exists: false, docs: [] };
+    },
+    set(_ref, data) { previous = data; },
+  };
+  const database = { collection: ref, runTransaction: callback => callback(transaction) };
+  const sync = () => syncCleanerAgendaForJob(database, { organizationId: "org", jobId: "j" });
+  await sync();
+  expect(reads).toHaveLength(7);
+  job.payoutIdsByCleaner = { a: "p" };
+  expect((await sync()).written).toBe(1);
+  expect(previous.paidOn).toBe("2026-11-03");
+  expect(reads.filter(path => path === "p")).toHaveLength(1);
 });

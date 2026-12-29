@@ -1,6 +1,7 @@
 import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { useTranslation } from "../../i18n/translations.js";
 import { PRICING_FIXED, PRICING_HOURLY } from "../billing/billingStatementModel.js";
+import { HourlyHint } from "../pricing/HourlyHint.jsx";
 import { defaultHourlyRates } from "../pricing/hourlyDefaults.js";
 import { pricingMessage } from "../pricing/pricingMessages.js";
 import { serviceTypeMessage } from "./serviceTypeMessages.js";
@@ -9,12 +10,12 @@ export function JobPriceFields({ values, onChange, disabled, clientOnly = false,
   const { translate, language } = useTranslation();
   const fields = cleanerOnly ? [] : [["clientMode", "clientPrice"]];
   if (!clientOnly) fields.push(["cleanerMode", "cleanerPayout"]);
+  const sideOf = (amountKey) => (amountKey === "clientPrice" ? "client" : "cleaner");
   // Switching to hourly prefills the standard rate; a fixed amount is not an hourly rate.
   function changeMode(event, amountKey) {
     onChange(event);
     if (event.target.value === PRICING_HOURLY && values[event.target.name] !== PRICING_HOURLY) {
-      const value = defaultHourlyRates[amountKey === "clientPrice" ? "client" : "cleaner"];
-      onChange({ target: { name: amountKey, value } });
+      onChange({ target: { name: amountKey, value: defaultHourlyRates[sideOf(amountKey)] } });
     }
   }
   return (
@@ -36,6 +37,8 @@ export function JobPriceFields({ values, onChange, disabled, clientOnly = false,
             <MoneyInput name={amountKey}
               value={values[amountKey]} onChange={onChange} disabled={disabled} required={clientOnly} />
           </label>
+          {!disabled && <HourlyHint side={sideOf(amountKey)} mode={values[modeKey]} amount={values[amountKey]}
+            onUseHourly={() => changeMode({ target: { name: modeKey, value: PRICING_HOURLY } }, amountKey)} />}
         </div>
       ))}
     </div>

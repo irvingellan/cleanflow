@@ -33,7 +33,8 @@ Design System tokens and components.
   2. OFFERED, no interest → "Ver ofertas aguardando resposta" (or "Ver ofertas"
      while loading/failing); it focuses Offers;
   3. UNASSIGNED with Offer capability → "Oferecer limpeza para cleaners"; it
-     focuses Offers;
+     opens the list of cleaners, or focuses Offers when a cleaner has already
+     answered or the Offers could not be read;
   4. otherwise the previous "Atribuir cleaner".
   ASSIGNED, checklist, completion and history primaries are unchanged.
 - The panel lists each interested cleaner and response time. "Confirmar {nome}"

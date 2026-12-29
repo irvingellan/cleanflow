@@ -52,6 +52,18 @@ export function buildCleanerAgenda(entries = [], { now = new Date() } = {}) {
   return { today: todayList, upcoming, completed, offers, openCount: todayList.length + upcoming.length };
 }
 
+/**
+ * Who has a service tomorrow, or today until it starts, is asked whether they are coming.
+ * A new time is answered first.
+ */
+export function isVisitAsked(entry, today, now = new Date()) {
+  if (entry.kind !== "ASSIGNED" || entry.jobStatus !== "ASSIGNED" || entry.reschedule?.state === "PENDING") return false;
+  if (entry.scheduledDate === today) {
+    return !entry.scheduledStart || now.toLocaleTimeString("en-GB", { timeZone: "America/Los_Angeles" }) < entry.scheduledStart;
+  }
+  return entry.scheduledDate === addDaysToKey(today, 1);
+}
+
 export function findAgendaEntry(entries, jobId) {
   return entries.find((entry) => entry.jobId === jobId && entry.kind !== "CHANGE") || null;
 }

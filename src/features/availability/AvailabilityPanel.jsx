@@ -2,25 +2,28 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { formatServiceTime } from "../../lib/presentation.js";
 import { availabilityMessage } from "./availabilityMessages.js";
-import { assignedBlockConflicts, availabilityDateLabel } from "./availabilityModel.js";
+import { assignedServicesInPeriod, availabilityDateLabel } from "./availabilityModel.js";
 import { unavailabilityPeriodError } from "../../../functions/src/unavailabilityPeriod.js";
 import { useAvailability } from "./useAvailability.js";
 import "./availability.css";
 
-function ConflictNotice({ period, entries, t }) {
-  if (!period || !entries) return null;
-  const { blocked, unknown } = assignedBlockConflicts(period, entries);
-  if (!blocked && !unknown) return null;
+function ConflictNotice({ jobs, onOpenJob, language, t }) {
+  const count = jobs.length;
+  if (!count) return null;
+  const prefix = onOpenJob ? "managerConflict" : "conflict";
   return <div className="av-conflict" role="status">
     <Icon name="alert" size={18} />
     <div>
-      {blocked > 0 && <p>{t(blocked === 1 ? "conflictOne" : "conflictMany", { count: blocked })}</p>}
-      {unknown > 0 && <p>{t(unknown === 1 ? "unknownOne" : "unknownMany", { count: unknown })}</p>}
+      <p>{t(prefix + (count === 1 ? "One" : "Many"), { count })}</p>
+      {onOpenJob && jobs.map(job => <button key={job.jobId} type="button" className="button button--text"
+        onClick={() => onOpenJob(job.jobId)}>
+        {availabilityDateLabel({ startDate: job.scheduledDate, endDate: job.scheduledDate }, language)} · {job.propertyName}
+      </button>)}
     </div>
   </div>;
 }
 
-function AvailabilityForm({ today, t, entries, busy, onSave, onCancel }) {
+function AvailabilityForm({ today, t, entries, language, onOpenJob, busy, onSave, onCancel }) {
   const [dates, setDates] = useState({ startDate: today, endDate: today });
   const [times, setTimes] = useState(null);
   const [submitted, setSubmitted] = useState(false);
@@ -35,10 +38,12 @@ function AvailabilityForm({ today, t, entries, busy, onSave, onCancel }) {
   }
   const period = { ...dates, ...times };
   const validation = unavailabilityPeriodError(period, today);
+  const jobs = assignedServicesInPeriod(period, entries);
+  const blocked = !onOpenJob && jobs.length > 0;
   function submit(event) {
     event.preventDefault();
     setSubmitted(true);
-    if (!validation) void onSave(period);
+    if (!validation && !blocked) void onSave(period);
   }
   return <form className="av-form" noValidate onSubmit={submit} aria-labelledby={id}>
     <h3 id={id}>{t("add")}</h3>
@@ -55,9 +60,9 @@ function AvailabilityForm({ today, t, entries, busy, onSave, onCancel }) {
         <label>{t("endTime")}<input type="time" required value={times.endTime} onChange={e => setTimes({ ...times, endTime: e.target.value })} /></label>
       </div>}
       {submitted && validation && <p className="av-error" role="alert">{t(validation)}</p>}
-      <ConflictNotice period={validation ? null : period} entries={entries} t={t} />
+      <ConflictNotice jobs={jobs} language={language} onOpenJob={onOpenJob} t={t} />
       <div className="av-actions">
-        <button type="submit" className="button button--primary">{t("save")}</button>
+        <button type="submit" disabled={blocked} className="button button--primary">{t("save")}</button>
         <button type="button" className="button" onClick={onCancel}>{t("cancel")}</button>
       </div>
     </fieldset>
@@ -65,7 +70,7 @@ function AvailabilityForm({ today, t, entries, busy, onSave, onCancel }) {
 }
 
 /** The service receives only the date fields or a block id. The caller owns the authorized scope. */
-export function AvailabilityPanel({ language, title, service, today, entries }) {
+export function AvailabilityPanel({ language, title, service, today, entries, onOpenJob }) {
   const t = (key, values) => availabilityMessage(language, key, values);
   const { blocks, status, busy, error, change, retry, clearError } = useAvailability(service);
   const [editing, setEditing] = useState(false);
@@ -107,8 +112,8 @@ export function AvailabilityPanel({ language, title, service, today, entries }) 
     </div>}
     {status === "ready" && <>
       {notice && <p className="av-receipt" role="status" tabIndex={-1} ref={feedbackRef}><Icon name="checkCircle" size={17}/>{t(notice.message)}</p>}
-      {notice?.period && <ConflictNotice period={notice.period} entries={entries} t={t} />}
-      {editing ? <AvailabilityForm today={today} t={t} entries={entries} busy={busy} onSave={save} onCancel={closeForm} /> :
+      {notice?.period && onOpenJob && <ConflictNotice jobs={assignedServicesInPeriod(notice.period, entries)} language={language} onOpenJob={onOpenJob} t={t} />}
+      {editing ? <AvailabilityForm today={today} t={t} entries={entries} language={language} onOpenJob={onOpenJob} busy={busy} onSave={save} onCancel={closeForm} /> :
         sorted.length < 30 && <button ref={addRef} type="button" className="button button--primary av-add" disabled={busy}
           onClick={() => { clearError(); setNotice(null); setEditing(true); }}><Icon name="plus" size={18}/>{t("add")}</button>}
       {sorted.length >= 30 && <p role="status">{t("capacity")}</p>}

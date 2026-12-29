@@ -47,6 +47,7 @@ export function useAvailability(service) {
       if (active.current === request) {
         const denied = ["functions/permission-denied", "functions/unauthenticated"].includes(failure?.code);
         if (denied) setData({ service, blocks: null });
+        else if (failure?.details?.reason === "assigned-service") setError("assignedService");
         else setError(failure?.code === "functions/resource-exhausted" ? "capacity" : "actionError");
       }
       return false;

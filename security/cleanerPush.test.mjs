@@ -18,7 +18,7 @@ process.env.CLEANER_PUSH_MODE = "enabled";
 const { initializeApp } = await import("firebase-admin/app");
 initializeApp({ projectId: "demo-cleanflow" });
 const {
-  assignCleanerDirectly, createAutomaticJobOffers, deactivateCleanerPushDevice, getCleanerPushDeviceStatus,
+  assignCleanerDirectly, confirmMyVisit, createAutomaticJobOffers, deactivateCleanerPushDevice, getCleanerPushDeviceStatus,
   issueCleanerAccessCode, listNotificationInbox, openNotificationInboxItem, redeemCleanerAccessCode,
   registerCleanerPushDevice, rescheduleJob, respondToMyOffer, revokeCleanerHubAccess,
 } = await import("../functions/src/index.js");
@@ -647,4 +647,63 @@ test("an installation stays with its organization while its registration is live
   }), { deactivated: true });
   await register(firstAuth, installationA);
   assert.deepEqual(await claimOwner("cleanerPushInstallationClaims", installationA.deviceId), [organizationId, cleanerA]);
+});
+
+test("visit confirmation is idempotent and stale visits cannot send", async () => {
+  const { localDateKey } = await import("../functions/src/managerReminders.js");
+  const { inboxEventId, inboxEventRecord } = await import("../functions/src/notificationInboxEvents.js");
+  const auth = await link(cleanerA);
+  const job = await createJob("visit-test");
+  const targetDate = localDateKey(new Date());
+  await job.update({ operationalStatus: "ASSIGNED", assignedCleanerIds: [cleanerA], scheduledDate: targetDate });
+  const confirm = () => confirmMyVisit.run(cleaner(auth, { jobId: job.id, scheduleRevision: 0 }));
+  const result = await confirm();
+  const first = await job.get();
+  assert.deepEqual(await confirm(), result);
+  assert.ok(first.updateTime.isEqual((await job.get()).updateTime));
+  for (const patch of [{ scheduledDate: "2000-01-01" }, { operationalStatus: "CANCELLED" }, { assignedCleanerIds: [] }]) {
+    await job.update({ operationalStatus: "ASSIGNED", assignedCleanerIds: [cleanerA], scheduledDate: targetDate, ...patch });
+    const eventId = inboxEventId("visit", job.id, Object.keys(patch)[0]);
+    await inboxReference(cleanerA).doc(eventId).create(inboxEventRecord({
+      organizationId, cleanerId: cleanerA, eventId, type: "VISIT_TOMORROW", targetDate, jobIds: [job.id],
+    }));
+    assert.deepEqual(await dispatch(cleanerA, eventId, assert.fail), { skipped: "STALE_EVENT" });
+    await assert.rejects(confirm(), error => error.details?.reason === "stale-schedule");
+  }
+});
+
+test("the morning run reminds each cleaner once and tells the manager who was not reached", async () => {
+  const { processCleanerVisitReminders } = await import("../functions/src/handlers/cleanerVisitReminders.js");
+  const auth = await link(cleanerA);
+  await register(auth, installationA);
+  await jobReference("visit-tomorrow").set({
+    organizationId, schemaVersion: 2, propertyName: "Synthetic property marker", operationalStatus: "ASSIGNED",
+    assignedCleanerIds: [cleanerA, cleanerB], scheduledDate: "2026-12-29", scheduledStart: "10:30", scheduleRevision: 0,
+  });
+  const messages = [];
+  const run = () => processCleanerVisitReminders({
+    now: new Date("2026-12-28T16:00:00Z"),
+    sendFcm: async (batch) => {
+      messages.push(...batch);
+      return { successCount: batch.length, failureCount: 0, responses: batch.map(() => ({ success: true, messageId: "synthetic-reminder" })) };
+    },
+  });
+  await run();
+  await run();
+
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].data.noticeType, "VISIT_TOMORROW");
+  const [item] = (await list(auth)).items;
+  assert.deepEqual([item.type, item.openable], ["VISIT_TOMORROW", true]);
+  assert.deepEqual((await open(auth, item.id)).destination, { kind: "SCHEDULE" });
+  const { cleanerReminders } = (await jobReference("visit-tomorrow").get()).data();
+  assert.deepEqual(Object.keys(cleanerReminders), [cleanerA]);
+  const { automatic, byUid, scheduleRevision } = cleanerReminders[cleanerA];
+  assert.deepEqual([automatic, byUid, scheduleRevision], [true, null, 0]);
+
+  const notices = await listNotificationInbox.run(manager({ role: "MANAGER" }));
+  const reminded = notices.items.filter(({ type }) => type === "CLEANERS_REMINDED");
+  assert.equal(reminded.length, 1);
+  assert.deepEqual([reminded[0].reached, reminded[0].notReached, reminded[0].openable], [1, 1, true]);
+  assert.equal(reminded[0].names.length, 1);
 });

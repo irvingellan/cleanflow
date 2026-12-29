@@ -193,7 +193,7 @@ describe("manager reminders", () => {
     });
     expect(reminder).toMatchObject({
       targetDate: "2026-03-08", tomorrowDate: "2026-03-09", jobCount: 3, attentionCount: 1,
-      tomorrowJobCount: 4, tomorrowAttentionCount: 1, toRemindCount: 3,
+      tomorrowJobCount: 4, tomorrowAttentionCount: 1, toRemindCount: 1,
     });
   });
 
@@ -205,7 +205,11 @@ describe("manager reminders", () => {
     const reminder = buildManagerReminder({
       type: managerReminderTypes.TODAY_07, now: new Date("2026-03-08T15:00:00.000Z"), jobs: [], tomorrowJobs: [team],
     });
-    expect(reminder.toRemindCount).toBe(2);
+    // Tomorrow's cleaners are reminded by the app at 08:00.
+    expect(reminder.toRemindCount).toBe(0);
+    expect(buildManagerReminder({
+      type: managerReminderTypes.TODAY_07, now: new Date("2026-03-09T15:00:00.000Z"), jobs: [team],
+    }).toRemindCount).toBe(2);
   });
 
   it("sends the morning summary when only tomorrow has Jobs and keeps 19:00 rules", () => {

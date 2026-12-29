@@ -348,7 +348,42 @@ export function useCleanerHub({ service = defaultService, clock = systemClock } 
   const hydratedEntries = useLegacyAgendaReschedules({
     entries: agenda.entries, scope: liveMember ? sessionVersion.current : null, online, service, attempt,
   });
-  const schedule = buildCleanerAgenda(liveMember ? reschedules.apply(hydratedEntries) : [], { now });
+  const [payAnswers, setPayAnswers] = useState({});
+  const sendingPay = useRef(new Set());
+  const [visits, setVisits] = useState({});
+  function withVisit(entry) {
+    if (entry.kind !== "ASSIGNED") return entry;
+    const { jobId, scheduleRevision = 0 } = entry;
+    const key = JSON.stringify([sessionVersion.current, jobId, scheduleRevision]);
+    const update = state => setVisits(previous => ({ ...previous, [key]: state }));
+    async function confirmVisit() {
+      update("sending");
+      try {
+        await service.confirmMyVisit({ jobId, scheduleRevision });
+        update("confirmed");
+      } catch (error) {
+        update(error?.details?.reason === "stale-schedule" ? "stale" : "error");
+      }
+    }
+    const payKey = JSON.stringify([sessionVersion.current, jobId]);
+    const { payProposal } = entry;
+    async function answerPay(decision) {
+      if (!payProposal || sendingPay.current.has(payKey)) return;
+      sendingPay.current.add(payKey);
+      const updatePay = state => setPayAnswers(previous => ({ ...previous, [payKey]: { ...payProposal, state } }));
+      updatePay("sending");
+      try {
+        const result = await service.answerMyPayProposal({ jobId, proposalId: payProposal.proposalId, decision });
+        updatePay(result.state);
+      } catch (error) {
+        updatePay(error?.details?.reason === "stale-proposal" ? "stale" : "error");
+      } finally {
+        sendingPay.current.delete(payKey);
+      }
+    }
+    return { ...entry, answerPay, payAnswer: payAnswers[payKey], visitState: visits[key], confirmVisit };
+  }
+  const schedule = buildCleanerAgenda(liveMember ? reschedules.apply(hydratedEntries).map(withVisit) : [], { now });
   const redeem = useCallback((code) => service.redeemAccessCode(code), [service]);
   const signOut = useCallback(async () => {
     setAgenda(emptyAgenda);

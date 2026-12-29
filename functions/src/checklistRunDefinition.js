@@ -1,7 +1,7 @@
 import { globalChecklistDefinition } from "./checklistDefinition.js";
 import { pilotChecklistPhotoRequirementId } from "./checklistEvidenceDefinition.js";
 import { checklistRunDefinitionVersion } from "./checklistInventory.js";
-import { normalizeServiceType } from "./serviceTypes.js";
+import { defaultServiceType, normalizeServiceType } from "./serviceTypes.js";
 import { appendServiceTypeChecklistSections } from "./serviceTypeChecklistTemplates.js";
 
 const allowedItemKeys = ["id", "label", "requiresPhoto", "canBeNotApplicable", "order"];
@@ -166,6 +166,24 @@ export function hasPropertyChecklist(settings) {
   return Object.values(settings).some(value => value.length > 0);
 }
 
+const restockItemIds = ["bathroom-toilet-paper", "bathroom-toiletries", "kitchen-supplies"];
+
+/**
+ * Only a guest turnover leaves the house ready for the next guests, so only it asks about
+ * supplies. A restock line the manager reworded for the house is hers and stays.
+ */
+function withoutRestock(definition, settings) {
+  const reworded = new Set(settings.itemOverrides.filter(({ label }) => label).map(({ id }) => id));
+  const isRestock = ({ id }) => restockItemIds.includes(id) && !reworded.has(id);
+  return {
+    ...definition,
+    inventoryItems: [],
+    sections: definition.sections.map((section) => ({
+      ...section, items: section.items.filter((item) => !isRestock(item)),
+    })),
+  };
+}
+
 export function buildChecklistRunSnapshot({ job, property }) {
   const propertyChecklistSettingsSnapshot = normalizePropertyChecklistSettings(
     property?.checklistSettings,
@@ -188,7 +206,8 @@ export function buildChecklistRunSnapshot({ job, property }) {
       serviceType,
     },
     propertyChecklistSettingsSnapshot: clone(propertyChecklistSettingsSnapshot),
-    resolvedDefinition: clone(resolvedDefinition),
+    resolvedDefinition: clone(serviceType === defaultServiceType ? resolvedDefinition
+      : withoutRestock(resolvedDefinition, propertyChecklistSettingsSnapshot)),
   };
 }
 

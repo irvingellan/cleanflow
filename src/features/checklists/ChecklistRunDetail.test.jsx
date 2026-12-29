@@ -177,6 +177,11 @@ describe("ChecklistRunDetail", () => {
     ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("omits zero inventory in technical details", () => {
+    const { container } = renderChecklistRun({ inventoryItemCount: 0, inventoryItems: [] });
+    expect(container.querySelector(".checklist-run__technical-details")).not.toHaveTextContent("Inventory items");
+  });
+
   it("keeps draft actions unavailable and technical identifiers closed by default", () => {
     const { container } = renderChecklistRun({ jobId: "job-technical", draft: { revision: 5, lastSavedAt: "2026-09-20T18:00:00.000Z" } });
 
@@ -490,6 +495,12 @@ describe("a review that fits one look", () => {
     expect(within(numbers).getByRole("link", { name: "Photos 2" })).toHaveAttribute("href", "#checklist-run-photos");
     expect(within(numbers).getByRole("link", { name: "To restock 0" })).toHaveAttribute("href", "#checklist-run-attention");
     ["checklist-run-answers", "checklist-run-photos", "checklist-run-attention"].forEach((id) => expect(document.getElementById(id)).not.toBeNull());
+  });
+
+  it("counts nothing to restock when the service does not ask about supplies", () => {
+    renderReview({ inventoryItemCount: 0, inventoryItems: [] });
+    expect(screen.getByRole("navigation", { name: "On this page" })).toHaveTextContent("Tasks 2 of 2Photos 0");
+    expect(screen.queryByText("To restock")).toBeNull();
   });
 
   it("explains the approval beside its button, once", () => {

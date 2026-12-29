@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  automaticOfferBatch, automaticOfferCapacity, automaticOfferState, FIRST_ACCEPT_WINS, rosterMatchesActiveAssignments,
+  automaticOfferBatch, automaticOfferCapacity, automaticOfferState, canReopenAutomaticOffers, FIRST_ACCEPT_WINS,
+  rosterMatchesActiveAssignments,
 } from "./firstAcceptWins.js";
 
 const now = new Date("2026-11-14T10:00:00Z");
@@ -31,6 +32,32 @@ describe("first accept wins batch", () => {
     const closed = { ...partial, offerDistributionClosedAt: now };
     expect(automaticOfferState(invite, closed, now)).toBe("already-taken");
     expect(automaticOfferState(invite, { ...closed, assignedCleanerIds: [], operationalStatus: "UNASSIGNED" }, now)).toBe("already-taken");
+  });
+
+  it("lets the manager offer a freed spot again, and only that", () => {
+    const left = {
+      ...job, operationalStatus: "UNASSIGNED", checklistContextRevision: 6, offerDistributionClosedAt: now,
+      automaticOfferBatch: { ...job.automaticOfferBatch, currentContextRevision: 5 },
+    };
+    expect(canReopenAutomaticOffers(left)).toBe(true);
+    expect(canReopenAutomaticOffers({ ...left, operationalStatus: "ASSIGNED", assignedCleanerIds: ["first"] })).toBe(true);
+    // Jobs from before batches had a version work the same way.
+    const { automaticOfferBatch: _batch, ...legacy } = left;
+    expect(canReopenAutomaticOffers(legacy)).toBe(true);
+
+    for (const [reason, change] of Object.entries({
+      "still open": { offerDistributionClosedAt: undefined },
+      "no free spot": { operationalStatus: "ASSIGNED", assignedCleanerIds: ["first", "second"] },
+      "work started": { startedAt: now },
+      "deleted": { archivedAt: now },
+      "completed": { operationalStatus: "COMPLETED", assignedCleanerIds: ["first"] },
+      "a private replacement offer is out": { operationalStatus: "OFFERED" },
+      "manual offers": { offerDistributionMode: undefined },
+      "nothing changed since the earlier invitations": { checklistContextRevision: 4 },
+      "a payment is on record": { payoutId: "payout" },
+      "an older payment is on record": { payoutPaidAt: now },
+      "somebody on the team was paid": { operationalStatus: "ASSIGNED", assignedCleanerIds: ["first"], payoutIdsByCleaner: { first: "payout" } },
+    })) expect(canReopenAutomaticOffers({ ...left, ...change }), reason).toBe(false);
   });
 
   it("rejects unmatched, missing or future batch schemas and external checklist revisions", () => {

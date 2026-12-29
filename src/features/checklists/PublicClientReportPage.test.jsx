@@ -76,6 +76,13 @@ describe("PublicClientReportPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("shows two summary boxes without inventory", async () => {
+    getPublicClientReport.mockResolvedValue({ inventoryItems: [], sections: [], summary: { photoCount: 0 } });
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelectorAll(".client-report__summary > div")).toHaveLength(2));
+    expect(screen.queryByText("Supplies to restock")).toBeNull();
+  });
+
   it("shows an empty inventory item and a count of zero in the public report", async () => {
     getPublicClientReport.mockResolvedValue({
       inventoryItems: [{ labelKey: "checklistPreview.shampoo", answer: "EMPTY", quantity: 0 }],

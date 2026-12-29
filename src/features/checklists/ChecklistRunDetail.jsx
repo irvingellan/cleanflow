@@ -270,8 +270,10 @@ export function ChecklistRunDetail({
             })} />
           <RunNumber icon="camera" label={translate("clientReport.summaryPhotos")} value={evidence.length}
             href={evidence.length > 0 ? "#checklist-run-photos" : undefined} />
-          <RunNumber icon="package" label={translate("checklists.numberRestock")} value={attention.restockItems.length}
-            needsAttention={attention.restockItems.length > 0} href="#checklist-run-attention" />
+          {checklistRun.inventoryItems?.length > 0 && (
+            <RunNumber icon="package" label={translate("checklists.numberRestock")} value={attention.restockItems.length}
+              needsAttention={attention.restockItems.length > 0} href="#checklist-run-attention" />
+          )}
         </nav>
       )}
 
@@ -451,10 +453,12 @@ export function ChecklistRunDetail({
             label={translate("checklists.itemCount")}
             value={translate("checklists.itemCountValue", { count: checklistRun.checklistItemCount })}
           />
-          <DetailItem
-            label={translate("checklists.inventoryCount")}
-            value={translate("checklists.inventoryCountValue", { count: checklistRun.inventoryItemCount })}
-          />
+          {checklistRun.inventoryItemCount > 0 && (
+            <DetailItem
+              label={translate("checklists.inventoryCount")}
+              value={translate("checklists.inventoryCountValue", { count: checklistRun.inventoryItemCount })}
+            />
+          )}
           <DetailItem
             label={translate("checklists.requiredPhotos")}
             value={translate(requiredPhotoCount === 1 ? "checklists.requiredPhotosValueOne" : "checklists.requiredPhotosValue", {

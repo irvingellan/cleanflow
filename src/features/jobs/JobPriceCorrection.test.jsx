@@ -75,6 +75,13 @@ describe("Job Detail client price corrections", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
+  it("localizes acceptance", () => {
+    const { publish } = setup();
+    publish([{ id: "a", kind: "PAY_ADJUSTMENT", acceptedByCleaner: true, reason: "Hidden", before: {}, after: {} }]);
+    expect(screen.getByText("Accepted by the cleaner")).toBeTruthy();
+    expect(screen.queryByText("Hidden")).toBeNull();
+  });
+
   it("lists pay and hours changes by cleaner, with only the reasons a manager wrote", () => {
     const { publish } = setup();
     const at = { toDate: () => new Date(2026, 10, 25, 12) };

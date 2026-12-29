@@ -74,6 +74,14 @@ describe("Operations home", () => {
     expect(screen.queryByRole("button", { name: /para revisar/ })).toBeNull();
   });
 
+  it("reminds her of a repetition that runs out of dates and opens its last service there", () => {
+    const onOpenJob = vi.fn();
+    const service = { id: "last", propertyName: "Willow House", repeat: { seriesId: "first", frequency: "WEEKLY", weekdays: [2], endsOn: today() } };
+    renderHome({ onOpenJob, endingRepeats: [service], dashboardData: { counts: {}, attentionJobs: [] } });
+    fireEvent.click(screen.getByRole("button", { name: /Willow House.*Toda terça-feira.*Criar mais datas/ }));
+    expect(onOpenJob).toHaveBeenCalledWith(service, "repeat");
+  });
+
   it("does not invent a review section when no notice is loaded", () => {
     renderHome({ onOpenJob: vi.fn(), notices: [], dashboardData: { counts: {}, attentionJobs: [] } });
     expect(screen.queryByRole("heading", { name: "Prontos para você revisar" })).toBeNull();

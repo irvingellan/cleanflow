@@ -17,6 +17,7 @@ import { buildWhatsAppChatUrl } from "./whatsappHandoff.js";
 /** One offer in the Offers section of Job Detail: its status, the manager's actions, the public link and the message for the cleaner. */
 export function JobOfferRow({
   offer,
+  isTakenOff = false,
   job,
   translate,
   language,
@@ -99,10 +100,11 @@ export function JobOfferRow({
           </span>
         )}
       </div>
-      <span className={`status-badge${manualStatus ? " is-closed" : ""}`}>
+      <span className={`status-badge${manualStatus || isTakenOff ? " is-closed" : ""}`}>
         {translate(
           {
             FILLED: "offers.spotFilled",
+            TAKEN_OFF: "offers.takenOff",
             NOT_SELECTED: "offers.notSelected",
             WITHDRAWN: "offers.withdrawn",
             PENDING: "status.pending",
@@ -112,7 +114,7 @@ export function JobOfferRow({
             AWAITING_ACCEPTANCE: "offers.waitingForAcceptance",
             UNAVAILABLE: "offers.unavailable",
             EXPIRED: "offers.expired",
-          }[automaticStatus ?? manualStatus ?? offer.status] || "common.notProvided",
+          }[isTakenOff ? "TAKEN_OFF" : automaticStatus ?? manualStatus ?? offer.status] || "common.notProvided",
         )}
       </span>
       {canManageOffers && (

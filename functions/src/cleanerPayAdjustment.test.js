@@ -48,6 +48,7 @@ describe("cleaner pay adjustment", () => {
     expect(writes[1].changes).toEqual({ hasPayAdjustments: true });
     expect(writes[0].changes.payAdjustment).toMatchObject({ amountCents: 9000, byUid: "manager", at: expect.anything() });
     expect(writes[0].changes.payAdjustment).not.toHaveProperty("reason");
+    expect(writes[0].changes.payAdjustment).not.toHaveProperty("acceptedByCleaner");
     expect(writes[2].changes).toMatchObject({
       kind: "PAY_ADJUSTMENT", reason: "Extra cleaning this week", byUid: "manager", afterPayout: false, at: expect.anything(),
       before: { assignmentId: "a1", cleanerId: "first", payoutCents: 5000 },
