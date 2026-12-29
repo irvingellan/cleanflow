@@ -1,5 +1,6 @@
 import { acceptedOfferTerms, assignmentTermsSource, cleanerPayAmount } from "../../../functions/src/cleanerPayAmount.js";
 import { newOfferPay, offerPayForRecipient } from "../../../functions/src/offerPay.js";
+import { additionalFees } from "../billing/billingStatementModel.js";
 import { resolveJobPricing } from "./pricingModel.js";
 
 function comparable(terms) {
@@ -42,6 +43,7 @@ export function cleanerPayRows({ job, assignments, roster, offers = [] }) {
 export function adjustedGrossMargin(job, rows, roster) {
   if (!rows.some(({ pay }) => pay.adjustedCents !== null)) return undefined;
   const { client } = resolveJobPricing(job);
-  if (client.amountCents == null || rows.length !== roster.length || rows.some(({ pay }) => pay.cents === null)) return null;
-  return (client.amountCents - rows.reduce((total, { pay }) => total + pay.cents, 0)) / 100;
+  const extra = additionalFees(job);
+  if (client.amountCents == null || !extra || rows.length !== roster.length || rows.some(({ pay }) => pay.cents === null)) return null;
+  return (client.amountCents + extra.feeCents - rows.reduce((total, { pay }) => total + pay.cents, 0)) / 100;
 }

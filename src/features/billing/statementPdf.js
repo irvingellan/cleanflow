@@ -1,11 +1,13 @@
-// The client statement as a PDF, written here because it is one page of plain text: a
+// The invoice as a PDF, written here because it is one page of plain text and one picture: a
 // library would weigh more than this whole screen on a phone. It uses Helvetica, which
-// every PDF reader has, so the file carries no font and stays under a few KB.
+// every PDF reader has, so the file carries no font: a few KB plus the logo.
 
 const page = { width: 612, height: 792, margin: 54 }; // US Letter, in points.
 const right = page.width - page.margin;
 const lineWidth = right - page.margin;
 const footerTop = 72;
+const logoBox = { width: 200, height: 76 };
+const factsLeft = 330; // The dates sit beside the client, from here to the right margin.
 const colors = { text: "0.09 0.13 0.12", quiet: "0.35 0.41 0.39", brand: "0.055 0.451 0.384", rule: "0.82 0.88 0.86" };
 
 // Width of the letters 32 to 126, in thousandths of the size, from the font's own metrics.
@@ -79,8 +81,10 @@ function drawing() {
     put(`BT ${color} rg /F${isBold ? 2 : 1} ${size} Tf ${number(x)} ${number(at)} Td (${escape(value)}) Tj ET`);
   return {
     pages,
+    y: () => y,
     write,
     writeRight: (value, options) => write(value, { ...options, x: right - textWidth(value, options.size, options.isBold) }),
+    image: ({ width, height }) => put(`q ${number(width)} 0 0 ${number(height)} ${page.margin} ${number(y - height)} cm /Logo Do Q`),
     rule: (color = colors.rule, width = 0.75) => put(`${color} RG ${width} w ${page.margin} ${number(y)} m ${right} ${number(y)} l S`),
     down: (distance) => { y -= distance; },
     /** Starts a new page when what comes next would not fit whole. */
@@ -99,15 +103,38 @@ function drawing() {
   };
 }
 
+/** Who sends it on the left, what it is on the right; then who pays it beside its dates. */
+function drawHead(sheet, document) {
+  const title = encode(document.title);
+  let depth = 34;
+  sheet.writeRight(title, { at: sheet.y() - 20, size: 24, isBold: true });
+  if (document.logo) {
+    const { width, height } = document.logo;
+    const scale = Math.min(logoBox.width / width, logoBox.height / height, 1);
+    sheet.image({ width: width * scale, height: height * scale });
+    depth = Math.max(depth, height * scale);
+  } else if (document.company) {
+    const name = wrapText(encode(document.company), lineWidth - textWidth(title, 24, true) - 24, 16, true);
+    name.forEach((line, index) => sheet.write(line, { at: sheet.y() - 17 - index * 20, size: 16, isBold: true, color: colors.brand }));
+    depth = Math.max(depth, name.length * 20 + 4);
+  }
+  sheet.down(depth + 26);
+
+  const client = wrapText(encode(document.client), factsLeft - page.margin - 24, 13, true);
+  sheet.write(encode(document.clientLabel), { size: 9.5, color: colors.quiet });
+  client.forEach((line, index) => sheet.write(line, { at: sheet.y() - 17 - index * 17, size: 13, isBold: true }));
+  document.facts.forEach(({ key, label, value }, index) => {
+    const at = sheet.y() - index * 17;
+    sheet.write(encode(label), { x: factsLeft, at, size: 9.5, color: colors.quiet });
+    sheet.writeRight(encode(value), { at, size: 10.5, isBold: key === "due" });
+  });
+  sheet.down(Math.max(client.length * 17 + 4, document.facts.length * 17) + 12);
+}
+
 function draw(document) {
   const sheet = drawing();
   const paragraph = (value, options) => value && sheet.paragraph(wrapText(encode(value), lineWidth, options.size, options.isBold), options);
-  paragraph(document.company, { size: 12, leading: 16, isBold: true, color: colors.brand });
-  paragraph(document.title, { size: 22, leading: 30, isBold: true });
-  sheet.down(4);
-  paragraph(document.client, { size: 12, leading: 16 });
-  paragraph(document.period, { size: 11, leading: 16, color: colors.quiet });
-  sheet.down(14);
+  drawHead(sheet, document);
 
   for (const house of document.houses) {
     const name = { size: 12, leading: 17, isBold: true };
@@ -146,6 +173,12 @@ function draw(document) {
   sheet.write(encode(document.count), { x: page.margin + textWidth(encode(document.totalLabel), 14, true) + 10, size: 10, color: colors.quiet });
   sheet.writeRight(encode(document.total), { size: 20, isBold: true });
   sheet.down(18);
+  if (document.howToPay) {
+    sheet.room(40); // The title goes with its first line.
+    paragraph(document.payLabel, { size: 11, leading: 17, isBold: true });
+    paragraph(document.howToPay, { size: 10.5, leading: 15 });
+    sheet.down(8);
+  }
   paragraph(document.note, { size: 10.5, leading: 15 });
   return sheet;
 }
@@ -164,17 +197,23 @@ export function statementPdf(document) {
       writeRight(`${index + 1} / ${last}`, { at: 40, size: 9, color: colors.quiet });
     });
   }
-  const firstPage = 6;
+  const { logo } = document;
+  const picture = logo && atob(logo.data.slice(logo.data.indexOf(",") + 1));
+  const firstPage = logo ? 7 : 6;
+  const resources = `<< /Font << /F1 3 0 R /F2 4 0 R >>${logo ? " /XObject << /Logo 6 0 R >>" : ""} >>`;
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R /Lang (${document.language}) >>`,
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, index) => `${firstPage + index * 2} 0 R`).join(" ")}] >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     `<< /Title ${unicode([document.title, document.client, document.period].filter(Boolean).join(" · "))} >>`,
+    ...(logo ? [
+      `<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${picture.length} >>\nstream\n${picture}\nendstream`,
+    ] : []),
     ...pages.flatMap((content, index) => {
       const stream = content.join("\n");
       return [
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${firstPage + 1 + index * 2} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] /Resources ${resources} /Contents ${firstPage + 1 + index * 2} 0 R >>`,
         `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
       ];
     }),

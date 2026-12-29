@@ -1,9 +1,10 @@
 # Billing Statement V0 — design
 
-Status: the first screen exists (step 2 of the build plan). It is built from the
-records each time it opens: nothing is stored, numbered, sent or marked as paid.
-Everything about issuing, payments and corrections below is still a proposal,
-and answers DEC-020, DEC-026 and DEC-028 only as such.
+Status: the first screen exists (step 2 of the build plan) and is called
+**Invoice** in the app (DEC-062); the code keeps the name *statement*. It is built
+from the records each time it opens: the invoice itself is not stored, numbered,
+sent or marked as paid. Everything about issuing, payments and corrections below
+is still a proposal, and answers DEC-020, DEC-026 and DEC-028 only as such.
 
 ## What the first screen does
 
@@ -18,24 +19,47 @@ and answers DEC-020, DEC-026 and DEC-028 only as such.
   already due that nobody completed, is listed with what it misses and opens
   with one tap. Until then the ways to send are off, unless the manager chooses
   to continue without them.
+- **Asks about a doubtful price, without holding the invoice.** A fixed price equal
+  to the usual hourly rate is probably an hourly job typed as fixed.
+- **Names what is still to happen** in the chosen dates, because an invoice sent
+  in the middle of the week leaves those services for the next one.
 - **A missing address does not hold it.** The house appears by name, and the
   screen says which ones have no address.
+- **Carries the company**: its logo, or its name, on top, and how to pay below the
+  total. They are kept for every invoice. The picture is prepared on the device:
+  edges trimmed, background made white, small enough to live in the record.
+- **Says when it is due.** The manager picks the weekday the client pays, kept with
+  the client, or one date for this invoice only.
+- **Takes an additional cleaning fee**, with an optional reason, from here or from
+  the service's page. It is part of what the client pays and of the margin, never
+  of the cleaner's pay.
 - **Leaves by the manager's hand**: a WhatsApp message with the text ready, a
   PDF (the phone's share sheet, or a download on a computer), or copied text.
   The three and the screen come from one document (`statementDocument.js`), so
   they cannot disagree. The PDF is written in the browser, without a library.
-- **Language** of the statement is chosen apart from the manager's own. The
-  company's name is remembered on that device only; the note is for that
-  statement only.
+- **Language** of the invoice is chosen apart from the manager's own. The note is
+  for that invoice only.
 - The client never sees codes, notes, cleaners or what they are paid.
 
 | File in `src/features/billing/` | What it holds |
 | --- | --- |
-| `billingStatementModel.js` | Which services enter, their amounts, and why one stays out |
+| `billingStatementModel.js` | Which services enter, their amounts and fees, and why one stays out |
+| `statementChecks.js` | The prices worth a second look |
 | `statementDocument.js` | The words and numbers the client reads, and the message |
 | `statementPdf.js`, `deliverPdf.js` | The PDF, and how it leaves the device |
-| `clientStatementService.js` | The reads, and the company's name on the device |
+| `statementLogo.js` | The picture the manager picks, made ready for paper |
+| `clientStatementService.js`, `statementRecords.js` | The reads, and what is kept: company, payment day, fees |
 | `ClientStatementPage.jsx`, `StatementSheet.jsx` | The screen and the sheet |
+| `StatementCompany.jsx`, `StatementPaymentDay.jsx`, `AdditionalFees.jsx` | What the manager fills in |
+
+| Kept in | Field |
+| --- | --- |
+| `organizations/{org}/settings/statement` | `companyName`, `howToPay`, `logo {data, width, height}` or null, `updatedAt`, `updatedByUid` |
+| `clients/{id}` | `paymentWeekday`: 0 (Sunday) to 6, absent when there is no fixed day |
+| `jobs/{id}` | `billing.additionalFees[]`: `id`, `amountCents`, `reason`, `addedAt`, `addedByUid` |
+
+Only active managers of the company read or write the three. The Rules check the
+shape and the size of the settings.
 
 ## What the manager does today
 
@@ -69,7 +93,7 @@ the same week as the Weekly Close). It is built from data the app already has.
 | Fixed price | `Job.clientPrice` (defaults from `Property.defaultClientPrice`) | missing price → "needs review" |
 | Hourly rate | `Job.billing.hourlyRateCents` | none |
 | Hours | the hours **approved by the manager** on the Job | none; never inferred from checklist timestamps (DEC-027) |
-| Additional fee | new `Job.billing.additionalFees[]` = amount + reason (+ optional report photos) | new |
+| Additional fee | `Job.billing.additionalFees[]` = amount + reason | report photos |
 
 ### Lifecycle
 
@@ -100,22 +124,23 @@ replaces the weekly side spreadsheet without connecting to the platform.
 
 ## Decisions for the manager (before building)
 
-1. **Name of the extra charge** shown to clients. Proposal: "Additional
-   cleaning fee", with the reason under it.
-2. **Rule for the extra charge**: free amount per case (today), or presets
+1. **Name of the extra charge** shown to clients. **Answered**: "Additional
+   Cleaning Fee", followed by the reason.
+2. **Rule for the extra charge**: free amount per case (built), or presets
    (e.g. light / heavy) she can adjust.
 3. **Hourly clients**: who records start and end (cleaner in the checklist,
    then the manager approves, or only the manager); minimum hours; rounding
    (exact minutes or up to 15 min); whether a team of two counts double hours.
-4. **Taxes**: none on the statement (current practice), or a sales-tax line.
-5. **Payment terms** printed on the statement (e.g. "due on receipt").
-6. **Pilot client**: one of the two weekly-billed clients (fixed price),
-   before the hourly client.
+4. **Taxes**: **answered**, none for now. A sales-tax line may come next year.
+5. **Payment terms** printed on the statement. **Answered**: a due date, on the
+   weekday each client pays.
+6. **Pilot client**: **answered**, one of the two weekly-billed clients (fixed
+   price), before the hourly client.
 
 ## Build plan (after the decisions)
 
 1. Billing fields on Job and Property, editable in Job detail (fee + reason,
-   hours approval). Server-validated; only managers write.
+   hours approval). **Done**; only managers write.
 2. Statement draft screen per client and period. **Done**, with the message and
    the PDF, before any of the server work.
 3. Issue + number + snapshot, in one transaction that also marks each Job as

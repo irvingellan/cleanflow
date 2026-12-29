@@ -195,6 +195,80 @@ test("Job price correction records are readable only by active managers of that 
   await assertFails(manager.doc("correction").delete());
 });
 
+test("only active managers of the company read and save what its invoices carry, and nothing else fits there", async () => {
+  const path = `${root}/settings/statement`;
+  const now = serverTimestamp();
+  const logo = { data: "data:image/jpeg;base64,/9j/AA==", width: 640, height: 273 };
+  const settings = { companyName: "Example Cleaning", howToPay: "Zelle: 555 0100", logo, updatedAt: now, updatedByUid: "manager" };
+  const manager = account("manager").firestore();
+  await assertSucceeds(manager.doc(path).get());
+  await assertSucceeds(manager.doc(path).set(settings));
+  await assertSucceeds(manager.doc(path).set({ ...settings, companyName: "", howToPay: "", logo: null }));
+  await assertSucceeds(manager.doc(path).get());
+  for (const [reason, change] of Object.entries({
+    "another field": { apiKey: "x" },
+    "a long name": { companyName: "x".repeat(81) },
+    "a long text": { howToPay: "x".repeat(501) },
+    "a logo that is a link": { logo: { ...logo, data: "https://example.com/logo.jpg" } },
+    "a logo that is a page": { logo: { ...logo, data: "data:text/html;base64,PGI+" } },
+    "a heavy logo": { logo: { ...logo, data: `data:image/jpeg;base64,${"A".repeat(400_000)}` } },
+    "a logo without a size": { logo: { data: logo.data } },
+    "a logo of zero width": { logo: { ...logo, width: 0 } },
+    "someone else's name on the change": { updatedByUid: "other-manager" },
+    "an invented date": { updatedAt: new Date(0) },
+  })) {
+    await assert.doesNotReject(assertFails(manager.doc(path).set({ ...settings, ...change })), reason);
+  }
+  const { logo: _logo, ...withoutLogo } = settings;
+  await assertFails(manager.doc(path).set(withoutLogo));
+  await assertFails(manager.doc(path).delete());
+  await assertFails(manager.collection(`${root}/settings`).get());
+  await assertFails(manager.doc(`${root}/settings/other`).set(settings));
+  for (const uid of ["cleaner", "inactive", "other-manager", "outsider"]) {
+    const other = account(uid).firestore();
+    await assertFails(other.doc(path).get());
+    await assertFails(other.doc(path).set({ ...settings, updatedByUid: uid }));
+  }
+  await assertFails(environment.unauthenticatedContext().firestore().doc(path).get());
+});
+
+test("a manager adds an extra charge to a Job, and it survives a price change that stays server-owned", async () => {
+  const job = account("manager").firestore().doc(`${root}/jobs/job`);
+  const additionalFees = [{ id: "fee", amountCents: 4000, reason: "Extra dirty", addedAt: "2026-12-28T18:00:00.000Z", addedByUid: "manager" }];
+  await assertSucceeds(job.update({ "billing.additionalFees": additionalFees, updatedAt: serverTimestamp() }));
+  await assertFails(job.update({ "billing.mode": "HOURLY", "billing.hourlyRateCents": 9900 }));
+  await assertFails(job.update({ billing: { additionalFees, hourlyRateCents: 9900 } }));
+  await assertFails(account("cleaner").firestore().doc(job.path).update({ "billing.additionalFees": [] }));
+  const stored = async () => (await admin.doc(job.path).get()).data();
+
+  await updateJobPricing.run(request("manager", { jobId: "job", prices: { clientPrice: 350, cleanerPayout: 200 } }));
+  assert.deepEqual((await stored()).billing, { additionalFees });
+  await updateJobPricing.run(request("manager", { jobId: "job", prices: { billing: { mode: "HOURLY", hourlyRateCents: 4500 }, cleanerPayout: 200 } }));
+  assert.deepEqual((await stored()).billing, { additionalFees, mode: "HOURLY", hourlyRateCents: 4500 });
+  await updateJobPricing.run(request("manager", { jobId: "job", prices: { clientPrice: 300, cleanerPayout: 200 } }));
+  assert.deepEqual((await stored()).billing, { additionalFees, mode: "FIXED" });
+  assert.equal((await stored()).clientPrice, 300);
+});
+
+test("a finished Job takes an extra charge after its hours are approved and its cleaner is paid, and keeps both", async () => {
+  const path = `${root}/jobs/job`;
+  const hours = { approved: true, approvedMinutes: 240, source: "APPROVED_ASSIGNMENTS", roster: ["cleaner"], assignmentIds: ["assignment"] };
+  const paid = {
+    schemaVersion: 2, operationalStatus: "COMPLETED", assignedCleanerIds: ["cleaner"], approvedAssignments: { assignment: "cleaner" },
+    billing: { mode: "HOURLY", hourlyRateCents: 4500, hours }, hasPayAdjustments: true,
+    payoutIdsByCleaner: { cleaner: "payout" }, payoutAdjustmentChecks: { cleaner: "payout" },
+  };
+  await admin.doc(path).set({ organizationId: org, fixture: true, ...paid });
+  const job = account("manager").firestore().doc(path);
+  const additionalFees = [{ id: "fee", amountCents: 4000, reason: "", addedAt: "2026-12-28T18:00:00.000Z", addedByUid: "manager" }];
+  await assertSucceeds(job.update({ "billing.additionalFees": additionalFees, updatedAt: serverTimestamp() }));
+  await assertFails(job.update({ "billing.additionalFees": [], "billing.hours.approvedMinutes": 60 }));
+  const stored = (await admin.doc(path).get()).data();
+  assert.deepEqual(stored.billing, { ...paid.billing, additionalFees });
+  assert.deepEqual(stored.payoutIdsByCleaner, paid.payoutIdsByCleaner);
+  await assertSucceeds(job.update({ "billing.additionalFees": [], updatedAt: serverTimestamp() }));
+});
+
 test("the background work record is readable only by active managers and written only by the server", async () => {
   const path = `${root}/jobs/job/workActivity`;
   await admin.doc(`${path}/cleaner`).set({ cleanerId: "cleaner", firstActionSource: "CHECKLIST_ANSWER" });

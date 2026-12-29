@@ -1,17 +1,20 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TranslationProvider, useTranslation } from "../../i18n/translations.js";
+import { addAdditionalFee, removeAdditionalFee } from "../billing/statementRecords.js";
 import { JobFinancialSection } from "./JobFinancialSection.jsx";
 import { useJobPriceEdit } from "./useJobPriceEdit.js";
 
-function Financial({ job, save }) {
+vi.mock("../billing/statementRecords.js", () => ({ addAdditionalFee: vi.fn(), removeAdditionalFee: vi.fn() }));
+
+function Financial({ job, save, onRefresh }) {
   const { language, translate } = useTranslation();
   const edit = useJobPriceEdit({ job, translate, onUpdatePrices: save });
-  return <JobFinancialSection job={job} translate={translate} language={language} grossMargin={null} {...edit} />;
+  return <JobFinancialSection job={job} translate={translate} language={language} grossMargin={null} onRefresh={onRefresh} {...edit} />;
 }
 
-function show(job, save = vi.fn()) {
-  const view = render(<TranslationProvider><Financial job={{ id: "example-job", ...job }} save={save} /></TranslationProvider>);
+function show(job, save = vi.fn(), onRefresh = vi.fn()) {
+  const view = render(<TranslationProvider><Financial job={{ id: "example-job", ...job }} save={save} onRefresh={onRefresh} /></TranslationProvider>);
   view.container.querySelector("details").open = true;
   return view;
 }
@@ -84,6 +87,42 @@ describe("Job financial section", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save prices" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ clientPrice: undefined, cleanerPayout: 24, cleanerOnly: true }));
   });
+
+  it("adds an extra charge to the job, for the client only, and reads the job again", async () => {
+    let finishReading;
+    const onRefresh = vi.fn(() => new Promise((resolve) => { finishReading = resolve; }));
+    addAdditionalFee.mockResolvedValue();
+    show({ clientPrice: 180, cleanerPayout: 90 }, undefined, onRefresh);
+    expect(screen.queryByText("Extra charge")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add extra charge" }));
+    expect(screen.queryByLabelText("Job")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add charge" }));
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce());
+    expect(addAdditionalFee).toHaveBeenCalledExactlyOnceWith("example-job", { id: expect.any(String), amountCents: 4000, reason: "" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add extra charge" })).toBeDisabled());
+    finishReading();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add extra charge" })).toHaveFocus());
+  });
+
+  it("shows the extra charge beside the price, and says it was saved when only the reading failed", async () => {
+    removeAdditionalFee.mockResolvedValue();
+    show({ clientPrice: 180, cleanerPayout: 90, billing: { additionalFees: [
+      { id: "fee-1", amountCents: 4000, reason: "Extra dirty" }, { id: "fee-2", amountCents: 1550, reason: "" }] } },
+    undefined, vi.fn().mockRejectedValue(new Error("offline")));
+    const summary = screen.getByRole("region", { name: "Financial snapshot" });
+    expect(within(summary).getByText("Extra charge").nextSibling).toHaveTextContent("$55.50");
+    fireEvent.click(screen.getByRole("button", { name: "Remove · Extra dirty · $40.00" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Saved, but this screen could not be updated.");
+    expect(removeAdditionalFee).toHaveBeenCalledExactlyOnceWith("example-job", "fee-1");
+  });
+
+  it.each([["archived", { archivedAt: "2026-11-20" }], ["cancelled", { operationalStatus: "CANCELLED" }]])(
+    "keeps the extra charge of an %s job as it was", (_state, change) => {
+      show({ clientPrice: 180, cleanerPayout: 90, billing: { additionalFees: [{ id: "fee-1", amountCents: 4000 }] }, ...change });
+      expect(screen.getByText("$40.00")).toBeVisible();
+      expect(screen.queryByRole("button", { name: /extra charge|Remove/i })).not.toBeInTheDocument();
+    });
 
   it("keeps the recorded legacy amount visible and locks editing after payment", () => {
     show({ payoutId: "example-payout", cleanerPayout: 200 });

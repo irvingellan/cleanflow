@@ -1297,3 +1297,26 @@ targets or a build step in the deploy path).
 
 **Evidence.** The two tests above, the byte-identical stylesheet check recorded
 in each pull request, and `docs/performance/REFACTOR_BASELINE.md`.
+
+## DEC-062 — The client's document is an invoice that carries the company
+
+Date: 2026-12-28
+
+**Context.** The manager will send the weekly document in place of the invoices she
+makes by hand. She asked for her logo on top, and each client pays on a fixed day
+of the week. She calls the extra charge "Additional Cleaning Fee". There is no tax.
+
+**Decision.**
+
+- The app calls it *invoice* (*factura* in Spanish). The code keeps *statement*.
+- The company's logo, name and how to pay are saved once, in
+  `settings/statement`, and go on every invoice. The logo is a small JPEG inside
+  the record, prepared in the browser, so it needs no file storage and no server.
+- The due date follows the weekday kept with the client, or one date chosen for
+  that invoice.
+- An extra charge belongs to the Job (`billing.additionalFees`). It raises what the
+  client pays and the company's margin, and never the cleaner's pay.
+
+**Consequences.** The document has no number and no record of its own yet, so the
+app does not know which services were already on an invoice, nor whether it was
+paid. The screen names the services of the chosen dates that are still to happen.

@@ -16,6 +16,8 @@ describe("margin with adjusted cleaner pay", () => {
 
   it("uses what each cleaner receives", () => {
     expect(margin([direct("first", { payAdjustment: { amountCents: 8050 } }), direct("second")])).toBe(69.5);
+    expect(margin([direct("first", { payAdjustment: { amountCents: 8050 } }), direct("second")],
+      { billing: { additionalFees: [{ amountCents: 4000 }] } })).toBe(109.5);
   });
 
   it("shows no margin when any amount is unknown, unverified or missing, or the client pays by the hour", () => {

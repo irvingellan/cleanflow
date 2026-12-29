@@ -1,0 +1,101 @@
+/* What the client pays on top of a job: under the invoice and in the job's own page. */
+.additional-fees {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.additional-fees > :is(ul, form, .form-error) {
+  justify-self: stretch;
+  margin: 0;
+}
+
+.additional-fees ul {
+  padding: 0;
+  list-style: none;
+}
+
+.additional-fees li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-top: 1px solid var(--cf-divider);
+  overflow-wrap: anywhere;
+}
+
+.additional-fees li:first-child {
+  border-top: 0;
+}
+
+.additional-fees li small {
+  display: block;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.4;
+}
+
+.additional-fees li b {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.additional-fees li .button {
+  min-height: 44px;
+}
+
+.additional-fees__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius-lg);
+  padding: 14px 16px 16px;
+  background: var(--cf-surface);
+}
+
+.additional-fees__fields {
+  display: grid;
+  grid-template-columns: minmax(112px, 0.6fr) minmax(0, 1.4fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.additional-fees__form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  font-weight: 650;
+}
+
+.additional-fees__form :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+  font-weight: 600;
+}
+
+.additional-fees__form .button-row {
+  margin: 2px 0 0;
+}
+
+.additional-fees__form small {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+  line-height: 1.45;
+}
+
+/* A finger needs more room than a mouse. */
+@media (max-width: 719px) {
+  .additional-fees > .button {
+    min-height: 44px;
+  }
+}

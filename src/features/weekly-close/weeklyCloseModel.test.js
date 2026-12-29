@@ -123,6 +123,15 @@ describe("weekly close truthful financial projection", () => {
     expect(result.overall).toMatchObject({ clientCharges: null, knownClientCharges: 0, missingClientPriceCount: 4 });
   });
 
+  it("adds the extra charge to what the client pays and to the margin, never to the cleaner's pay", () => {
+    const extra = (additionalFees) => job({ billing: { additionalFees } });
+    const [row] = close([extra([{ amountCents: 5000, reason: "Excessive dirt" }])]).clients[0].jobs;
+    expect(row).toMatchObject({ clientCharge: 250, cleanerPayout: 100, grossOperationalMargin: 150 });
+    const [broken] = close([extra([{ amountCents: -1 }])]).clients[0].jobs;
+    expect(broken).toMatchObject({ clientCharge: null, attentionReasons: expect.arrayContaining(["invalid_client_price"]) });
+    expect(close([job(), extra([{ amountCents: 5000 }])]).excluded.conflictingDuplicate).toBe(1);
+  });
+
   it("deduplicates identical relevant Job input without copying private fields", () => {
     const result = close([job({ notes: "Private fixture note" }), job({ notes: "Changed private note" })]);
     expect(result.jobs).toHaveLength(1);

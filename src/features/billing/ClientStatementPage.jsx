@@ -1,29 +1,60 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { LoadError } from "../../components/LoadError.jsx";
 import { LoadingList } from "../../components/LoadingList.jsx";
 import { BackButton, StateCard } from "../../components/UiPrimitives.jsx";
 import { useTranslation } from "../../i18n/translations.js";
-import { formatDate } from "../../lib/presentation.js";
+import { formatDate, formatPrice } from "../../lib/presentation.js";
 import { clientReportWhatsappUrl } from "../checklists/clientReportShare.js";
 import { getServerJobById } from "../jobs/jobService.js";
 import { ServicesToSortOut } from "../jobs/ServicesToSortOut.jsx";
 import { useOpenJobById } from "../jobs/useOpenJobById.js";
 import { WeeklyClosePeriod } from "../weekly-close/WeeklyClosePeriod.jsx";
+import { serviceToday } from "../weekly-close/weeklyCloseModel.js";
 import { periodMessage } from "../weekly-close/weeklyClosePeriodMessages.js";
-import { loadClientStatement, readStatementCompany, saveStatementCompany } from "./clientStatementService.js";
+import { AdditionalFees } from "./AdditionalFees.jsx";
+import { loadClientStatement } from "./clientStatementService.js";
 import { deliverPdf, sharesFiles } from "./deliverPdf.js";
-import { statementDocument, statementFileName, statementLanguages, statementText } from "./statementDocument.js";
+import { StatementCompany } from "./StatementCompany.jsx";
+import { linesToCheck } from "./statementChecks.js";
+import { nextPaymentDay, statementDocument, statementFileName, statementLanguages, statementText } from "./statementDocument.js";
+import { StatementPaymentDay } from "./StatementPaymentDay.jsx";
 import { statementPdf } from "./statementPdf.js";
 import { StatementSheet } from "./StatementSheet.jsx";
 import "./clientStatement.css";
 
 const noteMaximum = 500;
-const missingReason = { fee_invalid: "fee", fee_reason_missing: "fee" };
+const missingReason = { fee_invalid: "fee" };
+
+/** The client's jobs of these dates. `refresh` reads them again with the sheet still on screen. */
+function useClientStatement(clientId, clientName, period) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState({ state: "loading" });
+  const latest = useRef(0);
+  const refresh = useCallback(async () => {
+    const reading = latest.current + 1;
+    latest.current = reading;
+    const next = await loadClientStatement({ clientId, clientName }, period)
+      .then((loaded) => ({ state: "ready", ...loaded }), () => ({ state: "error" }));
+    if (reading === latest.current) setResult(next);
+  }, [clientId, clientName, period]);
+
+  useEffect(() => {
+    setResult({ state: "loading" });
+    refresh();
+    return () => { latest.current += 1; }; // An answer that is late belongs to the dates that were left.
+  }, [refresh, attempt]);
+
+  return {
+    ...result, refresh,
+    retry: () => setAttempt((count) => count + 1),
+    onSettings: (settings) => setResult((current) => ({ ...current, settings })),
+  };
+}
 
 /**
- * One client's completed jobs of a week, ready to send as a WhatsApp message or a PDF. It is
- * built from the records each time: nothing is stored, sent or marked as paid here.
+ * One client's completed jobs of some dates, ready to send as a WhatsApp message or a PDF. The
+ * invoice is built from the records each time: it is not stored, sent or marked as paid here.
  */
 export function ClientStatementPage({ statement, onBack, onOpenJob }) {
   const { clientId, clientName } = statement;
@@ -31,31 +62,38 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
   const [period, setPeriod] = useState(statement.period);
   const [language, setLanguage] = useState(statement.language ?? "en");
   const [note, setNote] = useState(statement.note ?? "");
-  const [company, setCompany] = useState(readStatementCompany);
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState({ state: "loading" });
+  const [chosenDue, setChosenDue] = useState(statement.due ?? null);
   const [isWithoutThem, setIsWithoutThem] = useState(false);
-
+  const [isEditingCompany, setIsEditingCompany] = useState(false);
+  const companyOpener = useRef(null);
+  const wasEditingCompany = useRef(false);
   useEffect(() => {
-    let isCurrent = true;
-    setResult({ state: "loading" });
-    setIsWithoutThem(false);
-    loadClientStatement({ clientId, clientName }, period).then(
-      (loaded) => { if (isCurrent) setResult({ state: "ready", ...loaded }); },
-      () => { if (isCurrent) setResult({ state: "error" }); },
-    );
-    return () => { isCurrent = false; };
-  }, [clientId, clientName, period, attempt]);
+    if (wasEditingCompany.current && !isEditingCompany) companyOpener.current?.focus();
+    wasEditingCompany.current = isEditingCompany;
+  }, [isEditingCompany]);
+  const { state, draft, phone, settings, paymentWeekday, refresh, retry, onSettings } = useClientStatement(clientId, clientName, period);
+  const { openJob, openingId, failedId } = useOpenJobById(getServerJobById, (job) => onOpenJob(job, { period, language, note, due: chosenDue }));
+  const t = (key) => periodMessage(appLanguage, key);
+  const place = (job) => job.propertyName || translate("weeklyClose.unnamedProperty");
+  const day = (job) => formatDate(job.date, translate, appLanguage);
+  const opening = {
+    onOpen: openJob, openLabel: t("openService"), openingId, openingLabel: t("openingService"), failedId, failedLabel: t("openServiceError"),
+  };
 
-  const { state, draft, phone } = result;
-  const leftOut = state === "ready" ? [
+  const isReady = state === "ready";
+  const leftOut = isReady ? [
     ...draft.pending.map((job) => ({ ...job, missing: missingReason[job.pending] ?? job.pending })),
     ...draft.waiting.map((job) => ({ ...job, missing: "waiting" })),
   ].sort((one, other) => one.date.localeCompare(other.date)) : [];
-  const { openJob, openingId, failedId } = useOpenJobById(getServerJobById, (job) => onOpenJob(job, { period, language, note }));
-  const t = (key) => periodMessage(appLanguage, key);
   const isHeld = leftOut.length > 0 && !isWithoutThem;
-  const paper = draft?.lines.length > 0 ? statementDocument(draft, { language, company, note }) : null;
+  const toCheck = isReady ? linesToCheck(draft.lines) : [];
+  const hasCompany = isReady && Boolean(settings.logo || settings.companyName || settings.howToPay);
+  const today = serviceToday();
+  const due = chosenDue ?? { weekday: paymentWeekday };
+  const dueOn = due.date ?? nextPaymentDay(today, due.weekday);
+  const paper = isReady && draft.lines.length > 0 ? statementDocument(draft, {
+    language, company: settings.companyName, logo: settings.logo, howToPay: settings.howToPay, note, issuedOn: today, dueOn,
+  }) : null;
 
   return (
     <section className="period-page client-statement" aria-labelledby="client-statement-title">
@@ -65,21 +103,15 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
           {translate("clientStatement.title", { client: draft?.clientName || clientName || translate("weeklyClose.unnamedClient") })}
         </h2>
       </header>
-      <WeeklyClosePeriod period={period} onChange={setPeriod} language={appLanguage} translate={translate} t={t} />
+      <WeeklyClosePeriod period={period} onChange={(dates) => { setPeriod(dates); setIsWithoutThem(false); }}
+        language={appLanguage} translate={translate} t={t} />
       {state === "loading" && <LoadingList message={translate("clientStatement.loading")} rows={3} />}
-      {state === "error" && <LoadError message={translate("clientStatement.error")} onRetry={() => setAttempt((count) => count + 1)} />}
+      {state === "error" && <LoadError message={translate("clientStatement.error")} onRetry={retry} />}
       {isHeld && (
         <div className="client-statement__left-out">
-          <ServicesToSortOut title={translate("clientStatement.leftOut", { count: leftOut.length })}
+          <ServicesToSortOut {...opening} title={translate("clientStatement.leftOut", { count: leftOut.length })}
             hint={paper && translate("clientStatement.leftOutHint")}
-            onOpen={openJob} openLabel={t("openService")} openingId={openingId} openingLabel={t("openingService")}
-            failedId={failedId} failedLabel={t("openServiceError")}
-            rows={leftOut.map((job) => ({
-              id: job.jobId,
-              place: job.propertyName || translate("weeklyClose.unnamedProperty"),
-              detail: formatDate(job.date, translate, appLanguage),
-              missing: [translate(`clientStatement.missing.${job.missing}`)],
-            }))} />
+            rows={leftOut.map((job) => ({ id: job.jobId, place: place(job), detail: day(job), missing: [translate(`clientStatement.missing.${job.missing}`)] }))} />
           {paper && (
             <button className="button button--secondary" type="button" onClick={() => setIsWithoutThem(true)}>
               {translate("clientStatement.continue")}
@@ -87,12 +119,33 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
           )}
         </div>
       )}
-      {state === "ready" && !paper && <StateCard message={translate("clientStatement.empty")} status="status" />}
-      {paper && (
+      <ServicesToSortOut {...opening} title={translate("clientStatement.check", { count: toCheck.length })}
+        rows={toCheck.map((line) => ({
+          id: line.jobId, place: place(line), detail: day(line),
+          missing: [translate("clientStatement.checkHourly", { amount: formatPrice(line.baseCents / 100) })],
+        }))} />
+      {isReady && (
         <div className="client-statement__body">
           <div className="client-statement__paper">
-            <StatementSheet document={paper} />
-            <CopyStatement message={statementText(paper)} isHeld={isHeld} translate={translate} />
+            {paper ? (
+              <StatementSheet document={paper} addCompany={!isEditingCompany && (
+                <button ref={companyOpener} className="statement-sheet__add" type="button" lang={appLanguage} onClick={() => setIsEditingCompany(true)}>
+                  <Icon name="image" size={18} />{translate("clientStatement.company.add")}
+                </button>
+              )} />
+            ) : <StateCard message={translate("clientStatement.empty")} status="status" />}
+            {paper && (
+              <div className="client-statement__tools">
+                <CopyStatement message={statementText(paper)} isHeld={isHeld} translate={translate} />
+                <AdditionalFees jobs={draft.lines.map((line) => ({ id: line.jobId, name: `${place(line)} · ${day(line)}`, fees: line.fees }))}
+                  onChanged={refresh} translate={translate} />
+              </div>
+            )}
+            {draft.upcoming.length > 0 && (
+              <p className="client-statement__remark">
+                {translate("clientStatement.upcoming", { names: draft.upcoming.map((job) => `${place(job)} (${day(job)})`).join(", ") })}
+              </p>
+            )}
             {draft.withoutAddress.length > 0 && (
               <p className="client-statement__remark">
                 {translate("clientStatement.withoutAddress", { names: draft.withoutAddress.filter(Boolean).join(", ") || translate("weeklyClose.unnamedProperty") })}
@@ -100,36 +153,33 @@ export function ClientStatementPage({ statement, onBack, onOpenJob }) {
             )}
           </div>
           <div className="client-statement__side">
-            <StatementDetails language={language} onLanguage={setLanguage} company={company} note={note} onNote={setNote}
-              onCompany={(name) => { setCompany(name); saveStatementCompany(name); }} phone={phone} translate={translate} />
-            <StatementActions paper={paper} count={draft.lines.length} phone={phone} isHeld={isHeld}
-              fileName={statementFileName(draft)} translate={translate} />
+            {(hasCompany || isEditingCompany || !paper) && (
+              <StatementCompany settings={settings} isEditing={isEditingCompany} onEditing={setIsEditingCompany} onSaved={onSettings}
+                opener={companyOpener} translate={translate} />
+            )}
+            {paper && (
+              <>
+                <section className="period-page__card client-statement__card" aria-labelledby="client-statement-details">
+                  <h3 id="client-statement-details">{translate("clientStatement.details")}</h3>
+                  <label>{translate("clientStatement.language")}
+                    <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+                      {statementLanguages.map((code) => <option key={code} value={code}>{translate(`clientReport.language.${code}`)}</option>)}
+                    </select>
+                  </label>
+                  <StatementPaymentDay clientId={clientId} due={due} dueOn={dueOn} onDue={setChosenDue} language={appLanguage} translate={translate} />
+                  <label>{translate("clientStatement.note")}
+                    <textarea rows={2} maxLength={noteMaximum} value={note} placeholder={translate("clientStatement.notePlaceholder")}
+                      onChange={(event) => setNote(event.target.value)} />
+                  </label>
+                  <p>{translate(phone ? "clientStatement.whatsappHint" : "clientStatement.noPhone")}</p>
+                </section>
+                <StatementActions paper={paper} count={draft.lines.length} phone={phone} isHeld={isHeld}
+                  fileName={statementFileName(draft)} translate={translate} />
+              </>
+            )}
           </div>
         </div>
       )}
-    </section>
-  );
-}
-
-/** What the manager may add to the sheet: it changes while they type. */
-function StatementDetails({ language, onLanguage, company, onCompany, note, onNote, phone, translate }) {
-  return (
-    <section className="period-page__card client-statement__details" aria-labelledby="client-statement-details">
-      <h3 id="client-statement-details">{translate("clientStatement.details")}</h3>
-      <label>{translate("clientStatement.language")}
-        <select value={language} onChange={(event) => onLanguage(event.target.value)}>
-          {statementLanguages.map((code) => <option key={code} value={code}>{translate(`clientReport.language.${code}`)}</option>)}
-        </select>
-      </label>
-      <label htmlFor="client-statement-company">{translate("clientStatement.company")}</label>
-      <input id="client-statement-company" type="text" value={company} maxLength={80} autoComplete="organization"
-        aria-describedby="client-statement-company-hint" onChange={(event) => onCompany(event.target.value)} />
-      <small id="client-statement-company-hint">{translate("clientStatement.companyHint")}</small>
-      <label>{translate("clientStatement.note")}
-        <textarea rows={2} maxLength={noteMaximum} value={note} placeholder={translate("clientStatement.notePlaceholder")}
-          onChange={(event) => onNote(event.target.value)} />
-      </label>
-      <p>{translate(phone ? "clientStatement.whatsappHint" : "clientStatement.noPhone")}</p>
     </section>
   );
 }

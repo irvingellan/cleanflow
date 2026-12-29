@@ -6,6 +6,7 @@ export const maximumGuestNameLength = 120;
 
 import { withNormalizedDataProvenance } from "../../lib/dataProvenance.js";
 import { defaultServiceType, isServiceType, normalizeServiceType } from "../../../functions/src/serviceTypes.js";
+import { additionalFees } from "../billing/billingStatementModel.js";
 import { jobPriceSnapshot } from "./jobPricingForm.js";
 import { requiredCleanerCount as plannedCleanerCount } from "./offerSlots.js";
 import { fixedCleanerShares, resolveJobPricing } from "../pricing/pricingModel.js";
@@ -36,8 +37,9 @@ export function getJobGrossMargin(job) {
   const assigned = getAssignedCleanerIds(job);
   const teamSize = job?.operationalStatus === "COMPLETED" && assigned.length ? assigned.length : plannedCleanerCount(job);
   const shares = fixedCleanerShares(pricing, teamSize);
-  if (pricing.client.amountCents == null || !shares) return null;
-  return (pricing.client.amountCents - shares.totalCents) / 100;
+  const extra = additionalFees(job);
+  if (pricing.client.amountCents == null || !shares || !extra) return null;
+  return (pricing.client.amountCents + extra.feeCents - shares.totalCents) / 100;
 }
 
 /** The history of one cleaner shows that cleaner's share of the fixed Job agreement. */

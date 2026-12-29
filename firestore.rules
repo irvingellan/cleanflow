@@ -227,6 +227,27 @@ service cloud.firestore {
             && request.resource.data.revokedAt == request.time));
     }
 
+    // What every invoice of the company carries. The logo is a small picture kept in the record.
+    function validStatementLogo(logo) {
+      return logo == null || (logo is map
+        && logo.keys().hasOnly(['data', 'width', 'height'])
+        && logo.keys().hasAll(['data', 'width', 'height'])
+        && logo.data is string && logo.data.size() <= 400000
+        && logo.data[0:23] == 'data:image/jpeg;base64,'
+        && logo.width is int && logo.width > 0 && logo.width <= 2000
+        && logo.height is int && logo.height > 0 && logo.height <= 2000);
+    }
+
+    function validStatementSettings(data) {
+      return data.keys().hasOnly(['companyName', 'howToPay', 'logo', 'updatedAt', 'updatedByUid'])
+        && data.keys().hasAll(['companyName', 'howToPay', 'logo', 'updatedAt', 'updatedByUid'])
+        && data.companyName is string && data.companyName.size() <= 80
+        && data.howToPay is string && data.howToPay.size() <= 500
+        && validStatementLogo(data.logo)
+        && data.updatedAt == request.time
+        && data.updatedByUid == request.auth.uid;
+    }
+
     function jobBillingHours(data) {
       return data.get('billing', null) is map ? data.billing.get('hours', null) : null;
     }
@@ -479,6 +500,11 @@ service cloud.firestore {
 
       match /jobs/{jobId}/corrections/{correctionId} {
         allow read: if activeManager(orgId);
+      }
+
+      match /settings/statement {
+        allow get: if activeManager(orgId);
+        allow create, update: if activeManager(orgId) && validStatementSettings(request.resource.data);
       }
 
       // Background record of when each cleaner worked in the app (first checklist

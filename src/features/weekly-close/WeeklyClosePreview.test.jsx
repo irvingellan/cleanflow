@@ -159,7 +159,7 @@ describe("Weekly Close manager preview", () => {
     expect(group.querySelector(".weekly-close-job").textContent).toContain("Example Cleaner");
     expect(group.querySelector(".weekly-close-job").textContent).toContain("To pay");
     expect(document.querySelector(".weekly-close-preview").textContent).not.toMatch(/PRIVATE_|fixture-job/);
-    expect(screen.queryByRole("button", { name: /invoice|mark paid|record payment/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /mark paid|record payment/i })).not.toBeInTheDocument();
   });
 
   it("applies explicit inclusive dates and keeps quick weeks and manual refresh", async () => {
@@ -323,7 +323,7 @@ describe("Weekly Close manager preview", () => {
     ] }));
     render(<TranslationProvider><WeeklyClosePreview onBack={vi.fn()} onOpenStatement={onOpenStatement} /></TranslationProvider>);
     await screen.findByText("Only a name", { selector: "strong" });
-    fireEvent.click(screen.getByRole("button", { name: "Prepare statement", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Prepare invoice", hidden: true }));
     expect(onOpenStatement).toHaveBeenCalledExactlyOnceWith(
       { clientId: "client-a", clientName: "Client A", period: originalPeriod }, { period: originalPeriod, selectedClient: "" });
   });

@@ -152,6 +152,8 @@ describe("Job compatibility", () => {
     expect(optionalJobPrice("-1")).toBeNull();
     expect(getJobGrossMargin({ clientPrice: 350, cleanerPayout: 200 })).toBe(150);
     expect(getJobGrossMargin({ clientPrice: 350 })).toBeNull();
+    expect(getJobGrossMargin({ clientPrice: 350, cleanerPayout: 200, billing: { additionalFees: [{ amountCents: 4000 }] } })).toBe(190);
+    expect(getJobGrossMargin({ clientPrice: 350, cleanerPayout: 200, billing: { additionalFees: [{ amountCents: 0 }] } })).toBeNull();
   });
 
   it("keeps a created Job price snapshot independent of later Property defaults", () => {
