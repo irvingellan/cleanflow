@@ -9,7 +9,7 @@ const picture = (...rows) => {
 };
 
 describe("logo picked by the manager", () => {
-  it("keeps only what is drawn, on pure white, so no grey rectangle shows on the paper", () => {
+  it("keeps what is drawn and a thin strip around it, on pure white, so no grey rectangle shows on the paper", () => {
     const image = picture(
       "..,,....",
       "..,#....",
@@ -17,7 +17,7 @@ describe("logo picked by the manager", () => {
       ",.......",
       "........",
     );
-    expect(cleanLogo(image)).toEqual({ x: 3, y: 1, width: 3, height: 2 });
+    expect(cleanLogo(image)).toEqual({ x: 2, y: 0, width: 5, height: 4 });
     expect(image.at(0, 0)).toEqual([255, 255, 255]);
     expect(image.at(2, 0)).toEqual([255, 255, 255]);
     expect(Math.max(...image.at(3, 1))).toBeLessThan(30);

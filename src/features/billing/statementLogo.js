@@ -42,7 +42,12 @@ export function cleanLogo({ data, width, height }) {
       top = Math.min(top, y); bottom = Math.max(bottom, y);
     }
   }
-  return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  if (right < 0) return null;
+  // A thin strip of paper stays, so no letter ends at the very edge of the picture.
+  const strip = Math.ceil(Math.max(right - left, bottom - top) / 100);
+  [left, top] = [Math.max(0, left - strip), Math.max(0, top - strip)];
+  [right, bottom] = [Math.min(width - 1, right + strip), Math.min(height - 1, bottom + strip)];
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
 const failure = (code) => Object.assign(new Error(code), { code });
