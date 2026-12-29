@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Icon } from "../../components/Icon.jsx";
+import { leaveOnScroll } from "../../components/leaveOnScroll.js";
 import { formatChecklistInventoryAnswer } from "../../i18n/checklistInventoryMessages.js";
 import {
   checklistInventoryLevels,
@@ -127,7 +128,7 @@ export function ChecklistAnswers({ checklistRun, translate, onCorrect }) {
             </select>
           </label>
           {quantityApplicable && <label>{translate("checklists.inventoryQuantityOptional")}
-            <input type="number" inputMode="numeric" min={0} max={checklistInventoryQuantityMax} step={1}
+            <input type="number" inputMode="numeric" min={0} max={checklistInventoryQuantityMax} step={1} onWheel={leaveOnScroll}
               value={inventoryQuantity} disabled={isSaving} onChange={(event) => setInventoryQuantity(event.target.value)} />
           </label>}
           <button className="button button--small button--primary" type="button" disabled={isSaving || !validCorrection} onClick={() => saveCorrection(
