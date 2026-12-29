@@ -222,6 +222,7 @@ export function PropertyChecklistEditor({ property, onSave }) {
       <details className="property-checklist__section">
         <summary>{translate("propertyChecklist.inventoryTitle")} <span>{translate("propertyChecklist.sectionCount", { count: draft.inventory.filter((item) => !item.hidden).length })}</span></summary>
         <div role="group" aria-label={translate("propertyChecklist.inventoryTitle")}>
+        <p className="cf-block__subtitle">{translate("propertyChecklist.inventoryHelp")}</p>
         <ul>{draft.inventory.map((item, index) => <li key={item.id} className={item.hidden ? "is-hidden" : ""}>
           <input type="text" value={item.label} maxLength={120} disabled={item.hidden} aria-label={translate("propertyChecklist.itemText")}
             placeholder={item.labelKey ? translate(item.labelKey) : translate("propertyChecklist.newItemPlaceholder")}
