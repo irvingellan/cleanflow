@@ -165,6 +165,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
       clearOffersCreatedCount,
       recordOffersCreated,
       createCleanerOfferLink,
+      remindCleanerOffers,
       revokeCleanerOffer,
       decideCleanerOffer,
       reopenCleanerOffer,
@@ -1072,6 +1073,7 @@ export function ManagerApplication({ authUser, hasSignOutError, isSigningOut, on
           prepareChecklistReminder={prepareChecklistReminder}
           revokeJobChecklistCapability={revokeJobChecklistCapability}
           createCleanerOfferLink={createCleanerOfferLink}
+          remindCleanerOffers={remindCleanerOffers}
           revokeCleanerOffer={revokeCleanerOffer}
           assignCleaner={assignCleaner}
           decideCleanerOffer={decideCleanerOffer}

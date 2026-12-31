@@ -1234,6 +1234,22 @@
   justify-content: flex-start;
 }
 
+/* What the reminder did takes the button's place, on its own line. */
+.offers-section__actions .offer-reminder__note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.offer-reminder__note:not(.form-error) {
+  color: var(--cf-text-secondary);
+  font-size: var(--cf-text-sm);
+}
+
+.offer-reminder__note[role="status"] {
+  color: var(--cf-text);
+  font-size: var(--cf-text-md);
+}
+
 .cf-job__sections .state-card:not(.state-card--error) {
   border: 0;
   padding: 0;

@@ -239,6 +239,13 @@ it.each([["pt", "Você tem serviço amanhã. Abra Minha agenda para confirmar."]
   expect(cleanerPushDisplay(payload, { ...binding, noticeVersion: 1 }).options.body).not.toBe(body);
 });
 
+it.each([["pt", "Uma oferta espera a sua resposta. Abra Minha agenda."],
+  ["es", "Una oferta espera tu respuesta. Abre Mi agenda."],
+  ["en", "An offer is waiting for your answer. Open My Schedule."]])("reminds about an unanswered offer in %s", (language, body) => {
+  const payload = { data: { cleanerBindingId: "a", eventId: "offer", noticeType: "OFFER_REMINDER" } };
+  expect(cleanerPushDisplay(payload, { bindingId: "a", language, noticeVersion: 2 }).options.body).toBe(body);
+});
+
 it("limits pay questions to v2", () => {
   const payload = { data: { cleanerBindingId: "a", eventId: "pay", noticeType: "PAY_QUESTION" } };
   for (const noticeVersion of [1, 2]) {

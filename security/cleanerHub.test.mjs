@@ -37,9 +37,11 @@ const {
   setCleanerUnavailability,
   removeCleanerUnavailability,
   openMyChecklist,
+  openNotificationInboxItem,
   redeemCleanerAccessCode,
   removeAutomaticCleanerAssignment,
   getMyJobAccess,
+  remindUnansweredOffers,
   rescheduleJob,
   respondToMyOffer,
   respondToMyReschedule,
@@ -48,6 +50,7 @@ const {
 } = functionsIndex;
 const { addCalendarDays, localDateKey } = await import("../functions/src/managerReminders.js");
 const { rebuildCleanerAgenda, syncCleanerAgendaForJob } = await import("../functions/src/cleanerAgenda.js");
+const { remindUnansweredOffersForManager } = await import("../functions/src/offerReminders.js");
 const { recordCleanerJobInboxEvents, recordCleanerOfferInboxEvent } = await import("../functions/src/cleanerNotificationEvents.js");
 const { cleanerAccountUid, hashCleanerAccessCode, normalizeCleanerAccessCode, redeemCleanerAccessCode: redeemAccessCode } = await import("../functions/src/cleanerHubAccess.js");
 
@@ -2359,6 +2362,53 @@ test("an invitation sent weeks ahead stays open until the service day, follows a
   // Months and days with a leading zero that is not octal.
   await late.update({ scheduledDate: "2099-08-09" });
   await assertSucceeds(managerDb.doc(`${late.path}/offers/cleaner-a`).update({ publicOfferTokenHash: "c".repeat(64) }));
+});
+
+test("one tap reminds only whoever has not answered, once a day, and tells who has no phone alerts", async () => {
+  const job = jobDocument("remind-unanswered");
+  await createJob(job.id, { scheduledDate: dateKey(20) });
+  for (const [cleanerId] of automaticCleaners) await link(cleanerId);
+  await createAutomaticJobOffers.run(managerRequest({ jobId: job.id, cleanerIds: automaticCleaners.map(([id]) => id) }));
+  const nobody = { reminded: [], missed: [] };
+  assert.deepEqual(await remindUnansweredOffers.run(managerRequest({ jobId: job.id })), nobody);
+
+  // Three days go by. One of them said she is away on that day.
+  const offers = job.collection("offers");
+  for (const [cleanerId] of automaticCleaners) {
+    await offers.doc(cleanerId).update({ createdAt: Timestamp.fromMillis(Date.now() - 3 * 86_400_000) });
+  }
+  await setCleanerUnavailability.run(managerRequest({ cleanerId: "cleaner-c", startDate: dateKey(19), endDate: dateKey(21) }));
+  await assert.rejects(remindUnansweredOffers.run(cleanerRequest(uidA, { jobId: job.id })), { code: "permission-denied" });
+  await assert.rejects(remindUnansweredOffers.run(managerRequest({ jobId: "no-such-job" })), { code: "not-found" });
+  await assert.rejects(remindUnansweredOffers.run(managerRequest({ jobId: "jobs/other" })), { code: "invalid-argument" });
+
+  const delivered = [];
+  const remind = () => remindUnansweredOffersForManager(functionDatabase, {
+    organizationId: org, jobId: job.id, actorUid: "manager",
+    deliver: async (cleanerId, eventId) => {
+      delivered.push([cleanerId, eventId]);
+      if (cleanerId === "cleaner-b") throw new Error("Provider unavailable.");
+      return { acceptedByFcmDevices: 1 };
+    },
+  });
+  // Two taps at the same time are still one reminder.
+  const results = await Promise.all([remind(), remind()]);
+  assert.deepEqual(results.find(({ reminded }) => reminded.length), { reminded: ["cleaner-a", "cleaner-b"], missed: ["cleaner-b"] });
+  assert.deepEqual(results.find(({ reminded }) => !reminded.length), nobody);
+  assert.deepEqual(delivered.map(([cleanerId]) => cleanerId).sort(), ["cleaner-a", "cleaner-b"]);
+  assert.equal((await offers.doc("cleaner-a").get()).data().remindedByUid, "manager");
+  assert.equal((await offers.doc("cleaner-c").get()).data().remindedAt, undefined);
+
+  // It waits in her inbox and opens the offer, without the amount or the address.
+  const [, eventId] = delivered.find(([cleanerId]) => cleanerId === "cleaner-a");
+  const { items } = await listNotificationInbox.run(cleanerRequest(uidA, { role: "CLEANER" }));
+  const notice = items.find((item) => item.id === eventId);
+  assert.equal(notice.type, "OFFER_REMINDER");
+  assert.equal(notice.openable, true);
+  assert.doesNotMatch(JSON.stringify(notice), /ompensation|address|price/i);
+  const opened = await openNotificationInboxItem.run(cleanerRequest(uidA, { role: "CLEANER", id: eventId }));
+  assert.deepEqual(opened.destination, { kind: "OFFER", jobId: job.id });
+  assert.equal((await accept(job.id, uidA)).state, "assigned");
 });
 
 test("send to more cleaners adds offers to the open automatic batch and never reopens a full one", async () => {

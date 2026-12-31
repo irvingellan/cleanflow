@@ -1,5 +1,6 @@
 import { JobDetailSection } from "./JobDetailSection.jsx";
 import { JobOfferRow } from "./JobOfferRow.jsx";
+import { OfferReminder } from "./OfferReminder.jsx";
 import { StateCard } from "../../components/UiPrimitives.jsx";
 
 /** The Offers section of Job Detail: offer actions, the offer list and the legacy "simulate cleaner" button. */
@@ -29,6 +30,7 @@ export function JobOffersSection({
   isCreatingPublicOfferLinkFor,
   createOfferLink,
   openOfferLinkForm,
+  onRemindOffers,
   onRevokeAutomaticOffer,
   revokingOfferId,
   revokeOffer,
@@ -84,6 +86,10 @@ export function JobOffersSection({
           >
             {translate("offers.refresh")}
           </button>
+          {canManageOffers && (
+            <OfferReminder key={job.id} job={job} offers={sortedOffers} cleanerNamesById={cleanerNamesById}
+              language={language} onRemind={onRemindOffers} />
+          )}
         </div>
       </div>
 

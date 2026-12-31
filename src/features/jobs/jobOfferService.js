@@ -251,6 +251,12 @@ export async function revokeAutomaticOffer({ jobId, offerId }) {
   });
 }
 
+/** The server decides who can be reminded now. Resolves with the cleaner ids: `{ reminded, missed }`. */
+export async function remindUnansweredOffers(jobId) {
+  const { data } = await httpsCallable(functions, "remindUnansweredOffers")({ jobId });
+  return data;
+}
+
 function offerDecisionError(code, message) {
   const error = new Error(message);
   error.code = code;

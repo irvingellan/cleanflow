@@ -356,6 +356,7 @@ const noticeLooks = {
   TOMORROW_19: { icon: "calendar", tone: "info", action: "inbox.action.openDashboard" },
   TODAY_07: { icon: "calendar", tone: "info", action: "inbox.action.openDashboard" },
   NEW_OFFER: { icon: "send", tone: "attention", action: "inbox.action.openOffer" },
+  OFFER_REMINDER: { icon: "send", tone: "attention", action: "inbox.action.openOffer" },
   AUTO_ASSIGNED: { icon: "checkCircle", tone: "success", action: "inbox.action.openJob" },
   ASSIGNED: { icon: "checkCircle", tone: "success", action: "inbox.action.openJob" },
   RESCHEDULED: { icon: "clock", tone: "warning", action: "inbox.action.openJob" },

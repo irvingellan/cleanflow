@@ -109,6 +109,7 @@ export function JobDetail({
   onPrepareChecklistReminder,
   onRevokeChecklistCapability,
   onCreatePublicOfferLink,
+  onRemindOffers,
   onRevokeAutomaticOffer,
   onAssignCleaner,
   onDecideOffer,
@@ -1153,6 +1154,7 @@ export function JobDetail({
         isCreatingPublicOfferLinkFor={isCreatingPublicOfferLinkFor}
         createOfferLink={createOfferLink}
         openOfferLinkForm={openOfferLinkForm}
+        onRemindOffers={onRemindOffers}
         onRevokeAutomaticOffer={onRevokeAutomaticOffer}
         revokingOfferId={revokingOfferId}
         revokeOffer={revokeOffer}

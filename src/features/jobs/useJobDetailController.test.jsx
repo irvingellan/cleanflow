@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   getCleaners: vi.fn(),
   getJobIssues: vi.fn(),
   getJobOffers: vi.fn(),
+  remindUnansweredOffers: vi.fn(),
   getJobAssignments: vi.fn(),
   archiveJob: vi.fn(),
   restoreJob: vi.fn(),
@@ -54,6 +55,7 @@ vi.mock("../issues/issueService.js", () => ({
 
 vi.mock("./jobOfferService.js", () => ({
   getJobOffers: mocks.getJobOffers,
+  remindUnansweredOffers: mocks.remindUnansweredOffers,
   createPublicOfferLink: vi.fn(),
   subscribeToJobOffer: mocks.subscribeToJobOffer,
 }));
@@ -193,6 +195,19 @@ describe("useJobDetailController live copy of the Job", () => {
 });
 
 describe("useJobDetailController offer refresh isolation", () => {
+  it("reads the offers again after reminding whoever has not answered", async () => {
+    const outcome = { reminded: ["a-cleaner"], missed: [] };
+    mocks.remindUnansweredOffers.mockResolvedValue(outcome);
+    const { result } = renderHook(() => useJobDetailController({ view: "job-detail", onJobUpdated: vi.fn() }));
+    act(() => result.current.openJob({ id: "job-a", operationalStatus: "OFFERED" }));
+    await waitFor(() => expect(mocks.getJobOffers).toHaveBeenCalledOnce());
+    const reminded = [{ id: "a-offer", cleanerId: "a-cleaner", status: "PENDING", remindedAt: "now" }];
+    mocks.getJobOffers.mockResolvedValue(reminded);
+    await act(async () => expect(await result.current.offerFlow.remindCleanerOffers()).toBe(outcome));
+    expect(mocks.remindUnansweredOffers).toHaveBeenCalledExactlyOnceWith("job-a");
+    expect(result.current.detail.offers).toEqual(reminded);
+  });
+
   it.each(["success", "failure"])("ignores an old Job's late %s after the new Job's offers arrive", async (outcome) => {
     const first = deferred();
     const second = deferred();

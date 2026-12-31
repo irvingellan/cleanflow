@@ -8,7 +8,9 @@ import { processCleanerNotification } from "../cleanerPushDelivery.js";
 import { recordCleanerPushReceipts } from "../cleanerPushReceipts.js";
 import { resolveCleanerPushMode } from "../cleanerPushPilot.js";
 import { requireActiveCleaner } from "../cleanerHubAccess.js";
+import { cleanerInboxTypes } from "../notificationInboxEvents.js";
 import { notificationOutcomeLog } from "../notificationOutcomeLog.js";
+import { remindUnansweredOffersForManager } from "../offerReminders.js";
 import { devCenterEnvironmentOptions } from "../runtime/devCenter.js";
 import { db, emulatorPushDisabled, liveMessaging, organizationId } from "../runtime/firebase.js";
 
@@ -75,8 +77,23 @@ export async function cleanerPushTest(request) {
   return awaitCleanerPushTest(db, { organizationId, eventId: stored.eventId });
 }
 
+// These two are sent by whoever creates them, because the manager is told who was not reached.
+const sentByTheirOwnFunction = [cleanerInboxTypes.visit, cleanerInboxTypes.offerReminder];
+
+/** One tap from the manager reminds every cleaner who has not answered this Job's offer. */
+export async function remindUnansweredOffers(request) {
+  await requireOrganizationManager(db, request, organizationId);
+  const mode = cleanerPushMode();
+  return remindUnansweredOffersForManager(db, {
+    organizationId, jobId: request.data?.jobId, actorUid: request.auth.uid,
+    deliver: (cleanerId, eventId) => processCleanerNotification({
+      database: db, organizationId, cleanerId, eventId, sendFcm: (messages) => liveMessaging().sendEach(messages), logger, mode,
+    }),
+  });
+}
+
 export async function notifyCleanerInboxEvent(event) {
-  if (!event.data || event.data.data?.()?.type === "VISIT_TOMORROW") return;
+  if (!event.data || sentByTheirOwnFunction.includes(event.data.data?.()?.type)) return;
   const mode = cleanerPushMode();
   if (mode === "disabled") return;
   const outcome = await processCleanerNotification({

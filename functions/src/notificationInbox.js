@@ -5,7 +5,7 @@ import { notificationRevision, notificationRoster } from "./cleanerNotificationE
 import { FIRST_ACCEPT_WINS, isAutomaticOfferJob, validRosterId } from "./firstAcceptWins.js";
 import { isActiveManagerMembership } from "./managerAuthorization.js";
 import {
-  automaticOfferNotice, linkOfferConfirmationNotice, cleanerInbox, cleanerInboxTypes as cleanerTypes, inboxEventVersion, inboxReceipt, isInboxId,
+  automaticOfferNotice, linkOfferConfirmationNotice, cleanerInbox, cleanerInboxTypes as cleanerTypes, inboxEventVersion, inboxReceipt, isInboxId, isOfferNotice,
   managerInboxCollection, managerInboxTypes as managerTypes, offerInboxGeneration, removedServiceNotice,
   safeServiceLabel, validInboxSegment,
 } from "./notificationInboxEvents.js";
@@ -63,12 +63,12 @@ function validInboxEvent(event, id, identity) {
 function targetJobReference(organization, event, forPush) {
   if (!validInboxSegment(event.jobId) || event.type === managerTypes.today || event.type === managerTypes.tomorrow) return null;
   if (!forPush && (event.type === cleanerTypes.cancelled || event.type === cleanerTypes.unassigned)) return null;
-  if (event.type === cleanerTypes.offer && !validInboxSegment(event.offerId)) return null;
+  if (isOfferNotice(event.type) && !validInboxSegment(event.offerId)) return null;
   return organization.collection("jobs").doc(event.jobId);
 }
 
 function targetOfferReference(jobRef, job, event, organizationId) {
-  return event.type === cleanerTypes.offer && jobRef && job && !job.archivedAt
+  return isOfferNotice(event.type) && jobRef && job && !job.archivedAt
     && (job.organizationId == null || job.organizationId === organizationId)
     ? jobRef.collection("offers").doc(event.offerId) : null;
 }
@@ -99,7 +99,7 @@ function projectAuthorizedTarget(organization, event, identity, job, offer, { fo
   if (identity.role === managerRole) {
     return { destination: { kind: "JOB", jobId: event.jobId }, serviceLabel: safeServiceLabel(job) };
   }
-  if (event.type === cleanerTypes.offer) {
+  if (isOfferNotice(event.type)) {
     const replacement = currentManualReplacementOffer(job, offer, event.offerId, now);
     const visibleStatuses = forPush ? ["PENDING"] : ["PENDING", "INTERESTED"];
     if (!offer || offer.cleanerId !== identity.cleanerId || !visibleStatuses.includes(offer.status)

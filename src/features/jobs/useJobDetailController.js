@@ -15,7 +15,7 @@ import {
 import { getCleaners } from "../cleaners/cleanerService.js";
 import { getJobIssues, resolveIssue } from "../issues/issueService.js";
 import {
-  closeOfferByManager, createPublicOfferLink, getJobOffers, reopenOfferByManager, revokeAutomaticOffer, subscribeToJobOffer,
+  closeOfferByManager, createPublicOfferLink, getJobOffers, remindUnansweredOffers, reopenOfferByManager, revokeAutomaticOffer, subscribeToJobOffer,
 } from "./jobOfferService.js";
 import {
   assignInterestedCleaner,
@@ -713,6 +713,13 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
       : setRequiredCleanerCount(job.id, count));
   }
 
+  async function remindCleanerOffers() {
+    const jobId = selectedJob.id;
+    const outcome = await remindUnansweredOffers(jobId);
+    if (selectedJobIdRef.current === jobId) await refreshOffers();
+    return outcome;
+  }
+
   async function revokeCleanerOffer(offerId) {
     if (!selectedJob) return;
     await revokeAutomaticOffer({ jobId: selectedJob.id, offerId });
@@ -891,6 +898,7 @@ export function useJobDetailController({ view, onJobUpdated, actorUid }) {
       clearOffersCreatedCount: () => setOffersCreatedCount(null),
       recordOffersCreated,
       createCleanerOfferLink,
+      remindCleanerOffers,
       revokeCleanerOffer,
       decideCleanerOffer,
       reopenCleanerOffer,

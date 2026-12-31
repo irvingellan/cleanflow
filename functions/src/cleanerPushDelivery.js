@@ -13,6 +13,8 @@ import { approvedCleanerPushPilotDevice } from "./cleanerPushPilot.js";
 import { cleanerInbox, cleanerInboxTypes, inboxEventVersion, isInboxId, validInboxSegment } from "./notificationInboxEvents.js";
 
 const eventTypes = new Set(Object.values(cleanerInboxTypes));
+// Notices with words of their own on the lock screen. Older installed apps show the general sentence.
+const namedNotices = new Set([cleanerInboxTypes.visit, cleanerInboxTypes.payQuestion, cleanerInboxTypes.offerReminder]);
 const safeSessionId = /^[A-Za-z0-9_-]{1,128}$/;
 const notices = {
   en: "Open CleanFlow to check your notifications.",
@@ -132,7 +134,7 @@ async function claimDelivery(database, { organization, cleanerId, eventId, deliv
       unknownDevices: devices.length,
       devices: devices.map((snapshot) => deviceAudit(snapshot, "UNKNOWN")),
     });
-    const noticeType = [cleanerInboxTypes.visit, cleanerInboxTypes.payQuestion].includes(event.type) ? event.type : null;
+    const noticeType = namedNotices.has(event.type) ? event.type : null;
     return { devices, stages, skipped, noticeType, reschedule: target?.reschedule };
   });
 }

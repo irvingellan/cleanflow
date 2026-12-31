@@ -62,6 +62,7 @@ const messages = {
   "inbox.event.TOMORROW_19": ["Lembrete de serviços de amanhã", "Reminder for tomorrow's jobs", "Recordatorio de servicios de mañana"],
   "inbox.event.TODAY_07": ["Resumo da manhã: hoje e amanhã", "Morning summary: today and tomorrow", "Resumen de la mañana: hoy y mañana"],
   "inbox.event.NEW_OFFER": ["Nova oferta", "New offer", "Nueva oferta"],
+  "inbox.event.OFFER_REMINDER": ["Oferta esperando a sua resposta", "Offer waiting for your answer", "Oferta esperando tu respuesta"],
   "inbox.event.AUTO_ASSIGNED": ["Serviço confirmado pelo seu aceite", "Job confirmed by your acceptance", "Servicio confirmado por tu aceptación"],
   "inbox.event.ASSIGNED": ["Serviço confirmado", "Job confirmed", "Servicio confirmado"],
   "inbox.event.ASSIGNED.several": ["{count} serviços confirmados", "{count} jobs confirmed", "{count} servicios confirmados"],

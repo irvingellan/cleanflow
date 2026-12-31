@@ -150,6 +150,11 @@ export function cleanerPushDisplay(payload, currentBinding) {
       pt: "A gerente tem uma pergunta sobre um serviço. Abra Minha agenda para responder.",
       es: "La gerente tiene una pregunta sobre un servicio. Abre Mi agenda para responder.",
     }[language] || "The manager has a question about a job. Open My Schedule to answer.";
+  } else if (currentBinding.noticeVersion === 2 && data.noticeType === "OFFER_REMINDER") {
+    body = {
+      pt: "Uma oferta espera a sua resposta. Abra Minha agenda.",
+      es: "Una oferta espera tu respuesta. Abre Mi agenda.",
+    }[language] || "An offer is waiting for your answer. Open My Schedule.";
   } else if (currentBinding.noticeVersion === 2 && data.noticeType === "VISIT_TOMORROW") {
     body = {
       pt: "Você tem serviço amanhã. Abra Minha agenda para confirmar.",
