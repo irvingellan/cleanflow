@@ -6,6 +6,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { publicOfferState } from "./publicOfferResponseService.js";
 import { automaticOfferBatchVersion, FIRST_ACCEPT_WINS, isAutomaticOfferJob } from "./firstAcceptWins.js";
 import { currentManualReplacementOffer } from "./managerManualReplacementOfferService.js";
+import { offerDeadlineMs } from "./offerDeadline.js";
 import { projectCleanerReschedule, rosterScheduleConfirmation } from "./rescheduleConfirmations.js";
 import { addCalendarDays, localDateKey } from "./managerReminders.js";
 import { normalizeServiceType } from "./serviceTypes.js";
@@ -25,6 +26,7 @@ export const cleanerAgendaCollection = "cleanerAgenda";
 export const agendaKinds = Object.freeze({ assigned: "ASSIGNED", offer: "OFFER", change: "CHANGE" });
 const assignedStatuses = ["ASSIGNED", "IN_PROGRESS", "COMPLETED"];
 const visibleOfferStatuses = ["PENDING", "INTERESTED"];
+const takenNoticeMs = 7 * 24 * 60 * 60 * 1000;
 
 function validId(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 256 && !value.includes("/");
@@ -132,6 +134,13 @@ function paymentDate(job, cleanerId, organizationId, jobId, payouts) {
   return date instanceof Date && Number.isFinite(date.getTime()) ? localDateKey(date) : null;
 }
 
+/** Somebody else got the spot: her app says so for a week from then, and never past the invitation itself. */
+function takenNoticeEndMs(offer, job) {
+  const takenAtMs = job.offerDistributionClosedAt?.toMillis?.();
+  return Number.isFinite(takenAtMs)
+    ? Math.min(offerDeadlineMs(offer, job), takenAtMs + takenNoticeMs) : offer.publicOfferExpiresAt.toMillis();
+}
+
 export function computeAgendaEntries({ organizationId, jobId, job, address = null, offers = [], assignments = [], payouts = new Map(), now = new Date(), checklist = null, scheduleHistory = null }) {
   const checklistSummary = checklist || { status: "NONE", started: false };
   const entries = new Map();
@@ -205,12 +214,14 @@ export function computeAgendaEntries({ organizationId, jobId, job, address = nul
     const automatic = isAutomaticOfferJob(offer);
     if (automatic && offer.jobId !== jobId) continue;
     if (!visibleOfferStatuses.includes(offer.status)) continue;
-    const expiry = offer.publicOfferExpiresAt;
-    const offerExpiresAtMs = typeof expiry?.toMillis === "function" ? expiry.toMillis() : null;
-    if (!Number.isFinite(offerExpiresAtMs)) continue;
+    const issuedUntilMs = offer.publicOfferExpiresAt?.toMillis?.();
+    if (!Number.isFinite(issuedUntilMs)) continue;
     const state = offer === replacement ? "available" : publicOfferState(offer, job, now);
     if (state !== "available" && state !== "already-taken") continue;
     const closed = state === "already-taken";
+    const offerExpiresAtMs = closed ? takenNoticeEndMs(offer, job)
+      : offer === replacement ? issuedUntilMs : offerDeadlineMs(offer, job);
+    if (offerExpiresAtMs <= now.getTime()) continue;
     // A former automatic invite recipient is not entitled to learn later Job
     // changes. A manual Offer has no snapshot; it keeps the details she had.
     const details = closed && automatic ? {
@@ -403,7 +414,8 @@ export async function rebuildCleanerAgenda(database, { organizationId, cleanerId
     const document = await offers.doc(cleanerId).get();
     const offer = document.data();
     if (offer?.cleanerId !== cleanerId || !visibleOfferStatuses.includes(offer.status)) return;
-    if (["available", "already-taken"].includes(publicOfferState(offer, job, current))) jobIds.add(snapshot.id);
+    const state = publicOfferState(offer, job, current);
+    if (state === "available" || (state === "already-taken" && takenNoticeEndMs(offer, job) > current.getTime())) jobIds.add(snapshot.id);
   });
   await inRebuildBatches([...jobIds], jobId => syncCleanerAgendaForJob(database, { organizationId, jobId, now }));
   return { jobs: jobIds.size };

@@ -79,6 +79,11 @@ function seedOrganization({ ref, color }, first) {
     put("jobs/offered/issues/resolved", { status: "RESOLVED" });
     put("jobs/offered/offers/crew", { jobId: "offered", cleanerId: "crew", status: "PENDING" });
     put("jobs/offered/offers/no", { jobId: "offered", cleanerId: "no", status: "DECLINED" });
+    // Sent more than a week ago for a service that is still ahead: somebody can still take it.
+    put("jobs/ahead", { operationalStatus: "OFFERED", createdAt: timestamp(-45), updatedAt: timestamp(-4), scheduledDate: date(20),
+      schemaVersion: 2, assignedCleanerIds: [], offerDistributionMode: "FIRST_ACCEPT_WINS" });
+    put("jobs/ahead/offers/crew", { jobId: "ahead", cleanerId: "crew", status: "PENDING", publicOfferExpiresAt: timestamp(-8),
+      offerDistributionMode: "FIRST_ACCEPT_WINS", offeredChecklistContextRevision: 0 });
     put("jobs/done", { operationalStatus: "COMPLETED", createdAt: timestamp(-35), updatedAt: timestamp(-3),
       completedAt: timestamp(-3), scheduledDate: date(-3) });
     put("jobs/done/offers/unused", { jobId: "done", cleanerId: "unused", status: "PENDING" });
@@ -178,8 +183,8 @@ test("the developer sees per-organization counts and only that organization's pe
   assert.deepEqual(amber.people, { activeManagers: 1, activeCleaners: 2, archivedCleaners: 1 });
   assert.deepEqual(amber.clients, { active: 2, archived: 1 });
   assert.deepEqual(amber.properties, { active: 1, archived: 1 });
-  assert.deepEqual(amber.jobs, { total: 4, created30d: 1, scheduled7d: 1, completed30d: 1 });
-  assert.deepEqual(amber.attention, { openIssues: 1, waitingOffers: 1 });
+  assert.deepEqual(amber.jobs, { total: 5, created30d: 1, scheduled7d: 1, completed30d: 1 });
+  assert.deepEqual(amber.attention, { openIssues: 1, waitingOffers: 2 });
   assert.equal(amber.lastActivityAt, timestamp(-1).toDate().toISOString());
   assert.deepEqual(amber.health, { status: "errors", pageLoads: 4, failedPageLoads: 1, medianMs: 200, p95Ms: 500, failedOperations: { issues: 1 } });
   assert.equal((await orgs[1].ref.get()).exists, false);

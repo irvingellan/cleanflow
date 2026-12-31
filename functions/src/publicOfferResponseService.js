@@ -9,6 +9,7 @@ import { buildManagerDirectAssignmentData } from "./managerDirectAssignmentServi
 import { currentManualReplacementOffer, manualReplacementOfferKind } from "./managerManualReplacementOfferService.js";
 import { jobScheduleRevision } from "./rescheduleConfirmations.js";
 import { canonicalManualRecipient, loadManualConfirmation } from "./manualOfferConfirmation.js";
+import { offerDeadlineMs } from "./offerDeadline.js";
 import { manualOfferAvailability, requiredCleanerCount } from "./offerSlots.js";
 import {
   createAutomaticOfferConfirmationNotices, createManagerOperationalNotification, managerOfferNotificationGeneration,
@@ -26,7 +27,7 @@ export function canUsePublicOffer(job) {
 export function publicOfferState(offer, job, now) {
   if (offer.archivedAt) return "unavailable";
   if (isAutomaticOfferRecord(offer, job)) return automaticOfferState(offer, job, now);
-  if (!Number.isFinite(offer.publicOfferExpiresAt?.toMillis?.()) || offer.publicOfferExpiresAt.toMillis() <= now.getTime()) return "expired";
+  if (!(offerDeadlineMs(offer, job) > now.getTime())) return "expired";
   if (offer.revokedAt || !canUsePublicOffer(job) || !["PENDING", "INTERESTED", "DECLINED"].includes(offer.status)) return "unavailable";
   // FB08: once every spot is filled, other recipients see an unavailable
   // opportunity. A manager decision closes one invitation explicitly.
@@ -105,7 +106,7 @@ async function respondToOffer(database, {
     if (!replacement && status === "ACCEPTED") {
       if (!canonicalManualRecipient(offer, offerReference.id, jobReference.id, organizationId)
         || !(await loadManualConfirmation(jobReference, job, offer, query => transaction.get(query)))) return { state: "unavailable" };
-      if (!job.archivedAt && !offer.revokedAt && offer.publicOfferExpiresAt?.toMillis?.() > clock().getTime()
+      if (!job.archivedAt && !offer.revokedAt && offerDeadlineMs(offer, job) > clock().getTime()
         && await hasConfirmedAssignment(transaction, jobReference, job, offerReference.id, offer, organizationId)) {
         return { state: "assigned", status };
       }
@@ -207,7 +208,7 @@ async function respondToAutomaticOffer(transaction, {
   const isVersioned = Object.hasOwn(job, "automaticOfferBatch") || Object.hasOwn(offer, "automaticOfferBatchVersion");
   if (isVersioned && !matchesAutomaticOfferBatch(offer, batch)) return { state: "unavailable" };
   if (!job.archivedAt && !offer.revokedAt && status === "ACCEPTED"
-    && (identity || offer.publicOfferExpiresAt?.toMillis?.() > (typeof now === "function" ? now() : now).getTime())
+    && (identity || offerDeadlineMs(offer, job) > (typeof now === "function" ? now() : now).getTime())
     && await hasConfirmedAssignment(transaction, jobReference, job, offerReference.id, offer, organizationId)) {
     return { state: "assigned", status: "ACCEPTED" };
   }

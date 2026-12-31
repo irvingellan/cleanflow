@@ -160,6 +160,12 @@ describe("cleaner reminder message", () => {
       .toBeNull();
     expect(reusableAssignmentOfferUrl({ job, assignment, offer, link: { ...link, expiresAtMs: now }, now }))
       .toBeNull();
+    // Sent weeks ahead: the same link still works until the service day.
+    const sentLongAgo = { ...offer, publicOfferExpiresAt: { toMillis: () => now - 5_000 } };
+    expect(reusableAssignmentOfferUrl({ job: { ...job, scheduledDate: "2027-02-10" }, assignment, offer: sentLongAgo, link, now }))
+      .toBe(link.url);
+    expect(reusableAssignmentOfferUrl({ job, assignment, offer: sentLongAgo, link, now }))
+      .toBeNull();
     expect(reusableAssignmentOfferUrl({ job, assignment: { ...assignment, isActive: false }, offer, link, now }))
       .toBeNull();
     expect(reusableAssignmentOfferUrl({ job: { ...job, archivedAt: {} }, assignment, offer, link, now }))

@@ -68,7 +68,7 @@ const offerFields = ["status", "cleanerId", "managerDecision", "offerDistributio
   "organizationId", "scheduleRevision"];
 const jobOfferFields = ["operationalStatus", "archivedAt", "assignedCleanerId", "assignedCleanerIds", "requiredCleanerCount",
   "offerDistributionMode", "schemaVersion", "offerDistributionClosedAt", "firstAcceptClaim", "checklistContextRevision",
-  "automaticOfferBatch", "manualReplacementOffer", "scheduleRevision", "startedAt", "organizationId"];
+  "automaticOfferBatch", "manualReplacementOffer", "scheduleRevision", "scheduledDate", "startedAt", "organizationId"];
 
 async function waitingOffers(org, now) {
   let waiting = 0;

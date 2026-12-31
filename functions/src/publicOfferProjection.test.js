@@ -79,6 +79,17 @@ describe("public offer projection", () => {
     })).toEqual({ state: "expired" });
   });
 
+  it("keeps a link sent weeks ahead working until the service day is over", () => {
+    const dayFromNow = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const offer = { ...availableOffer(), publicOfferExpiresAt: { toMillis: () => Date.now() - 86_400_000 } };
+    const job = { schemaVersion: 2, operationalStatus: "OFFERED", assignedCleanerIds: [] };
+    expect(publicOfferResult(offer, { ...job, scheduledDate: dayFromNow(20) }).state).toBe("available");
+    expect(publicOfferResult(offer, { ...job, scheduledDate: dayFromNow(-2) })).toEqual({ state: "expired" });
+    const accepted = { ...offer, status: "ACCEPTED", cleanerId: "own" };
+    const assigned = { ...job, operationalStatus: "ASSIGNED", assignedCleanerIds: ["own"] };
+    expect(publicOfferResult(accepted, { ...assigned, scheduledDate: dayFromNow(20) }, { confirmedAssignment: true }).state).toBe("available");
+  });
+
   it("keeps the legacy singular-Job fallback for Offers created before amount snapshots", () => {
     const result = publicOfferResult(availableOffer(), {
       operationalStatus: "OFFERED",

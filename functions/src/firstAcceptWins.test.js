@@ -76,6 +76,19 @@ describe("first accept wins batch", () => {
     expect(automaticOfferState({ ...invite, status: "DECLINED" }, partial, now)).toBe("available");
   });
 
+  it("keeps an unanswered invitation open until the service day, past the date it was issued with", () => {
+    const { automaticOfferBatch: _batch, ...rest } = job;
+    const { automaticOfferBatchVersion: _version, ...legacyInvite } = invite;
+    const weeksLater = new Date("2026-12-04T10:00:00Z");
+    for (const [issued, open] of [[invite, partial], [legacyInvite, { ...rest, requiredCleanerCount: 1 }]]) {
+      const ahead = { ...open, scheduledDate: "2026-12-05" };
+      expect(automaticOfferState(issued, ahead, weeksLater)).toBe("available");
+      expect(automaticOfferState(issued, ahead, new Date("2026-12-07T00:00:00Z"))).toBe("expired");
+      expect(automaticOfferState(issued, { ...ahead, offerDistributionClosedAt: now }, weeksLater)).toBe("already-taken");
+      expect(automaticOfferState({ ...issued, revokedAt: now }, ahead, weeksLater)).toBe("unavailable");
+    }
+  });
+
   it("keeps the issued single-spot schema on its original open and claimed rules", () => {
     const { automaticOfferBatch: _batch, ...rest } = job;
     const { automaticOfferBatchVersion: _version, ...legacyInvite } = invite;

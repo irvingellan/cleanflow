@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   runTransaction: vi.fn(),
   serverTimestamp: vi.fn(() => "server-time"),
-  Timestamp: { fromMillis: vi.fn((millis) => ({ millis })) },
+  Timestamp: { fromMillis: vi.fn((millis) => ({ millis, toMillis: () => millis })) },
   updateDoc: vi.fn(),
   where: vi.fn(),
   transactionUpdate: vi.fn(),
@@ -77,6 +77,22 @@ describe("createPublicOfferLink compensation snapshot", () => {
       tokenHash: "00".repeat(32),
       expiresAtMs: expect.any(Number),
     });
+  });
+
+  it("lasts until the service day, for a link issued now and for an invitation sent weeks ago", async () => {
+    const sentLongAgo = { toMillis: () => 0 };
+    for (const [job, offer] of [
+      [{ schemaVersion: 2, operationalStatus: "OFFERED" }, { status: "PENDING" }],
+      [{ schemaVersion: 2, operationalStatus: "OFFERED", offerDistributionMode: "FIRST_ACCEPT_WINS", assignedCleanerIds: [] },
+        { status: "PENDING", offerDistributionMode: "FIRST_ACCEPT_WINS", offeredChecklistContextRevision: 0, publicOfferExpiresAt: sentLongAgo }],
+    ]) {
+      mocks.runTransaction.mockImplementationOnce(async (_db, callback) => callback({
+        get: async ref => ({ exists: () => true, data: () => ref.path.endsWith("jobs/job-1") ? { ...job, scheduledDate: "2099-08-09" } : offer }),
+        update: mocks.transactionUpdate,
+      }));
+      const link = await createPublicOfferLink({ jobId: "job-1", cleanerId: "cleaner-1", offeredCompensation: 100 });
+      expect(link.expiresAtMs).toBeGreaterThan(Date.parse("2099-08-09T23:59:00-08:00"));
+    }
   });
 
   it.each([125, 0, null])("keeps a saved fixed amount (%s) when a manager rotates the link", async saved => {

@@ -1,6 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { isAutomaticOfferRecord } from "./firstAcceptWins.js";
 import { createManagerOperationalNotification, managerOperationalNotificationTypes } from "./managerOperationalNotifications.js";
+import { offerDeadlineMs } from "./offerDeadline.js";
 
 export const assignmentAcknowledgmentStates = Object.freeze({
   awaiting: "AWAITING_CONFIRMATION",
@@ -14,10 +15,9 @@ function isV2AssignedJob(job) {
     && !job.archivedAt;
 }
 
-function isCurrentInterestedOffer(offer, tokenHash, now) {
+function isCurrentInterestedOffer(offer, job, tokenHash, now) {
   if (!offer || offer.publicOfferTokenHash !== tokenHash) return "not-found";
-  if (!offer.publicOfferExpiresAt?.toMillis
-    || offer.publicOfferExpiresAt.toMillis() <= now.getTime()) return "expired";
+  if (!(offerDeadlineMs(offer, job) > now.getTime())) return "expired";
   return offer.status === "INTERESTED" ? "available" : "unavailable";
 }
 
@@ -79,7 +79,7 @@ export async function loadPublicOfferAssignmentAcknowledgment(database, {
   tokenHash,
   now = new Date(),
 }) {
-  if (isAutomaticOfferRecord(offer, job) || isCurrentInterestedOffer(offer, tokenHash, now) !== "available"
+  if (isAutomaticOfferRecord(offer, job) || isCurrentInterestedOffer(offer, job, tokenHash, now) !== "available"
     || !isV2AssignedJob(job)
     || !offer.cleanerId
     || !hasCleanerOnAssignedJob(job, offer.cleanerId)) return null;
@@ -125,7 +125,7 @@ export async function acknowledgePublicOfferAssignment(database, {
     const job = jobSnapshot.data();
     const offer = offerSnapshot.data();
     if (isAutomaticOfferRecord(offer, job)) return { state: "unavailable" };
-    const offerState = isCurrentInterestedOffer(offer, tokenHash, typeof now === "function" ? now() : now);
+    const offerState = isCurrentInterestedOffer(offer, job, tokenHash, typeof now === "function" ? now() : now);
     if (offerState !== "available") return { state: offerState };
     if (!isV2AssignedJob(job) || !offer.cleanerId
       || !hasCleanerOnAssignedJob(job, offer.cleanerId)) return { state: "unavailable" };

@@ -1,3 +1,4 @@
+import { offerDeadlineMs } from "../../../functions/src/offerDeadline.js";
 import { formatDate, formatServiceTime } from "../../lib/presentation.js";
 
 /**
@@ -85,8 +86,7 @@ export function reusableAssignmentOfferUrl({
     || link.tokenHash !== offer.publicOfferTokenHash
     || !Number.isFinite(link.expiresAtMs)
     || link.expiresAtMs <= now
-    || !offer.publicOfferExpiresAt?.toMillis
-    || offer.publicOfferExpiresAt.toMillis() <= now) return null;
+    || !(offerDeadlineMs(offer, job) > now)) return null;
 
   try {
     const parsed = new URL(link.url);

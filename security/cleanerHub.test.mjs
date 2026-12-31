@@ -1625,7 +1625,7 @@ test("automatic acceptance denies invalid sessions, cross-organization identitie
 test("automatic acceptance leaves expired, revoked, cancelled, already assigned, and in-progress Jobs untouched", async () => {
   await link("cleaner-a");
   const cases = [
-    ["expired", "expired", {}, { publicOfferExpiresAt: Timestamp.fromMillis(Date.now() - 5000) }],
+    ["expired", "expired", { scheduledDate: dateKey(-3) }, { publicOfferExpiresAt: Timestamp.fromMillis(Date.now() - 5000) }],
     ["revoked", "unavailable", {}, { status: "REVOKED", revokedAt: Timestamp.now() }],
     ["declined", "answered", {}, { status: "DECLINED" }],
     ["archived", "unavailable", { archivedAt: Timestamp.now() }],
@@ -1785,7 +1785,7 @@ test("manual confirmation with one open spot closes both untouched and previousl
 
 test("expired, withdrawn, replaced and archived invitations cannot claim a public spot", async () => {
   for (const state of ["expired", "revoked", "replaced", "archived", "archived-offer"]) {
-    const job = await createAutomaticJob(`closed-link-${state}`);
+    const job = await createAutomaticJob(`closed-link-${state}`, state === "expired" ? { scheduledDate: dateKey(-3) } : {});
     const { token, offer } = await createAutomaticOffer(job.id, "cleaner-a");
     if (state === "expired") await offer.update({ publicOfferExpiresAt: Timestamp.fromMillis(Date.now() - 10_000) });
     if (state === "revoked") await offer.update({ status: "REVOKED", revokedAt: Timestamp.now() });
@@ -2314,6 +2314,52 @@ test("rescheduling an unversioned automatic batch still invalidates its earlier 
   assert.equal((await original.offer.get()).get("automaticOfferBatchVersion"), undefined);
 });
 
+
+test("an invitation sent weeks ahead stays open until the service day, follows a new date and then says it was taken", async () => {
+  const job = jobDocument("sent-weeks-ahead");
+  await createJob(job.id, { scheduledDate: dateKey(20) });
+  for (const [cleanerId] of automaticCleaners) await link(cleanerId);
+  await createAutomaticJobOffers.run(managerRequest({ jobId: job.id, cleanerIds: automaticCleaners.map(([id]) => id) }));
+  // Two weeks go by without an answer: every invitation is past the date it was issued with.
+  const offers = job.collection("offers");
+  for (const [cleanerId] of automaticCleaners) {
+    await offers.doc(cleanerId).update({ publicOfferExpiresAt: Timestamp.fromMillis(Date.now() - 7 * 86_400_000) });
+  }
+  const invitation = async (cleanerId) => {
+    await sync(job.id);
+    return (await agendaFor(cleanerId)).find((entry) => entry.jobId === job.id);
+  };
+  const endOf = (day) => Date.parse(`${dateKey(day)}T23:59:59-08:00`);
+  assert.equal((await invitation("cleaner-a")).offerStatus, "PENDING");
+  assert.ok((await invitation("cleaner-a")).offerExpiresAtMs >= endOf(20));
+
+  // The manager can still make a link or withdraw one of them.
+  const token = await issueAutomaticLink(job, "cleaner-b");
+  assert.equal((await requestPublicOffer("GET", token)).code, 200);
+  const managerDb = environment.authenticatedContext("manager", managerRequest().auth.token).firestore();
+  await assertSucceeds(managerDb.doc(`${job.path}/offers/cleaner-c`).update({ status: "REVOKED", revokedAt: serverTimestamp() }));
+
+  await rescheduleJob.run(managerRequest({ jobId: job.id, scheduledDate: dateKey(30), scheduledStart: "13:00" }));
+  assert.ok((await invitation("cleaner-a")).offerExpiresAtMs >= endOf(30));
+
+  assert.equal((await accept(job.id, uidA, { scheduleRevision: 1 })).state, "assigned");
+  const taken = await invitation("cleaner-b");
+  assert.equal(taken.offerStatus, "ALREADY_TAKEN");
+  assert.ok(taken.offerExpiresAtMs <= Date.now() + 7 * 86_400_000);
+  assert.equal((await publicAccept(token, 1)).code, 410);
+
+  // Once the day is over nothing about that service can be answered or changed.
+  const late = await createAutomaticJob("sent-weeks-ahead-over", { scheduledDate: dateKey(-3) });
+  await createAutomaticOffer(late.id, "cleaner-a", { publicOfferExpiresAt: Timestamp.fromMillis(Date.now() - 5000) });
+  await assertFails(managerDb.doc(`${late.path}/offers/cleaner-a`).update({ publicOfferTokenHash: "c".repeat(64) }));
+  for (const scheduledDate of [null, "soon", "2099-02-30", 20990809]) {
+    await late.update({ scheduledDate });
+    await assertFails(managerDb.doc(`${late.path}/offers/cleaner-a`).update({ publicOfferTokenHash: "c".repeat(64) }));
+  }
+  // Months and days with a leading zero that is not octal.
+  await late.update({ scheduledDate: "2099-08-09" });
+  await assertSucceeds(managerDb.doc(`${late.path}/offers/cleaner-a`).update({ publicOfferTokenHash: "c".repeat(64) }));
+});
 
 test("send to more cleaners adds offers to the open automatic batch and never reopens a full one", async () => {
   const job = jobDocument("auto-extend");

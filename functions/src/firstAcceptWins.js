@@ -1,3 +1,4 @@
+import { offerDeadlineMs } from "./offerDeadline.js";
 import { maxCleanersPerJob } from "./offerSlots.js";
 
 export const FIRST_ACCEPT_WINS = "FIRST_ACCEPT_WINS";
@@ -110,9 +111,7 @@ export function automaticOfferState(offer, job, now) {
     || job.archivedAt || job.schemaVersion !== 2
     || !["PENDING", "DECLINED", "ACCEPTED"].includes(offer.status) || offer.revokedAt) return "unavailable";
 
-  const expiry = typeof offer.publicOfferExpiresAt?.toMillis === "function"
-    ? offer.publicOfferExpiresAt.toMillis() : null;
-  if (!Number.isFinite(expiry) || expiry <= now.getTime()) return "expired";
+  if (!(offerDeadlineMs(offer, job) > now.getTime())) return "expired";
 
   if (Object.hasOwn(job, "automaticOfferBatch") || Object.hasOwn(offer, "automaticOfferBatchVersion")) {
     return versionedAutomaticOfferState(offer, job);
