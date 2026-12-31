@@ -372,7 +372,7 @@ Status: Accepted for the prototype
 
 Cleaner offer links must not grant anonymous Firestore access. An authenticated manager creates an opaque, high-entropy token in the browser; only its hash and expiry are stored on the linked Offer document. A public HTTPS Function resolves that hash server-side and returns only a cleaner-safe projection of one offer.
 
-The public Function may update only its linked offer from `PENDING` to `INTERESTED` or `DECLINED`; this response never assigns a Job. The Function enforces a seven-day prototype expiry. A legacy Job must remain `OFFERED`; an Assignment-aware Job may remain available through `ASSIGNED` so the manager can build a pre-start team roster, but becomes unavailable at `IN_PROGRESS`. These checks are intentionally centralized so later lifecycle-based expiry rules can replace or extend the initial duration.
+The public Function may update only its linked offer from `PENDING` to `INTERESTED` or `DECLINED`; this response never assigns a Job. The Function enforces an expiry (seven days in the prototype; DEC-066 since 2026-12-31). A legacy Job must remain `OFFERED`; an Assignment-aware Job may remain available through `ASSIGNED` so the manager can build a pre-start team roster, but becomes unavailable at `IN_PROGRESS`. These checks are intentionally centralized so later lifecycle-based expiry rules can replace or extend the initial duration.
 
 **Cleaner acknowledgment v0:** after a v2 interested Offer creates the current
 active Assignment, the same current public Offer capability may record an
@@ -1398,3 +1398,22 @@ save the period and take her off the service. A start time says nothing about ho
 a service lasts, so part of a day counts as the day.
 
 **Consequences.** Blocks saved before this stay. The manager's own form never refuses.
+
+## DEC-066 — An invitation stays open until the service day is over
+
+Date: 2026-12-31
+
+**Context.** Every offer ended seven days after it was sent, a prototype default. Services
+are often offered weeks ahead, so an invitation could end long before its service. It then
+left the cleaner's app, and the manager could neither revive it nor invite her again.
+
+**Decision.** An unanswered offer ends when the service day is over, and never before the
+date saved with it (sent + seven days), because some services are recorded after the fact.
+`functions/src/offerDeadline.js` is the only place that decides; the Functions and the
+manager's screen use it, and `offerStillOpen` in `firestore.rules` gives the same answer.
+The deadline is read from the Job, so it follows a new date without touching the offers.
+
+**Consequences.** Offers sent before this rule are open again while their service is ahead;
+a cleaner's app shows them after the next write to that Job. An offer somebody else took shows that in the other cleaners' apps for a week after
+it was taken, not until the service. A manager who no longer wants an answer withdraws the
+offer. A private replacement offer keeps its seven days, because it holds the spot.

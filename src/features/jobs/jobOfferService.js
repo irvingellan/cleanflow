@@ -1,3 +1,4 @@
+import { offerDeadlineMs } from "../../../functions/src/offerDeadline.js";
 import { newOfferPay, storedOfferPay } from "../../../functions/src/offerPay.js";
 import {
   doc,
@@ -187,7 +188,7 @@ export async function createPublicOfferLink({ jobId, cleanerId, offeredCompensat
 
   const token = createPublicOfferToken();
   const tokenHash = await hashPublicOfferToken(token);
-  const legacyExpiresAtMs = Date.now() + publicOfferTokenLifetimeMilliseconds;
+  const newLinkExpiresAt = Timestamp.fromMillis(Date.now() + publicOfferTokenLifetimeMilliseconds);
   const jobReference = jobDocument(jobId);
   const offerReference = offerDocument(jobId, cleanerId);
 
@@ -218,15 +219,12 @@ export async function createPublicOfferLink({ jobId, cleanerId, offeredCompensat
     const firstPrice = !automatic && !offer.offeredPay && !Object.hasOwn(offer, "offeredCompensation")
       ? { offeredCompensation } : {};
     const terms = storedOfferPay({ ...offer, ...firstPrice });
-    const expiresAtMs = automatic ? offer.publicOfferExpiresAt.toMillis() : legacyExpiresAtMs;
+    const publicOfferExpiresAt = automatic ? offer.publicOfferExpiresAt : newLinkExpiresAt;
     transaction.update(offerReference, {
       publicOfferTokenHash: tokenHash,
-      ...(!automatic ? {
-        publicOfferExpiresAt: Timestamp.fromMillis(expiresAtMs),
-        ...firstPrice,
-      } : {}),
+      ...(!automatic ? { publicOfferExpiresAt, ...firstPrice } : {}),
     });
-    return { expiresAtMs, ...terms };
+    return { expiresAtMs: offerDeadlineMs({ publicOfferExpiresAt }, job), ...terms };
   });
 
   return {

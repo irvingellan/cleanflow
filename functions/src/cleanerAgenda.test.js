@@ -65,7 +65,7 @@ describe("cleaner agenda projection", () => {
       { cleanerId: "gia", status: "PENDING", publicOfferExpiresAt: { toMillis: () => NaN } },
       { cleanerId: "ana", status: "INTERESTED", publicOfferExpiresAt: future },
     ];
-    const entries = computeAgendaEntries({ organizationId: "o", jobId: "j", job: job({ operationalStatus: "OFFERED", assignedCleanerIds: ["ana"], requiredCleanerCount: 3 }), offers, now });
+    const entries = computeAgendaEntries({ organizationId: "o", jobId: "j", job: job({ scheduledDate: "2026-11-01", operationalStatus: "OFFERED", assignedCleanerIds: ["ana"], requiredCleanerCount: 3 }), offers, now });
     expect([...entries.entries()].map(([id, entry]) => [id, entry.kind, entry.offerStatus, entry.offeredCompensation])).toEqual([
       ["ana", "ASSIGNED", null, null],
       ["bia", "OFFER", "PENDING", 140],
@@ -142,6 +142,22 @@ describe("cleaner agenda projection", () => {
       scheduledStart: "09:00", scheduleRevision: 0,
     });
     expect(JSON.stringify(entries.get("bia"))).not.toMatch(/ana|250|150|private|Maple|10:30|Synthetic task/);
+  });
+
+  it("keeps an unanswered automatic offer in her app until the service day, and a taken one for a week", () => {
+    const day = 86400000;
+    const sent = { jobId: "j", cleanerId: "bia", status: "PENDING", offerDistributionMode: "FIRST_ACCEPT_WINS",
+      offeredChecklistContextRevision: 0, offeredScheduledDate: "2026-12-20", publicOfferExpiresAt: past };
+    const open = job({ offerDistributionMode: "FIRST_ACCEPT_WINS", operationalStatus: "OFFERED", assignedCleanerIds: [], scheduledDate: "2026-12-20" });
+    const entry = (jobFields, at = now) => computeAgendaEntries({
+      organizationId: "o", jobId: "j", job: { ...open, ...jobFields }, offers: [sent], now: at,
+    }).get("bia");
+    expect(entry()).toMatchObject({ kind: "OFFER", offerStatus: "PENDING" });
+    expect(entry().offerExpiresAtMs).toBeGreaterThan(Date.parse("2026-12-20T23:59:00-08:00"));
+
+    const taken = { operationalStatus: "ASSIGNED", assignedCleanerIds: ["ana"], offerDistributionClosedAt: { toMillis: () => now.getTime() } };
+    expect(entry(taken)).toMatchObject({ offerStatus: "ALREADY_TAKEN", offerExpiresAtMs: now.getTime() + 7 * day });
+    expect(entry(taken, new Date(now.getTime() + 7 * day))).toBeUndefined();
   });
 
   it.each(["ACCEPTED", "INTERESTED", "SELECTED"])("uses the active assignment's own %s offer, including zero", status => {

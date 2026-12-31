@@ -4,6 +4,7 @@ import { offerPayForRecipient } from "../offerPay.js";
 import { logger } from "firebase-functions";
 import { canUsePublicOffer, hasConfirmedAssignment, publicOfferState as offerState, respondToPublicOffer } from "../publicOfferResponseService.js";
 import { FIRST_ACCEPT_WINS, isAutomaticOfferJob } from "../firstAcceptWins.js";
+import { offerDeadlineMs } from "../offerDeadline.js";
 import { validChecklistCleanerId } from "../checklistCapabilityService.js";
 import {
   acknowledgePublicOfferAssignment,
@@ -56,7 +57,7 @@ export function publicOfferResult(offerData, jobData, {
 } = {}) {
   const now = new Date();
   const ownReceipt = confirmedAssignment && offerData.status === "ACCEPTED" && canUsePublicOffer(jobData) && !offerData.revokedAt
-    && offerData.publicOfferExpiresAt?.toMillis?.() > now.getTime();
+    && offerDeadlineMs(offerData, jobData) > now.getTime();
   const state = ownReceipt ? "available" : offerState(offerData, jobData, now);
 
   if (state !== "available") {

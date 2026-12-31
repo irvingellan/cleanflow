@@ -13,6 +13,7 @@ import { addCalendarDays, localDateKey } from "./managerReminders.js";
 import {
   cleanerInbox, cleanerInboxTypes, inboxEventVersion, isInboxId,
 } from "./notificationInboxEvents.js";
+import { offerDeadlineMs } from "./offerDeadline.js";
 import { manualOfferAvailability } from "./offerSlots.js";
 import { currentScheduleConfirmation, jobScheduleRevision, readScheduleRoster } from "./rescheduleConfirmations.js";
 
@@ -55,7 +56,7 @@ async function declinePatch(transaction, { jobRef, job, organizationId, cleanerI
     return !isAutomaticOfferJob(offer) && !offer.revokedAt && validRosterId(offer.cleanerId)
       && (offer.jobId == null || offer.jobId === jobRef.id)
       && (offer.organizationId == null || offer.organizationId === organizationId)
-      && typeof offer.publicOfferTokenHash === "string" && offer.publicOfferExpiresAt?.toMillis?.() > now.getTime()
+      && typeof offer.publicOfferTokenHash === "string" && offerDeadlineMs(offer, job) > now.getTime()
       && manualOfferAvailability({ ...tentative, assignedCleanerId: null }, offer) === "open";
   });
   return {

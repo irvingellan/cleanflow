@@ -1,4 +1,5 @@
 import { automaticOfferBatch, canReopenAutomaticOffers, matchesAutomaticOfferBatch } from "../../../functions/src/firstAcceptWins.js";
+import { offerDeadlineMs } from "../../../functions/src/offerDeadline.js";
 import { maxCleanersPerJob } from "./offerSlots.js";
 
 export const FIRST_ACCEPT_WINS = "FIRST_ACCEPT_WINS";
@@ -66,12 +67,10 @@ export function automaticOfferDisplayStatus(job, offer, now = Date.now()) {
       || batch.currentContextRevision !== revision
       || offer.offeredChecklistContextRevision !== batch.openingContextRevision
       || !["OFFERED", "ASSIGNED"].includes(job.operationalStatus)) return "UNAVAILABLE";
-    const expiresAt = offer.publicOfferExpiresAt?.toMillis?.();
-    return Number.isFinite(expiresAt) && expiresAt > now ? "AWAITING_ACCEPTANCE" : "EXPIRED";
+    return offerDeadlineMs(offer, job) > now ? "AWAITING_ACCEPTANCE" : "EXPIRED";
   }
   if (offer.status !== "PENDING" || job.firstAcceptClaim || job.offerDistributionClosedAt
     || job.archivedAt || job.operationalStatus !== "OFFERED"
     || offer.offeredChecklistContextRevision !== (job.checklistContextRevision ?? 0)) return "UNAVAILABLE";
-  const expiresAt = offer.publicOfferExpiresAt?.toMillis?.();
-  return Number.isFinite(expiresAt) && expiresAt > now ? "AWAITING_ACCEPTANCE" : "EXPIRED";
+  return offerDeadlineMs(offer, job) > now ? "AWAITING_ACCEPTANCE" : "EXPIRED";
 }
