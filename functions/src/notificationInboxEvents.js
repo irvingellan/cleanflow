@@ -10,6 +10,7 @@ export const cleanerInboxTypes = Object.freeze({
   payQuestion: "PAY_QUESTION",
   visit: "VISIT_TOMORROW",
   offer: "NEW_OFFER",
+  offerReminder: "OFFER_REMINDER",
   automatic: "AUTO_ASSIGNED",
   assigned: "ASSIGNED",
   rescheduled: "RESCHEDULED",
@@ -34,6 +35,11 @@ export const managerInboxTypes = Object.freeze({
 });
 
 export const inboxEventVersion = 1;
+
+/** Notices that lead to an offer the cleaner can still answer. */
+export function isOfferNotice(type) {
+  return type === cleanerInboxTypes.offer || type === cleanerInboxTypes.offerReminder;
+}
 
 export function isInboxId(value) {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -65,7 +71,7 @@ export function inboxEventRecord({ eventId, organizationId, type, jobId, created
     ...(jobId ? { jobId } : {}),
     eventVersion: inboxEventVersion,
     createdAt: createdAt || FieldValue.serverTimestamp(),
-    priority: type === cleanerInboxTypes.offer || type === managerInboxTypes.interest ? "NORMAL" : "HIGH",
+    priority: isOfferNotice(type) || type === managerInboxTypes.interest ? "NORMAL" : "HIGH",
     processingState: "STORED",
   };
 }

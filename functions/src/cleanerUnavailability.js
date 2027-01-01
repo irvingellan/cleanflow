@@ -5,7 +5,9 @@ import { eligibleCleaner, isActiveCleanerSession } from "./cleanerHubAccess.js";
 import { operatingDate } from "./cleanerJobAccess.js";
 import { validRosterId } from "./firstAcceptWins.js";
 import { isActiveManagerMembership } from "./managerAuthorization.js";
-import { assignedServicesInPeriod, unavailabilityPeriodError } from "./unavailabilityPeriod.js";
+import {
+  assignedServicesInPeriod, blockAtScheduledStart, isValidScheduledDate, unavailabilityPeriodError,
+} from "./unavailabilityPeriod.js";
 
 const maxBlocks = 30;
 const actionFields = {
@@ -84,6 +86,15 @@ async function listBlocks(transaction, org, cleanerId, today) {
   blocks.sort((a, b) => a.startDate.localeCompare(b.startDate)
     || (a.startTime || "").localeCompare(b.startTime || "") || a.id.localeCompare(b.id));
   return { blocks };
+}
+
+/** Which of these cleaners said they are away when this service starts. */
+export async function cleanersAwayFor(transaction, org, cleanerIds, { scheduledDate, scheduledStart }) {
+  if (!isValidScheduledDate(scheduledDate)) return new Set();
+  const snapshots = await Promise.all(cleanerIds.map(id => transaction.get(currentBlocks(org, id, scheduledDate))));
+  return new Set(cleanerIds.filter((id, index) => snapshots[index].docs.map(doc => doc.data())
+    .some(block => sameOwner(block, org.id, id) && readableBlock(block, scheduledDate)
+      && blockAtScheduledStart(block, scheduledDate, scheduledStart) === "blocked")));
 }
 
 async function changeBlock(transaction, org, { action, role, data, cleanerId, today }) {

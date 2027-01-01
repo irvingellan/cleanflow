@@ -387,6 +387,8 @@ export const reportCleanerPushReceipts = onCall(
   lazyHandler(cleanerPush, "reportCleanerPushReceipts"),
 );
 
+export const remindUnansweredOffers = onCall({ region: "us-central1" }, lazyHandler(cleanerPush, "remindUnansweredOffers"));
+
 export const notifyCleanerInboxEvent = onDocumentCreated(
   {
     document: "organizations/{orgId}/cleanerNotificationInboxes/{cleanerId}/items/{eventId}",

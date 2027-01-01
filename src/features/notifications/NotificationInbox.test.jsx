@@ -338,6 +338,12 @@ describe("Notification Inbox", () => {
   });
 });
 
+it("names a reminder about an unanswered offer and opens the offer", () => {
+  render(<NotificationInbox inbox={{ state: "ready", items: [{ ...items[0], type: "OFFER_REMINDER" }], refresh: vi.fn(), loadedUnreadCount: 1 }} language="pt" onOpen={vi.fn()} />);
+  expect(screen.getByText("Oferta esperando a sua resposta")).toBeVisible();
+  expect(screen.getByRole("button", { name: /Ver oferta/ })).toBeVisible();
+});
+
 it("names pay notices", () => {
   const notices = ["PAY_QUESTION", "PAY_ACCEPTED", "PAY_DECLINED"].map((type, id) => ({
     ...items[0], id: String(id), type, automaticOffer: { cleanerLabel: "Example" },

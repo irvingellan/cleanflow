@@ -97,6 +97,7 @@ export function JobViews({
   prepareChecklistReminder,
   revokeJobChecklistCapability,
   createCleanerOfferLink,
+  remindCleanerOffers,
   revokeCleanerOffer,
   assignCleaner,
   decideCleanerOffer,
@@ -290,6 +291,7 @@ export function JobViews({
           onPrepareChecklistReminder={prepareChecklistReminder}
           onRevokeChecklistCapability={revokeJobChecklistCapability}
           onCreatePublicOfferLink={createCleanerOfferLink}
+          onRemindOffers={remindCleanerOffers}
           onRevokeAutomaticOffer={revokeCleanerOffer}
           onAssignCleaner={assignCleaner}
           onDecideOffer={decideCleanerOffer}

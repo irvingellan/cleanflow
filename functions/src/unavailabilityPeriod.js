@@ -32,6 +32,14 @@ export function unavailabilityPeriodError(period, today) {
   return null;
 }
 
+/** Jobs currently expose their scheduled start, without an end or a duration. */
+export function blockAtScheduledStart(block, scheduledDate, scheduledStart) {
+  if (!scheduledDate || scheduledDate < block.startDate || scheduledDate > block.endDate) return "clear";
+  if (!block.startTime) return "blocked";
+  if (!timePattern.test(scheduledStart)) return "unknown";
+  return scheduledStart >= block.startTime && scheduledStart < block.endTime ? "blocked" : "clear";
+}
+
 /**
  * Services this cleaner already has on the days of a period. The hours of a partial day do
  * not matter: a service has a start time but no duration, so any overlap would be a guess.

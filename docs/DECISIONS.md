@@ -1417,3 +1417,22 @@ The deadline is read from the Job, so it follows a new date without touching the
 a cleaner's app shows them after the next write to that Job. An offer somebody else took shows that in the other cleaners' apps for a week after
 it was taken, not until the service. A manager who no longer wants an answer withdraws the
 offer. A private replacement offer keeps its seven days, because it holds the spot.
+
+## DEC-067 — The manager can remind whoever has not answered an offer
+
+Date: 2026-12-31
+Status: Accepted
+
+**Context.** An invitation can now stay open for weeks (DEC-066), so it is easy to forget.
+Asking again meant writing to each cleaner outside the app.
+
+**Decision.** While a first-to-accept Job has unanswered invitations, its Offers section
+shows one button, "Remind who hasn't answered". The server chooses who receives it: her
+invitation is open and unanswered, nothing about it was sent to her in the last 20 hours and
+she is not away when the service starts (the same rule the manager sees when picking
+cleaners). The `OFFER_REMINDER` notice and the offer's `remindedAt` are one write, so two
+taps are one reminder. The manager is told who has no notification on the phone.
+
+**Consequences.** Nothing is sent by itself; a reminder exists only when a manager taps the
+button. The notice has no amount, address or name of another cleaner. An installed app from
+before this version shows the general "check your notifications" sentence on the lock screen.
