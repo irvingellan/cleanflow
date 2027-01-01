@@ -1421,7 +1421,7 @@ offer. A private replacement offer keeps its seven days, because it holds the sp
 ## DEC-067 — The manager can remind whoever has not answered an offer
 
 Date: 2026-12-31
-Status: Proposed, not released
+Status: Accepted
 
 **Context.** An invitation can now stay open for weeks (DEC-066), so it is easy to forget.
 Asking again meant writing to each cleaner outside the app.
